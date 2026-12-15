@@ -2049,6 +2049,59 @@
         {"id":"honeycomb-grouped:status-part","text":["{status} ×{amount}"]},
         {"id":"honeycomb-grouped:temporary-status-part","text":["{status} ×{amount} (временно)"]}
       ]
+    },
+    {
+      "id": "sorbet-remaining-player-forms",
+      "sourceFamily": "town-scene-player-agreement",
+      "scope": "The remaining explicit saved-player forms in wolf.js and the linked disappearance of the player's double.",
+      "decision": "Keep Sorbet's gallant style, the incomplete thoughts in the morning scene and the mock elegy for the player's double. Pair the wordplay and referents with the player's saved form.",
+      "checks": [
+        "Compare both forms on every selected line and retain the player's custom displayed name, pauses and HTML breaks.",
+        "Check the pun and the next two references to the same double as a continuous passage."
+      ],
+      "entries": [
+        {"id":"scripts/characters/wolf.js@31744:32024:scene-dialogue","forms":{"masc":{"text":["Ну уж нет, мадам, даже не думай!","Ты такая же «просто садовница», как я — городской сантехник!","Скоро "," и ты станете родителями первого ребёнка. Уважай это звание, а то никто не отнесётся всерьёз к моей мечте родить "," второго!"],"grammar":["ему"]},"fem":{"text":["Ну уж нет, мадам, даже не думай!","Ты такая же «просто садовница», как я — городской сантехник!","Скоро "," и ты станете родителями первого ребёнка. Уважай это звание, а то никто не отнесётся всерьёз к моей мечте родить "," второго!"],"grammar":["ей"]}}},
+        {"id":"scripts/characters/wolf.js@47443:47544:scene-dialogue","forms":{"masc":{"text":["Вот это ","! Не волнуйся, обещаю держать себя в руках. Может, потом устроим ещё одно свидание!"],"grammar":["джентльмен"]},"fem":{"text":["Вот это ","! Не волнуйся, обещаю держать себя в руках. Может, потом устроим ещё одно свидание!"],"grammar":["леди"]}}},
+        {"id":"scripts/characters/wolf.js@73535:73640:scene-dialogue","forms":{"masc":{"text":["Уф, ничего не…","Хм…","А если явиться к человеку совсем голой, может, "," тогда…"],"grammar":["он"]},"fem":{"text":["Уф, ничего не…","Хм…","А если явиться к человеку совсем голой, может, "," тогда…"],"grammar":["она"]}}},
+        {"id":"scripts/characters/wolf.js@73657:73681:scene-dialogue","forms":{"masc":{"text":["Хи-хи~ "," бы наверняка…"],"grammar":["Он"]},"fem":{"text":["Хи-хи~ "," бы наверняка…"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/wolf.js@82408:82502:scene-narration","text":["Твоя вторая половинка номер два бросается к ней и на бегу ударяется мизинцем ноги о…"]},
+        {"id":"scripts/characters/wolf.js@82508:82514:scene-narration","text":["*ПУФ*"]},
+        {"id":"scripts/characters/wolf.js@82532:82561:scene-dialogue","forms":{"masc":{"text":["БЕДРОБЛИЗНЕЦ, НЕ-Е-ЕТ!"],"grammar":[]},"fem":{"text":["БЕДРОБЛИЗНЯШКА, НЕ-Е-ЕТ!"],"grammar":[]}}},
+        {"id":"scripts/characters/wolf.js@82567:82639:scene-narration","text":["Мир так рано потерял одно из своих самых драгоценных и невинных чудес."]},
+        {"id":"scripts/characters/wolf.js@82657:82723:scene-dialogue","forms":{"masc":{"text":[" был таким молодым! Почему они всегда умирают молодыми?!","Аху, аху, у-у-у…"],"grammar":["Он"]},"fem":{"text":[" была такой молодой! Почему они всегда умирают молодыми?!","Аху, аху, у-у-у…"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/wolf.js@82738:82799:scene-dialogue","text":["…Что происходит? У меня только что двоилось в глазах."]},
+        {"id":"scripts/characters/wolf.js@82810:82936:scene-dialogue","text":["Мы…","*Шмыг* ","Только что на наших глазах мир стал чуть тише, чуть темнее и гораздо более одиноким."]},
+        {"id":"scripts/characters/wolf.js@82955:83076:scene-dialogue","forms":{"masc":{"text":["Но… Тем важнее сделать этот мир чуточку светлее.","Я буду жить дальше. Именно этого "," бы и хотел."],"grammar":["он"]},"fem":{"text":["Но… Тем важнее сделать этот мир чуточку светлее.","Я буду жить дальше. Именно этого "," бы и хотела."],"grammar":["она"]}}},
+        {"id":"scripts/characters/wolf.js@85308:85411:scene-dialogue","forms":{"masc":{"text":["Дело вовсе не в остановке времени. У "," девушка всегда лёгкая как пёрышко."],"grammar":["джентльмена"]},"fem":{"text":["Дело вовсе не в остановке времени. У "," девушка всегда лёгкая как пёрышко."],"grammar":["леди"]}}},
+        {"id":"scripts/characters/wolf.js@89780:89932:scene-dialogue","forms":{"masc":{"text":["Н-ну, ты тоже мне очень помогаешь.","Я знала, что "," любит мой хвост, но не ожидала, что "," так зациклен на попах…"],"grammar":["он"]},"fem":{"text":["Н-ну, ты тоже мне очень помогаешь.","Я знала, что "," любит мой хвост, но не ожидала, что "," так зациклена на попах…"],"grammar":["она"]}}}
+      ]
+    },
+    {
+      "id": "angelica-cayenne-tink-player-forms",
+      "sourceFamily": "town-scene-player-agreement",
+      "scope": "Explicit saved-player forms in Angelica's public and private scenes, Cayenne's dialogue, and Tink's opening scenes.",
+      "decision": "Keep Angelica's official tone on the radio and Cayenne's gender-neutral self-reference. Retain Tink's abrupt changes of subject. Keep the separate genderTest diagnostic wording outside the authored scene case pending parser review.",
+      "checks": [
+        "Both forms express the same observations and preserve the character-specific register and tone. The anonymous mailbox quotation keeps its interrupted ending.",
+        "Preserve every source substitution, dialogue break and italic cue."
+      ],
+      "entries": [
+        {"id":"scripts/characters/carpenter.js@28107:28172:scene-dialogue","forms":{"masc":{"text":["Ох… "," уже убежал… ","А мне ведь ничто не мешает выбраться…"],"grammar":["Он"]},"fem":{"text":["Ох… "," уже убежала… ","А мне ведь ничто не мешает выбраться…"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/carpenter.js@41194:41243:scene-dialogue","forms":{"masc":{"text":["Это "," что-то сказал?","Ох, пульсирует…"],"grammar":["он"]},"fem":{"text":["Это "," что-то сказала?","Ох, пульсирует…"],"grammar":["она"]}}},
+        {"id":"scripts/characters/carpenter.js@54429:54448:scene-dialogue","forms":{"masc":{"text":["А?! "," переворачивается…"],"grammar":["Он"]},"fem":{"text":["А?! "," переворачивается…"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/mayor.js@13707:13853:scene-dialogue","forms":{"masc":{"text":["Боже, "," так охуенно пах! Блядь, сейчас кончу! Соберись, соберись, ты мэр города, а не какая-то сучка… НГХ!"],"grammar":["он"]},"fem":{"text":["Боже, "," так охуенно пахла! Блядь, сейчас кончу! Соберись, соберись, ты мэр города, а не какая-то сучка… НГХ!"],"grammar":["она"]}}},
+        {"id":"scripts/characters/mayor.js@24241:24534:scene-dialogue","forms":{"masc":{"text":["Д-да, "," действительно приятно пахнет. Кстати, я давно хотела об этом поговорить. О том, как феромоны человека действуют на самок зверолюдей, написано немало, а вот их влияние на самцов изучено гораздо хуже. По данным большинства источников, эффект одинаков для обоих полов."],"grammar":["он"]},"fem":{"text":["Д-да, "," действительно приятно пахнет. Кстати, я давно хотела об этом поговорить. О том, как феромоны человека действуют на самок зверолюдей, написано немало, а вот их влияние на самцов изучено гораздо хуже. По данным большинства источников, эффект одинаков для обоих полов."],"grammar":["она"]}}},
+        {"id":"scripts/characters/mayor.js@25959:26041:scene-dialogue","forms":{"masc":{"text":["И ещё, не стоит бояться человека. "," прекрасное чувство юмора."],"grammar":["У него"]},"fem":{"text":["И ещё, не стоит бояться человека. "," прекрасное чувство юмора."],"grammar":["У неё"]}}},
+        {"id":"scripts/characters/mayor.js@27994:28121:scene-dialogue","forms":{"masc":{"text":["«Долго ли ещё человек будет жить у нас? К тому времени "," феромоны наверняка разойдутся по всему городку. Я тоскую по былому благопристойному…»"],"grammar":["его"]},"fem":{"text":["«Долго ли ещё человек будет жить у нас? К тому времени "," феромоны наверняка разойдутся по всему городку. Я тоскую по былому благопристойному…»"],"grammar":["её"]}}},
+        {"id":"scripts/characters/mayor.js@28362:28530:scene-dialogue","forms":{"masc":{"text":["Понимаю, новый сосед-человек кого-то пугает, но совершенно зря! "," очень приветлив и добр. Может, немного странноват, но совершенно безобиден!"],"grammar":["Он"]},"fem":{"text":["Понимаю, новая соседка-человек кого-то пугает, но совершенно зря! "," очень приветлива и добра. Может, немного странновата, но совершенно безобидна!"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/mayor.js@39527:39681:scene-dialogue","forms":{"masc":{"text":["Может, я сама себя до этого довожу. Схожу с ума, потому что отказываю себе в… ",".","Но мне кажется, стоит дать себе волю, и назад дороги уже не будет…"],"grammar":["Нём"]},"fem":{"text":["Может, я сама себя до этого довожу. Схожу с ума, потому что отказываю себе в… ",".","Но мне кажется, стоит дать себе волю, и назад дороги уже не будет…"],"grammar":["Ней"]}}},
+        {"id":"scripts/characters/mayor.js@39695:39844:scene-dialogue","forms":{"masc":{"text":["О, это уж точно. Если бы не вся эта морока, можно было бы умолять "," сыграть со мной свадьбу. Только тогда на секс уходило бы столько времени, что на сон почти ничего бы не осталось."],"grammar":["его"]},"fem":{"text":["О, это уж точно. Если бы не вся эта морока, можно было бы умолять "," сыграть со мной свадьбу. Только тогда на секс уходило бы столько времени, что на сон почти ничего бы не осталось."],"grammar":["её"]}}},
+        {"id":"scripts/characters/mayor.js@95846:95897:scene-dialogue","forms":{"masc":{"text":["Эх… Вот бы сейчас попросить помощи у… ","…"],"grammar":["Него"]},"fem":{"text":["Эх… Вот бы сейчас попросить помощи у… ","…"],"grammar":["Неё"]}}},
+        {"id":"scripts/characters/mayor.js@97021:97051:scene-dialogue","forms":{"masc":{"text":["Н-но… Я…"," уже ушёл…"],"grammar":["Он"]},"fem":{"text":["Н-но… Я…"," уже ушла…"],"grammar":["Она"]}}},
+        {"id":"scripts/characters/mayor.js@100510:100619:scene-dialogue","forms":{"masc":{"text":["Что… "," правда уснул?! Как?!","Его руки у меня на голове. Надо скорее соскочить с этого члена!"],"grammar":["он"]},"fem":{"text":["Что… "," правда уснула?! Как?!","Её руки у меня на голове. Надо скорее соскочить с этого члена!"],"grammar":["она"]}}},
+        {"id":"scripts/characters/tink.js@14160:14237:scene-dialogue","forms":{"masc":{"text":["…Тот "," со вчерашней встречи! Надо его найти!","Надо ему сказать, что…"],"grammar":["мужчина"]},"fem":{"text":["…Та "," со вчерашней встречи! Надо её найти!","Надо ей сказать, что…"],"grammar":["женщина"]}}},
+        {"id":"scripts/characters/tink.js@15413:15617:scene-dialogue","forms":{"masc":{"text":["Ох, "," бредит. Чувствую себя полной дурой…","Как это называется? «Азеркин»?","Блин, "," что-то говорит. Пора завязывать с внутренними монологами посреди разговора…"],"grammar":["он","он"]},"fem":{"text":["Ох, "," бредит. Чувствую себя полной дурой…","Как это называется? «Азеркин»?","Блин, "," что-то говорит. Пора завязывать с внутренними монологами посреди разговора…"],"grammar":["она","она"]}}}
+      ]
     }
   ]
 }
