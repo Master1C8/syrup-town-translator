@@ -22,6 +22,7 @@ import { authoredCardBindings, authoredKeywordNames, authoredReplacement, author
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
+import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits,
   duelistStrings, duelistTextSizeSpans, duelistTitle, duelistUiBindings, messageSlots } from './duelist-display.mjs';
@@ -135,6 +136,8 @@ const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffe
 protectedRows.push(...honeycombVocabulary.preserved);
 const honeycombConditionWords = conditionWords(readSource(honeycombEffects));
 protectedRows.push(...honeycombConditionWords.protectedTables);
+const compoundHoneycomb = compoundConditionBindings(readSource(honeycombEffects));
+protectedRows.push(...compoundHoneycomb.protectedJoins);
 const logOwner = logOwnerBinding(readSource(duelistLog));
 const diggyRewards = diggyRewardBindings(readSource(diggySource));
 protectedRows.push(...diggyRewards.preserved);
@@ -392,9 +395,12 @@ for (const { row, binding } of [...honeycombDescriptionBindings(readSource(honey
   for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
 }
 const honeycombTextSpans = new Map();
+const compoundGrammarSpans = new Set(compoundHoneycomb.entries.filter(({ binding }) => binding.mode === 'honeycomb-condition-grammar')
+  .map(({ row }) => `${row.start}:${row.end}`));
 for (const { row, binding } of [
-  ...[honeycombEffects, honeycombTags].flatMap(path => honeycombConditionBindings(path, readSource(path))),
-  ...conditionPhrases(readSource), ...honeycombConditionWords.entries,
+  ...[honeycombEffects, honeycombTags].flatMap(path => honeycombConditionBindings(path, readSource(path))
+    .filter(({ row }) => path !== honeycombEffects || !compoundGrammarSpans.has(`${row.start}:${row.end}`))),
+  ...conditionPhrases(readSource), ...honeycombConditionWords.entries, ...compoundHoneycomb.entries,
 ]) {
   if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb condition binding: ${row.id}`);
   supported.set(row.id, { row, binding });
@@ -655,6 +661,8 @@ let honeycombSubjects = 0;
 const honeycombUnits = [];
 let honeycombConditions = 0;
 const conditionWordOverrides = [];
+const conditionListOverrides = [];
+const conditionGrammarOverrides = [];
 const honeycombAuthored = [];
 const honeycombNames = [];
 const honeycombPreviews = [];
@@ -673,6 +681,13 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = conditionWordReplacement(row, binding, translated[0]);
     if (replacement) conditionWordOverrides.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'honeycomb-condition-list' || binding.mode === 'honeycomb-condition-grammar') {
+    validateTextParts(row, binding, translated);
+    const replacement = compoundConditionReplacement(row, binding, translated[0]);
+    const overrides = binding.mode === 'honeycomb-condition-list' ? conditionListOverrides : conditionGrammarOverrides;
+    if (replacement) overrides.push(replacement);
     continue;
   }
   if (binding.mode === 'gathering-character-narration') {
@@ -870,7 +885,7 @@ if (markers.size || gatheringMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers, diggyReward?.scene));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
-const localizedConditions = honeycombConditions || conditionWordOverrides.length;
+const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
 const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length || localizedConditions);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0;
@@ -885,6 +900,7 @@ if (honeycombUnits.length || honeycombSubjects) {
 }
 if (localizedConditions) {
   for (const [path, edits] of conditionDisplayEdits(readSource, conditionWordOverrides)) addRendererEdits(path, edits);
+  addRendererEdits(honeycombEffects, compoundConditionEdits(readSource(honeycombEffects), conditionListOverrides, conditionGrammarOverrides, locale));
 }
 if (honeycombNames.length) {
   for (const [path, edits] of honeycombNameEdits(readSource, honeycombNames)) addRendererEdits(path, edits);
@@ -1034,6 +1050,8 @@ const receipt = {
   ...(honeycombUnits.length && { honeycombUnits: honeycombUnits.length }),
   ...(honeycombConditions && { honeycombConditions }),
   ...(conditionWordOverrides.length && { honeycombConditionWords: conditionWordOverrides.length }),
+  ...(conditionListOverrides.length && { honeycombConditionLists: conditionListOverrides.length }),
+  ...(conditionGrammarOverrides.length && { honeycombConditionGrammar: conditionGrammarOverrides.length }),
   ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
   ...(honeycombNames.length && { honeycombCardNames: honeycombNames.length }),
   ...(honeycombPreviews.length && { honeycombPreviews: honeycombPreviews.length }),

@@ -308,9 +308,15 @@ Both editions verified the 65-entry vocabulary pack and a combined pack with 7,7
 
 ### Honeycomb conditions and requirements
 
-The catalog exposes 46 condition descriptors from the main effects and tag tables, five templates for comparisons, inversion, effect gates and ability requirements, and 13 comparison and health-share terms. The localized text composes with the original condition, effect and value descriptions. Ability requirement rows, card offer notes and event choice reasons use the display formatter. The condition tests, inversion flags, eligibility checks and original comparison tables keep their source values. Compound-condition list wording and other dynamic labels remain open.
+The catalog exposes condition descriptors from the main effects and tag tables, templates for comparisons, inversion, effect gates and ability requirements, and 13 comparison and health-share terms. The localized text composes with the original condition, effect and value descriptions. Ability requirement rows, card offer notes and event choice reasons use the display formatter. The condition tests, inversion flags, eligibility checks and original comparison tables keep their source values.
 
 Both editions verified the 64-entry condition pack and a combined pack with 7,825 text entries. The desktop pack included 22 texture replacements. A fixture checked nested comparisons, inversion, effect gates and the unchanged pass or fail result. In-game requirement and choice rendering remains unverified.
+
+`honeycomb-condition-list:anyOf` and `honeycomb-condition-list:allOf` accept one `{conditions}` placeholder. The locale's list formatter supplies the conjunction or disjunction. The display keeps nested groups distinct and expands the stock shared-predicate shortcut into complete clauses so each clause can use its own translation. Tests cover repeated English clauses with distinct translations and preserve the stock result when a clause supplies no wording.
+
+Four `honeycomb-condition-grammar:` entries cover separate subject forms for the minimum-value and status checks. The former `honeycomb-condition:compare:describe:1` is replaced by the two minimum-value forms. The original predicates, join expressions and comparison operands remain in the source.
+
+Both editions verified the six-entry pack and a combined pack with 7,830 text entries. The desktop pack included 22 texture replacements. The focused overlay preserves all 44 predicate functions in the effects source byte for byte. In-game rendering remains unverified.
 
 ### Honeycomb grouped card effects
 
@@ -383,8 +389,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,569 | 3,993 | 46,647 |
-| Web v14 source snapshot | 21,581 | 3,995 | 46,610 |
+| Desktop v14 archive source snapshot | 21,574 | 3,986 | 46,647 |
+| Web v14 source snapshot | 21,586 | 3,988 | 46,610 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
