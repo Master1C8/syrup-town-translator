@@ -63,6 +63,7 @@ import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBinding
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
+import { modEditorLabels } from './mod-editor-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -416,6 +417,13 @@ for (const entry of grotto.entries) supported.set(entry.row.id, entry);
 for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
+}
+const editorLabels = modEditorLabels(readSource(modDialogSource));
+for (const row of uncertainRows) {
+  if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
+  const text = editorLabels.get(`${row.start}:${row.end}`);
+  if (text === undefined || overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
+  supported.set(row.id, { row, binding: { mode: 'js-message', plain: true, placeholders: [], pieces: [{ text }] } });
 }
 const sceneTemplatesByPath = new Map();
 for (const row of loadRows('javascript-literals.jsonl')) {

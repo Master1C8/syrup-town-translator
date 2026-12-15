@@ -9,6 +9,7 @@ import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdit
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
 import { dataControlReason } from '../tools/localization-inventory.mjs';
+import { modEditorLabels } from '../tools/mod-editor-display.mjs';
 import { sceneCodenames } from '../tools/scene-codenames.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
@@ -142,6 +143,27 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 0 } }),
     'javascript-regular-expression-source');
   assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 1 } }), undefined);
+  const context = { variable: 'digTreasureArray' };
+  assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
+  assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
+});
+
+test('mod editor labels exclude saved values, keys, defaults and mixed display formulas', () => {
+  const source = `const tabConfig = {pickups: {card: {
+    overview: [{key: 'item', label: 'Type', display: () => 'Item'},
+      {key: 'scene', display: item => item.kind || 'standard'}],
+    editor: [{key: 'kind', inputType: 'dropdown', label: 'Pickup Type',
+      options: ['scene', 'item'], values: ['scene', 'item'], default: 'scene'},
+      {key: 'legacy', inputType: 'dropdown', options: ['unpaired']}]
+  }}};`;
+  const labels = modEditorLabels(source);
+  assert.deepEqual([...labels.values()], ['Type', 'Item', 'Pickup Type', 'scene', 'item']);
+  const [start, end] = [...labels.keys()].at(-2).split(':').map(Number);
+  const row = {id: 'pickup-choice', raw: 'scene', start, end};
+  const binding = {mode: 'js-message', plain: true, placeholders: [], pieces: [{text: 'scene'}]};
+  const patched = replace(source, buildEdits(row, binding, ['Сцена'], new Map()));
+  assert.match(patched, /options: \["Сцена", 'item'\], values: \['scene', 'item'\], default: 'scene'/u);
+  assert.throws(() => buildEdits(row, binding, ['<b>Сцена</b>'], new Map()), /Unexpected markup/u);
 });
 
 test('dual speech keeps speaker, portrait, color and emotion directives and expands its source heart separately', () => {

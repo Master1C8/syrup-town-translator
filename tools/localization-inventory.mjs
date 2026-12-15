@@ -11,6 +11,7 @@ const honeycombDataKeys = new Map([
   ['operation', 'honeycomb-effect-operation'], ['replacement', 'honeycomb-saved-card-migration-key'],
 ]);
 const honeycombDesignTables = new Set(['archetypeArray', 'cardUpgradeKindArray', 'cardKindArray']);
+const replacedDiggyTables = new Set(['digTreasureArray', 'diggingJunkArray', 'quickerClothesAdderArray']);
 const promptLibraries = new Set([
   'aliasDB.js', 'backgroundDB.js', 'bodyKeywordDB.js', 'brandsDB2.js', 'charactersDB.js', 'charactersDB2.js',
   'cleaningDB.js', 'clothingKeywordDB.js', 'cullDB.js', 'defaultDB.js', 'modifierKeywordDB.js', 'negativeDB.js',
@@ -18,7 +19,9 @@ const promptLibraries = new Set([
 ].map(file => `scripts/webui/libraries/${file}`));
 
 export function dataControlReason(row) {
-  const { argument, called, field, key, layer } = row.context;
+  const { argument, called, field, key, layer, variable } = row.context;
+  // The adjacent classic diggy.js script replaces these globals before any gameplay consumer reads them.
+  if (row.path === 'scripts/misc/test.js' && replacedDiggyTables.has(variable)) return 'superseded-diggy-table';
   if (promptLibraries.has(row.path)) return 'canonical-image-prompt-library';
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
