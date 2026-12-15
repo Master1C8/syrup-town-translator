@@ -298,6 +298,14 @@ export function buildEdits(row, binding, translated, markers) {
     const value = original.match(/^\s*/u)[0] + text.trim() + original.match(/\s*$/u)[0];
     return [{ start: start - 1, end: end + 1, value: jsString(value) }];
   }
+  if (binding.mode === 'js-label-parts') {
+    return binding.staticSpans.map(({ start, end, quote, index, attribute }) => {
+      const original = editable[index].text;
+      const leading = original.match(/^\s*/u)[0], trailing = original.match(/\s*$/u)[0];
+      const target = translated[index].trim();
+      return { start, end, value: leading + encodeHtmlFragment(attribute ? escapeAttribute(target) : target, quote) + trailing };
+    });
+  }
   if (binding.mode === 'duelist-refusal-fallback') {
     if (/[<>]/u.test(text) || messageSlots(text).length) throw new Error(`Unexpected markup in Duelist reason: ${row.id}`);
     return [{ start, end, value: ',\n    ' + jsString(row.context.key) + ': ' + jsString(text.trim()) }];

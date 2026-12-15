@@ -28,7 +28,7 @@ import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } f
 import { forecastBindings, forecastDisplayEdits, forecastReplacement } from './honeycomb-forecast.mjs';
 import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleReplacement } from './honeycomb-intent-rules.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
-import { honeycombTuning, honeycombTuningBindings } from './honeycomb-tuning-display.mjs';
+import { honeycombSpeedTooltip, honeycombTuning, honeycombTuningBindings } from './honeycomb-tuning-display.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings,
   honeycombReviewedDescriptors, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
@@ -199,6 +199,7 @@ protectedRows.push(...honeycombIntent.preserved);
 const honeycombTargetDisplay = targetDisplayBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombTargetDisplay.preserved);
 const honeycombAimDisplay = aimDisplayBindings(readSource(honeycombAim));
+const speedTooltip = honeycombSpeedTooltip(honeycombAim, readSource(honeycombAim));
 protectedRows.push(...honeycombAimDisplay.preserved);
 const targetControls = honeycombTargetDisplay.preserved.filter(row =>
   ['canonical-honeycomb-target-team', 'honeycomb-event-target-name-token'].includes(row.reason));
@@ -712,6 +713,8 @@ for (const { row, binding } of honeycombTargetDisplay.entries) {
   }
 }
 const aimSpans = honeycombTextSpans.get(honeycombAim) ?? new Map();
+supported.set(speedTooltip.row.id, { row: speedTooltip.row, binding: speedTooltip.binding });
+for (const [span, id] of speedTooltip.aliases) aimSpans.set(span, id);
 for (const { row, binding } of honeycombAimDisplay.entries) {
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) aimSpans.set(`${start}:${end}`, row.id);

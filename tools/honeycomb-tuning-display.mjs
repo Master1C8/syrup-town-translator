@@ -63,3 +63,28 @@ export function honeycombTuningBindings(source) {
   });
   return { controls, entries };
 }
+
+export function honeycombSpeedTooltip(path, source) {
+  const id = 'honeycomb-tuning:speed:tooltip';
+  const prefix = 'Play speed: ';
+  const suffix = ' (tap for the slider)';
+  const aliases = new Map();
+  function part(value, text, quote, index, attribute = false) {
+    const literal = quote + value + quote;
+    const start = source.indexOf(literal) + 1;
+    if (!start || start !== source.lastIndexOf(literal) + 1) throw new Error(`Unexpected Honeycomb speed tooltip segment: ${value}`);
+    aliases.set(`${start}:${start + value.length}`, id);
+    const offset = start + value.indexOf(text);
+    return { start: offset, end: offset + text.length, quote, index, attribute };
+  }
+  const staticSpans = [
+    part('" id="honeycombSpeedButton" title="' + prefix, prefix, "'", 0, true),
+    part(suffix + '"', suffix, "'", 1, true),
+    part(prefix, prefix, '"', 0),
+    part(suffix, suffix, '"', 1),
+  ];
+  const { start, end } = staticSpans[0];
+  return { row: { id, path, start, end, line: source.slice(0, start).split('\n').length,
+    reason: 'honeycomb-tuning-display', context: { section: 'speed', field: 'tooltip' } },
+  binding: { mode: 'js-label-parts', pieces: [{ text: prefix }, { fixed: '{speed}' }, { text: suffix }], staticSpans }, aliases };
+}
