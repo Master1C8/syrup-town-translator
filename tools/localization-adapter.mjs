@@ -216,6 +216,12 @@ export function buildEdits(row, binding, translated, markers) {
     const marker = addSceneMarker(markers, escapeHtml(text));
     return [{ start: start - 1, end: end + 1, value: jsString(marker) }];
   }
+  if (binding.mode === 'scene-writer-fragment') {
+    const leading = row.raw.match(/^\s*/u)[0];
+    const trailing = row.raw.match(/\s*$/u)[0];
+    const marker = addSceneMarker(markers, escapeHtml(text.trim()));
+    return [{ start, end, value: leading + marker + trailing }];
+  }
 
   const edits = [];
   let offset = start;

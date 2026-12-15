@@ -1,6 +1,7 @@
 import { full, fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
+import { sceneWriterArgument } from './scene-writer-display.mjs';
 
 const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
@@ -255,9 +256,16 @@ export function generatedHtmlSpans(path, source) {
   const spans = [];
   for (const { code, start } of scripts) {
     fullAncestor(parseScript(code), (node, _, ancestors) => {
-      const expression = expressionAtSink(node, ancestors, path);
+      const writer = sceneWriterArgument(path, node);
+      const expression = writer ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
-      const rendered = variants(expression, code).map(parts => ({ parts, displayed: displaySpans(parts) }));
+      const rendered = variants(expression, code).map(parts => {
+        if (!writer) return { parts, displayed: displaySpans(parts) };
+        const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));
+        const displayed = containsMarkup ? displaySpans([{ text: '<div>' }, ...parts, { text: '</div>' }])
+          .filter(span => !span.name && !/[<>`|{}\\]|[!?][a-zA-Z]|\b(?:SCENE|[a-z]\w*[FL])\b/u.test(span.text)) : [];
+        return { parts, displayed };
+      });
       for (const { displayed } of rendered) {
         for (const span of displayed) {
           const sameMeaning = rendered.every(variant => variant.displayed.some(candidate =>
@@ -265,7 +273,7 @@ export function generatedHtmlSpans(path, source) {
             candidate.name === span.name && candidate.text === span.text) ||
             variant.parts.every(part => part.start === undefined || span.start < part.start ||
               span.end > part.start + (part.offsets?.at(-1) ?? part.text.length)));
-          if (sameMeaning) spans.push({ ...span, start: start + span.start, end: start + span.end });
+          if (sameMeaning) spans.push({ ...span, start: start + span.start, end: start + span.end, ...(writer && { writer: true }) });
         }
       }
     });

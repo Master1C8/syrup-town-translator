@@ -318,7 +318,7 @@ protectedRows.push(...progressionDisplay.preserved);
 function progressionControlReason(row) {
   if (row.path === progressionContent) return progressionDisplay.controls.get(`${row.start}:${row.end}`);
 }
-const honeycombHeadings = honeycombKeywordLines(readSource(honeycombCards), readSource(honeycombEffects));
+const honeycombHeadings = honeycombKeywordLines(readSource(honeycombCards), readSource(honeycombEffects), readSource(progressionContent));
 for (const { row, binding } of honeycombHeadings) {
   for (const { path, start, end } of binding.staticSpans) protectedRows.push({
     id: `${row.id}:canonical:${path}:${start}`, path, start, end, raw: readSource(path).slice(start, end),
@@ -722,7 +722,8 @@ const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-displ
 for (const { path, scope } of sourceFiles.values()) {
   if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
   const original = readSource(path);
-  if (!/\b(?:innerHTML|insertAdjacentHTML)\b/.test(original) && !path.startsWith('scripts/misc/honeycomb/')) continue;
+  if (!/\b(?:innerHTML|insertAdjacentHTML|writeText|writeCenteredText|writeSpecial|writeFunction)\b/.test(original) &&
+      !path.startsWith('scripts/misc/honeycomb/')) continue;
   const candidates = new Map();
   for (let span of path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original)) {
     if (path === cheatGuide) {
@@ -741,7 +742,7 @@ for (const { path, scope } of sourceFiles.values()) {
   const spans = [...candidates.values()].filter(Boolean).sort((a, b) => a.start - b.start || a.end - b.end);
   let lastEnd = 0;
   for (const [index, span] of spans.entries()) {
-    const { start, end, name, text, quote } = span;
+    const { start, end, name, text, quote, writer } = span;
     const pieces = path === cheatGuide ? legacyRelease.partsBySpan.get(`${start}:${end}`) : undefined;
     const lower = lastEnd;
     lastEnd = Math.max(lastEnd, end);
@@ -750,11 +751,12 @@ for (const { path, scope } of sourceFiles.values()) {
         reservedHtmlSpans.get(path)?.some(range => start < range.end && range.start < end)) continue;
     const reason = name ? 'html-display-attribute' : 'html-text';
     const existing = extractedHtml.get(`${path}:${start}:${end}:${reason}`);
+    if (writer && existing?.protectedTokens.length) continue;
     const row = existing ? { ...existing, context: { ...existing.context, generatedHtml: true } } : {
       id: `${path}@${start}:${end}:generated-${reason}`, path, start, end, reason, raw: original.slice(start, end),
       line: original.slice(0, start).split('\n').length, context: { generatedHtml: true },
     };
-    const mode = pieces ? 'html-text-fixed' : name ? 'html-attribute' : 'html-text';
+    const mode = pieces ? 'html-text-fixed' : writer ? 'scene-writer-fragment' : name ? 'html-attribute' : 'html-text';
     supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
   }
 }

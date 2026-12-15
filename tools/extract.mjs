@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
+import { sceneCodenames } from './scene-codenames.mjs';
 
 const [input, output, flag] = process.argv.slice(2);
 if (!input || !output || (flag && flag !== '--verify')) {
@@ -66,12 +67,8 @@ for (const path of [...files(root)].filter(path => /^scripts\/(?:characters\/|ga
     sceneAliases.set(name, choices);
   }
 }
-const codenames = new Set(['SCENE', '<3', ...[...speakers].flatMap(speaker => ['F', 'L'].map(suffix => speaker + suffix))]);
-const replacementStart = sceneSource.indexOf('function replaceCodenames(');
-const replacementEnd = sceneSource.indexOf('function ', replacementStart + 'function '.length);
-for (const [, doubleQuoted, singleQuoted] of sceneSource.slice(replacementStart, replacementEnd).matchAll(
-  /\btext\.replace\((?:"([^"\\]+)"|'([^'\\]+)')\s*,/g,
-)) codenames.add(doubleQuoted ?? singleQuoted);
+const codenames = new Set(['SCENE', '<3', ...[...speakers].flatMap(speaker => ['F', 'L'].map(suffix => speaker + suffix)),
+  ...sceneCodenames(sceneSource)]);
 const codenamePattern = [...codenames].sort((a, b) => b.length - a.length)
   .map(value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const inlineSyntax = new RegExp(`<[^<>]+>|\\$\\{[^{}]*\\}|\\{[\\w.:-]+\\}|(?<![\\w])(?:${codenamePattern})(?![\\w])`, 'g');

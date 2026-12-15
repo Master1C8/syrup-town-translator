@@ -29,3 +29,19 @@ honeycomb.cardTextMarkup = function () {
   assert.equal(vnrHcKeywordHeadline('Exhaust. Draw a card.', ['Exhaust'], labels, escapeText), 'Exhaust. Draw a card.');
   assert.equal(vnrHcKeywordHeadline('Open the chest.<br>Exhaust.', ['Exhaust'], labels, escapeText), 'Open the chest.<br>Exhaust.');
 });
+
+test('sidecar keyword names reach both tooltip headings while card heading grammar uses the original name', () => {
+  const source = `honeycomb.cardTextKeywordLineArray = ['Resolve'];
+honeycomb.cardTextMarkup = function () { var markup = 'Resolve.'; return markup; };`;
+  const tooltip = `honeycomb.tooltip.keywordPanel = function (keyword) { return honeycomb.escapeText(keyword.name); };
+honeycomb.tooltip.stat = function (keyword) { return honeycomb.tooltip.heading(keyword == null ? 'Fallback' : keyword.name); };`;
+  const original = Object.freeze({ index: 'resolve', name: 'Resolve' });
+  const honeycomb = { escapeText: String, tooltip: { heading: String } };
+  const { cards, tooltip: tooltipEdits } = honeycombKeywordEdits(source, tooltip, [['Resolve', 'Стойкость', 'resolve', false]]);
+  runInNewContext(splice(source, cards) + splice(tooltip, tooltipEdits), { honeycomb });
+  assert.equal(honeycomb.tooltip.keywordPanel(original), 'Стойкость');
+  assert.equal(honeycomb.tooltip.stat(original), 'Стойкость');
+  assert.equal(honeycomb.tooltip.stat(null), 'Fallback');
+  assert.equal(honeycomb.cardTextMarkup(), 'Resolve.');
+  assert.equal(original.name, 'Resolve');
+});

@@ -48,7 +48,7 @@ The web capture downloads HTML, JavaScript and linked CSS directly from the deve
 
 Occurrence IDs are reproducible on the pinned game source. They contain relative file path and half-open UTF-16 offsets, so they are scoped to its exact version and bytes. The verifier checks each original slice and compares the complete regenerated exports byte-for-byte. A new source version needs a new export and ID reconciliation.
 
-The current extractor distinguishes the click handler and the label in `writeFunction`. Exports made before that correction carry a different manifest fingerprint. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. Use fresh export directories when retaining earlier test receipts.
+The current extractor distinguishes the click handler and the label in `writeFunction`, and reserves actual scene codenames. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. A classification change can alter the exported rows while the manifest fingerprint stays the same. Use fresh export directories when retaining earlier test receipts.
 
 ## Asset and text boundaries
 
@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,333 | 2,248 | 39,783 |
-| Web v14 source snapshot | 24,345 | 2,250 | 39,746 |
+| Desktop v14 archive source snapshot | 24,369 | 2,212 | 39,783 |
+| Web v14 source snapshot | 24,381 | 2,214 | 39,746 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -547,6 +547,10 @@ Each edition adds 182 bindings for literal scene-writer labels, reviewed Honeyco
 The 954-entry overlay passed the same loopback HTTP playthrough on both editions. A translated train choice reached the translated scene and carried the entered name into dialogue. Saving slot 2 in the morning, advancing to evening, and loading slot 2 returned to Day 2 Morning. Continue reached the house. In Honeycomb, `Удар мечом` showed `Проверочный урон: 6.` before and after leaving the run and reloading. The web source capture used matching media from the full v14 archive for this run.
 
 Scene markers survive the stock uWu letter replacements and expand in the final display step. Both local games retained the translated `QA Submit` label when the Mayor's Office enabled uWu, and the same button disabled it again through the stock handler. The generated `OwO`-style suffixes still appeared while the option was active. In the desktop Honeycomb deck, the localized Damage label also filtered on the original `damage` key, and the card retained its calculated damage of 6.
+
+The extractor now leaves uWu spelling fragments within the editable prose in 933 existing catalog entries. The form renderer exposes the visible label inside a markup argument while keeping its input ID, type and default value. Keyword and mechanic names have 28 additional tooltip aliases. The card engine still matches the original keyword grammar.
+
+Both editions verified the 1,016-entry pack and their full-catalog no-op packs. Desktop verification also covered four test image replacements and all 48 original textures in a no-op. In the actual game, `Ваше имя` and `Как вы выглядите?` appeared before character creation, and the original text field accepted the entered name. Save, time advance, load and Continue returned to Day 2 Morning and the house. Both Honeycomb runs restored `Удар мечом` with damage 6 after a browser reload.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 

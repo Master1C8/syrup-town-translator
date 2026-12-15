@@ -9,6 +9,7 @@ import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdit
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
 import { dataControlReason } from '../tools/localization-inventory.mjs';
+import { sceneCodenames } from '../tools/scene-codenames.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
   const start = source.indexOf(raw);
@@ -101,6 +102,32 @@ test('scene markers survive the stock uWu filter before translated text expands'
   assert.equal(display('Leave ' + token), 'Weave Вернись. OwO');
   settings.uwu = false;
   assert.equal(display('Leave ' + token), 'Leave Вернись.');
+});
+
+test('codename discovery retains scene variables and leaves uWu spellings available to translate', () => {
+  const writer = `function replaceCodenames(text) {
+    text = text.replace('playerF', data.player.name);
+    if (data.player.uwu == true && text.includes('onclick') == false) {
+      text = text.replace('What', 'Wat').replace('R', 'W');
+    }
+    return text.replace('<spooky>', '<span>');
+  }`;
+  assert.deepEqual([...sceneCodenames(writer)], ['playerF', '<spooky>']);
+});
+
+test('scene writer markup exposes its label and retains the original input control', () => {
+  const path = 'scripts/gameplay/title.js';
+  const source = `writeCenteredText("Your name is <input type='text' id='nameSubmission-player' value='Yu'>");`;
+  const [span] = generatedHtmlSpans(path, source);
+  assert.equal(span.writer, true);
+  assert.equal(span.text, 'Your name is ');
+  const label = row(path, source, span.text, 'html-text');
+  const markers = new Map();
+  const patched = replace(source, buildEdits(label, { mode: 'scene-writer-fragment', pieces: [{ text: span.text }] },
+    ['Name & <label>'], markers));
+  assert.equal(patched, `writeCenteredText("__VN10N_1__ <input type='text' id='nameSubmission-player' value='Yu'>");`);
+  assert.equal([...markers.values()][0], 'Name &amp; &lt;label&gt;');
+  assert.deepEqual(generatedHtmlSpans(path, `writeText("?flag castle; <b>playerF</b>");`), []);
 });
 
 test('reviewed mechanic fields retain identifiers while ordinary display values remain eligible', () => {
