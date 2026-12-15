@@ -352,6 +352,7 @@ if (action === 'inventory') {
       entry.binding = 'static-replacement';
       entry.sourceSha256 = binding.sourceSha256;
       if (binding.sourceText) entry.sourceText = binding.sourceText;
+      if (binding.protectedRegions) entry.protectedRegions = binding.protectedRegions;
     } else if (preserved) {
       entry.status = 'protected';
       entry.reason = preserved.reason;

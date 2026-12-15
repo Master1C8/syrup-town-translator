@@ -34,6 +34,11 @@ def inspect(data, expected):
     for field, value in metadata.items():
         if value != expected[field]:
             raise ValueError(f"Texture {field} differs from the original")
+    for region in expected.get("protectedRegions", []):
+        x, y, width, height = region["bounds"]
+        pixels = image.crop((x, y, x + width, y + height))
+        if digest(pixels.tobytes()) != region["pixelSha256"]:
+            raise ValueError(f"Protected pixels differ in {region['label']}")
 
 
 if __name__ == "__main__":

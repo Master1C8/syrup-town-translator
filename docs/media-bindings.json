@@ -3,6 +3,58 @@
   "archiveSha256": "1dff491f14cd13dde9807927e169302c1f46f518e3a3fe6b5944316f4b2e2bc8",
   "bindings": [
     {
+      "path": "images-webp/misc/animated.webp",
+      "sourceSha256": "db7d98fc50a9253cab3f24e5356949ff8480b854a8b7dc8ceefb2113940c387c",
+      "format": "WEBP",
+      "width": 722,
+      "height": 826,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/encounters.js",
+      "sourceText": "Settings / Click Here! / Animated Images - Disabled / All animated shots have been disabled. Still images only.",
+      "protectedRegions": [
+        {
+          "bounds": [
+            37,
+            137,
+            643,
+            124
+          ],
+          "pixelSha256": "04ce90cfe8d9482a60bb999dcc65cb59f0284cbcdcf77b648ea7b1c9ed4766d0",
+          "label": "original Explorer window and folder names"
+        }
+      ]
+    },
+    {
+      "path": "images-webp/misc/modding/modsIntro.webp",
+      "sourceSha256": "b901ea85b816f29b22563e16ede13afe06006e2e4091c02c330ce83be147f692",
+      "format": "WEBP",
+      "width": 1134,
+      "height": 617,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "857d085c944536d00f80de0b24a9aa2c46e51179f51a9be57c9f0dbed9d0aaea",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/misc/modding.js",
+      "sourceText": "Create a character / Create Encounters / Edit Scenes",
+      "protectedRegions": [
+        {
+          "bounds": [
+            0,
+            148,
+            1134,
+            469
+          ],
+          "pixelSha256": "53fea30ddc0295ce4ec732362b55b9bc6177d3c4d9ac348fd3c6a53701e6baf1",
+          "label": "original modding interface panels"
+        }
+      ]
+    },
+    {
       "path": "images-webp/system/ui/button-fleshy.webp",
       "sourceSha256": "771b12c8f3a58426c5dcfd5a1a423a3a9d10b4557a7ecd0a79d56023752ca447",
       "format": "WEBP",
@@ -226,6 +278,31 @@
     }
   ],
   "preserved": [
+    {
+      "path": "images-webp/misc/modding/modGuide-1.webp",
+      "sourceSha256": "0b80f675887240aa9a81db347531b8ae20d9844b45a5b36ebea762f387506c36",
+      "reason": "instruction-reference"
+    },
+    {
+      "path": "images-webp/misc/modding/modsSprites-1.webp",
+      "sourceSha256": "6fc91ebd034b089aaf77011045567509e43529cbe00ba5ad3a35953cc0552e3f",
+      "reason": "unlettered-illustration"
+    },
+    {
+      "path": "images-webp/misc/modding/modsSprites-2.webp",
+      "sourceSha256": "c013bb0dde26461aa6d8858bc44ba884713eaf5f04cadc7faacbad1587c28a5f",
+      "reason": "instruction-reference"
+    },
+    {
+      "path": "images-webp/misc/modding/modsSprites-3.webp",
+      "sourceSha256": "9d923e7eedb3dc31b9fc09d4bb2ffdd55218038946e050c7114de8ce7a300c23",
+      "reason": "unlettered-illustration"
+    },
+    {
+      "path": "images-webp/misc/modding/modsSprites-4.webp",
+      "sourceSha256": "047dd06e41d520512f9f580e216a5616f1d7f983dc23821283e9b80acb2898b9",
+      "reason": "instruction-reference"
+    },
     {
       "path": "images-webp/system/ui/buttonBackboard.webp",
       "sourceSha256": "5ed4fc96153153b4d7510a8ec7801cc744e595f00f25b924ee7062f0c251fc6a",

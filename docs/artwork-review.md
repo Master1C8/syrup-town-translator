@@ -14,6 +14,16 @@ Two sheets covered the 32 paths under `images-webp/system/ui/`. The original RGB
 
 The delivered mechanism permits an opaque RGB WebP replacement for `titleFull.webp`. The registry requires matching mode, dimensions, frame count and metadata for each replacement. RGBA assets also require the original decoded alpha mask. All 16 source images round-tripped as an empty overlay, and a pack with 16 synthetic replacements and one text entry verified byte for byte. These pack checks exercise format and reinsertion. In-game display and typography remain unverified.
 
+## Modding guide and animation instructions
+
+The modding sheet covered all ten images under `images-webp/misc/modding/`. The targeted sheet showed the flowchart, the animation guide and a source-pixel crop of the vault backdrop. Their prepared preview hashes are `2b933a8369debfe7ab4cf2f04c384df1d0491d4adea54eaffcce90fe319b4798` and `b2b35a6b61ed22211aa509eb279ff10dcd9576b9bb8dd802e8237b666cbe5b0e`.
+
+The captions for `modsIntro.webp` and `misc/animated.webp` are editable. Their protected rectangles are in original raster coordinates [left, top, width, height]. The first protects the embedded modding panels [0, 148, 1134, 469]. The second protects the Explorer window [37, 137, 643, 124], including `images-mp4`, `images-webp`, `scripts`, `sound` and `index.html`. Use lossless WebP so these rectangles decode to the exact original pixels. The builder compares their decoded pixel hashes before writing any output.
+
+The `modGuide-1` flowchart is preserved as a reference for the sample scene IDs. The inpainting screenshot and red-circled logbook screenshot are preserved as technical references. The original and background-removed sprite examples contain no labels. The four remaining annotated `modGuide` screenshots require source-pixel reading of their captions and command examples. The vault crop shows `GATE` and `LOWER HALL` at [0, 508, 472, 392] in `backdrop-vault-showcase.webp`. Its remaining lettering and source consumer still require review.
+
+A pack with all 18 image bindings and one text entry verified byte for byte. A full original-image pack changed zero files. A candidate with one changed RGB channel inside the protected Explorer window passed the format and geometry checks and failed at the pixel check. A pack targeting the preserved flowchart failed at target validation.
+
 ## Reproduce the scan
 
 Use the pinned desktop source snapshot and archive, Python with Pillow, a RAR5-capable `tar`, and macOS with Swift and Vision. Use a fresh directory.

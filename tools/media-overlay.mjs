@@ -9,6 +9,17 @@ const inspect = fileURLToPath(new URL('./inspect-texture.py', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fingerprint = /^[0-9a-f]{64}$/;
 
+function validRegions(binding) {
+  const regions = binding.protectedRegions === undefined ? [] : binding.protectedRegions;
+  return Array.isArray(regions) && regions.every(region => {
+    const { bounds, label, pixelSha256 } = region ?? {};
+    if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isSafeInteger) ||
+        typeof label !== 'string' || !label.trim() || !fingerprint.test(pixelSha256)) return false;
+    const [x, y, width, height] = bounds;
+    return x >= 0 && y >= 0 && width > 0 && height > 0 && x <= binding.width - width && y <= binding.height - height;
+  });
+}
+
 export function loadMediaBindings(edition, inventory) {
   const bytes = readFileSync(registryFile);
   const registry = JSON.parse(bytes);
@@ -21,7 +32,7 @@ export function loadMediaBindings(edition, inventory) {
       binding.mode === 'RGB' && binding.alphaSha256 === null;
     if (assets.get(binding.path)?.family !== 'image' || bindings.has(binding.path) || !alphaIsValid ||
         !fingerprint.test(binding.sourceSha256) || binding.format !== 'WEBP' ||
-        binding.frames !== 1 || [binding.width, binding.height].some(size => !Number.isSafeInteger(size) || size < 1) ||
+        binding.frames !== 1 || [binding.width, binding.height].some(size => !Number.isSafeInteger(size) || size < 1) || !validRegions(binding) ||
         [binding.exifSha256, binding.iccSha256].some(value => value !== null && !fingerprint.test(value))) {
       throw new Error(`Invalid or duplicate media binding: ${binding.path}`);
     }
@@ -30,7 +41,8 @@ export function loadMediaBindings(edition, inventory) {
   const preserved = new Map();
   for (const entry of registry.preserved) {
     if (assets.get(entry.path)?.family !== 'image' || bindings.has(entry.path) || preserved.has(entry.path) ||
-        !fingerprint.test(entry.sourceSha256) || !['interface-symbol', 'legacy-brand-mark', 'interface-art'].includes(entry.reason)) {
+        !fingerprint.test(entry.sourceSha256) ||
+        !['interface-symbol', 'legacy-brand-mark', 'interface-art', 'unlettered-illustration', 'instruction-reference'].includes(entry.reason)) {
       throw new Error(`Invalid or duplicate preserved media path: ${entry.path}`);
     }
     preserved.set(entry.path, entry);
