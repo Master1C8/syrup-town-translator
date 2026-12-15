@@ -127,11 +127,19 @@ Both editions verified the 193-entry navigation pack and a 6,674-entry combined 
 
 ### Scene transitions and section headings
 
-Each edition has 182 `scene-transition:` entries covering the labels of 593 literal `trans` and `mtrans` commands. Commands with the same type, target and exact label share a binding. The inventory records all 593 display occurrences as well as the original protected command spans. The stock interpreter evaluates requirements, resolves the original target and prepares the click action. The overlay supplies the translated label at the call to the button renderer. Existing formatting and character substitutions stay in place. Labels generated from live values, including mailbox entries, require separate bindings.
+Each edition has 182 `scene-transition:` entries covering the labels of 593 literal `trans` and `mtrans` commands. Commands with the same type, target and exact label share a binding. The inventory records all 593 display occurrences as well as the original protected command spans. The stock interpreter evaluates requirements, resolves the original target and prepares the click action. The overlay supplies the translated label at the call to the button renderer. Existing formatting and character substitutions stay in place.
 
 Another 66 entries cover literal `special` headings and notifications. They use the existing scene text renderer. The `special` command and its display style stay in place.
 
 A static pack with all 248 new bindings verified for both editions. A combined pack with 6,922 text entries and all 20 desktop texture bindings passed desktop verification. Web verification covered the same number of text entries. Full-catalog no-op packs emitted zero files, and injected codenames and stale packs failed before output. In-game route selection and heading layout remain unverified.
+
+### Mailbox and release notes
+
+Each edition exposes six `mailbox-subject:` entries from the active stock mailbox table. Saved read flags, eligibility checks and scene destinations use the original mail IDs. The overlay applies a display alias to the generated transition button, and the unread notification uses the regular scene-text binding.
+
+The mailbox and title-screen history share 320 `changelog-line:` entries covering all nine text releases from v7 through v14. The overlay supplies localized lines after the original renderer chooses the title, heading and paragraph styles. The original version keys, image paths, version prefixes, bullet markers, heading colons and quoted cheat phrases are preserved. Lettering in the release-note artwork remains under review.
+
+Both editions verified the 326-entry mailbox and release-note pack, a combined pack with 7,248 text entries, and a full-catalog no-op pack. The desktop combined pack included all 20 texture bindings. Added substitutions and stale packs failed before writing overlays. Mailbox progression and in-game release-note rendering remain unverified.
 
 ### Scrapbook and generation sidecars
 
@@ -281,8 +289,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 20,699 | 4,192 | 47,198 |
-| Web v14 source snapshot | 20,711 | 4,194 | 47,161 |
+| Desktop v14 archive source snapshot | 21,025 | 4,192 | 47,169 |
+| Web v14 source snapshot | 21,037 | 4,194 | 47,132 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

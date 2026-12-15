@@ -25,6 +25,7 @@ import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
+import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -103,6 +104,16 @@ for (const path of sourceFiles.keys()) {
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
 const sceneTransitions = sceneTransitionBindings(protectedRows);
+const mailbox = mailboxBindings(readSource(mailboxSource));
+const changelog = changelogBindings(readSource(sceneRenderer));
+const mailboxSpans = new Map();
+const mailboxControlSpans = new Set();
+for (const { row, controls } of mailbox) {
+  mailboxSpans.set(`${row.start}:${row.end}`, row.id);
+  protectedRows.push({ id: `mailbox-source:${row.start}:${row.end}`, path: mailboxSource, start: row.start, end: row.end,
+    raw: readSource(mailboxSource).slice(row.start, row.end), role: 'preserve-exactly', reason: 'canonical-mailbox-table' });
+  for (const { start, end } of controls) mailboxControlSpans.add(`${start}:${end}`);
+}
 const navigation = townNavigationBindings(readSource, characterDisplay.keys());
 const navigationSpans = new Map();
 for (const { row, binding } of navigation.entries) {
@@ -140,6 +151,10 @@ for (const row of loadRows('needs-review.jsonl')) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'inventory-category-key' });
   } else if (row.context.variable === 'logbookArray' && characterDisplay.get(row.path)?.preserved.has(span)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'logbook-entry-command-source' });
+  } else if (row.path === sceneRenderer && row.context.functionName === 'writeChangelog') {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-changelog-source' });
+  } else if (row.path === mailboxSource && mailboxControlSpans.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-mailbox-table' });
   } else {
     uncertainRows.push(row);
   }
@@ -203,6 +218,12 @@ for (const { entries } of characterDisplay.values()) {
 }
 for (const { row, binding } of navigation.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of sceneTransitions.entries) supported.set(row.id, { row, binding });
+const transitionKeys = new Set(sceneTransitions.entries.map(({ binding }) => binding.key));
+for (const { row, binding } of mailbox) {
+  if (transitionKeys.has(binding.key)) throw new Error(`Duplicate scene and mailbox label: ${row.id}`);
+  supported.set(row.id, { row, binding });
+}
+for (const { row, binding } of changelog) supported.set(row.id, { row, binding });
 const duelistRuleSpans = new Map();
 for (const path of sourceFiles.keys()) {
   if (!path.startsWith(duelistCards) || !path.endsWith('.js')) continue;
@@ -289,7 +310,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
-    navigationSpans.get(`${row.path}:${span}`);
+    navigationSpans.get(`${row.path}:${span}`) ??
+    (row.path === mailboxSource ? mailboxSpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();
@@ -429,6 +451,8 @@ const inventoryLabels = [];
 const characterLabels = [];
 const navigationLabels = [];
 const transitionLabels = [];
+const mailboxLabels = [];
+const changelogLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -487,10 +511,12 @@ for (const [id, { row, binding }] of supported) {
     if (replacement) navigationLabels.push(replacement);
     continue;
   }
-  if (binding.mode === 'scene-transition') {
+  if (['scene-transition', 'mailbox-subject', 'changelog-line'].includes(binding.mode)) {
     validateTextParts(row, binding, translated);
     const replacement = characterDisplayReplacement(row, binding, translated);
-    if (replacement) transitionLabels.push(replacement);
+    const labels = binding.mode === 'scene-transition' ? transitionLabels :
+      binding.mode === 'mailbox-subject' ? mailboxLabels : changelogLabels;
+    if (replacement) labels.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -613,8 +639,11 @@ if (characterLabels.length) {
 if (navigationLabels.length) {
   for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
 }
-if (transitionLabels.length) {
-  addRendererEdits(sceneRenderer, sceneTransitionEdits(readSource(sceneRenderer), transitionLabels));
+if (transitionLabels.length || mailboxLabels.length) {
+  addRendererEdits(sceneRenderer, sceneTransitionEdits(readSource(sceneRenderer), [...transitionLabels, ...mailboxLabels]));
+}
+if (changelogLabels.length) {
+  addRendererEdits(sceneRenderer, changelogEdits(readSource(sceneRenderer), changelogLabels));
 }
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
@@ -678,6 +707,8 @@ const receipt = {
   ...(characterLabels.length && { characterLabels: characterLabels.length }),
   ...(navigationLabels.length && { navigationLabels: navigationLabels.length }),
   ...(transitionLabels.length && { transitionLabels: transitionLabels.length }),
+  ...(mailboxLabels.length && { mailboxLabels: mailboxLabels.length }),
+  ...(changelogLabels.length && { changelogLabels: changelogLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
