@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import { full } from 'acorn-walk';
-import { buildEdits, buildPlayerFormEdits, classify, overlaps, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
+import { buildEdits, buildPlayerFormEdits, classify, overlaps, playerFormDisplay, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistTextSizeSpans,
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
@@ -184,6 +184,37 @@ test('paired prose supports Russian agreement with no English grammar token', ()
   assert.equal(expand(patched), 'Я вошёл');
   context.data.player.gender = '';
   assert.equal(expand(patched), 'I went in');
+});
+
+test('linked choice and achievement displays expand the saved form without changing their source keys', () => {
+  const markers = new Map(), grammar = new Map();
+  const original = "Ask wolfF to be your *boyfriend<br>Reward";
+  const pieces = [{ text: 'Ask ' }, { fixed: 'wolfF' }, { text: ' to be your ' },
+    { fixed: '*boyfriend' }, { fixed: '<br>' }, { text: 'Reward' }];
+  const display = (mode, context, key) => playerFormDisplay({ id: mode, start: 250, context },
+    { mode, key, original, pieces, playerFormTokens: [{ piece: 3 }] }, {
+      masc: { text: ['Предложить ', ' стать её ', 'Награда & приз'], grammar: ['парнем'] },
+      fem: { text: ['Предложить ', ' стать её ', 'Награда & приз'], grammar: ['девушкой'] },
+    }, markers, grammar);
+  const choiceKey = JSON.stringify(['trans', 'date1Start', original]);
+  const trophyKey = JSON.stringify(['achievement', '["wolf","4wolfFriend"]', 'description', original]);
+  const [storedChoiceKey, choice] = display('scene-transition', { command: 'trans' }, choiceKey);
+  const [storedTrophyKey, trophy] = display('character-display', { scope: 'achievement', field: 'description' }, trophyKey);
+  assert.equal(storedChoiceKey, choiceKey);
+  assert.equal(storedTrophyKey, trophyKey);
+  assert(choice.html.includes('*boyfriend') && trophy.html.includes('*boyfriend'));
+  const fixture = `function replaceCodenames(text) {
+    text = text.replaceAll('wolfF', 'Сорбет').replaceAll('*boy', data.player.gender === 'fem' ? 'girl' : 'boy');
+    return text;
+  }`;
+  const context = { data: { player: { gender: 'masc' } } };
+  const expand = runInNewContext(replace(fixture, rendererEdits(fixture, markers, new Map(), false, new Map(), grammar)) + '\nreplaceCodenames', context);
+  for (const label of [choice, trophy]) {
+    context.data.player.gender = 'masc';
+    assert.equal(expand(label.html), 'Предложить Сорбет стать её парнем<br>Награда &amp; приз');
+    context.data.player.gender = 'fem';
+    assert.equal(expand(label.html), 'Предложить Сорбет стать её девушкой<br>Награда &amp; приз');
+  }
 });
 
 test('codename discovery retains scene variables and leaves uWu spellings available to translate', () => {

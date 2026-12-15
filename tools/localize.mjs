@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, buildPlayerFormEdits, classify, duelistSceneRendererEdits, scriptBindings, overlaps, rendererEdits,
+import { buildEdits, buildPlayerFormEdits, classify, duelistSceneRendererEdits, playerFormDisplay, scriptBindings, overlaps, rendererEdits,
   sceneAllowsPlayerForms, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
 import { sceneGrammarMarkerPrefix, sceneMarkerPattern } from './scene-markers.mjs';
 import { sceneCodenames } from './scene-codenames.mjs';
@@ -918,26 +918,29 @@ const compoundPattern = /(\*(?:boyfriend|boys|himself|heis\*heis\*heis|DADDYYYY)
 const compoundControls = new Set();
 for (const { row, binding } of supported.values()) {
   if (!sceneAllowsPlayerForms(row, binding)) continue;
-  const original = readSource(row.path);
-  if (row.path !== duelistTutorialSource) {
+  const displayOnly = binding.mode === 'scene-transition' || binding.mode === 'character-display';
+  const original = displayOnly ? binding.original : readSource(row.path);
+  if (!displayOnly && row.path !== duelistTutorialSource) {
     binding.pieces = binding.pieces.flatMap(piece => {
       if (piece.fixed !== undefined || !compoundPattern.test(piece.text)) return [piece];
       return piece.text.split(compoundPattern).map(part => compoundGrammar.has(part) ? { fixed: part } : { text: part });
     });
   }
   const tokens = [];
-  let start = row.start;
+  const begin = displayOnly ? 0 : row.start;
+  const limit = displayOnly ? original.length : row.end;
+  let start = begin;
   for (const [piece, { fixed, text }] of binding.pieces.entries()) {
     const end = start + (fixed ?? text).length;
     const compound = compoundGrammar.get(fixed);
     if (playerGrammar.has(fixed) || compound) {
-      const before = start > row.start ? original[start - 1] : '';
-      const after = end < row.end ? original[end] : '';
+      const before = start > begin ? original[start - 1] : '';
+      const after = end < limit ? original[end] : '';
       const pronoun = row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is|imself)$/u.test(fixed) && /[ .']/u.test(after) &&
         (fixed.startsWith('*H') || before === ' ');
       tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
       const id = `player-compound:${row.path}:${start}`;
-      if (compound && !compoundControls.has(id)) {
+      if (compound && !displayOnly && !compoundControls.has(id)) {
         compoundControls.add(id);
         const protectedRow = { id, path: row.path, start, end, raw: original.slice(start, end),
           role: 'preserve-exactly', reason: 'stock-player-grammar-compound' };
@@ -1031,7 +1034,7 @@ for (const entry of pack.entries) {
   }
   if (entry.forms !== undefined && entry.text === undefined) {
     const { row, binding } = supported.get(entry.id);
-    if (!sceneAllowsPlayerForms(row, binding)) throw new Error(`Player forms require scene text: ${entry.id}`);
+    if (!sceneAllowsPlayerForms(row, binding)) throw new Error(`Player forms require a supported scene display: ${entry.id}`);
     playerForms.set(entry.id, entry.forms);
   } else if (entry.forms === undefined && Array.isArray(entry.text)) {
     targets.set(entry.id, entry.text);
@@ -1337,8 +1340,10 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     continue;
   }
   if (binding.mode === 'character-display') {
-    validateTextParts(row, binding, translated);
-    const replacement = characterDisplayReplacement(row, binding, translated);
+    const forms = playerForms.get(id);
+    if (!forms) validateTextParts(row, binding, translated);
+    const replacement = forms ? playerFormDisplay(row, binding, forms, markers, grammarMarkers) :
+      characterDisplayReplacement(row, binding, translated);
     if (replacement) characterLabels.push(replacement);
     continue;
   }
@@ -1364,8 +1369,10 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     continue;
   }
   if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label', 'rooby-display'].includes(binding.mode)) {
-    validateTextParts(row, binding, translated);
-    const replacement = characterDisplayReplacement(row, binding, translated);
+    const forms = playerForms.get(id);
+    if (!forms) validateTextParts(row, binding, translated);
+    const replacement = forms ? playerFormDisplay(row, binding, forms, markers, grammarMarkers) :
+      characterDisplayReplacement(row, binding, translated);
     const labels = binding.mode === 'scene-transition' ? transitionLabels :
       binding.mode === 'mailbox-subject' ? mailboxLabels :
       binding.mode === 'speaker-label' ? alternateSpeakerLabels : binding.mode === 'rooby-display' ? roobyLabels : changelogLabels;

@@ -100,7 +100,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Player agreement in scenes
 
-A scene entry can use `forms` in place of its top-level `text` array. Supply both `masc` and `fem`. Each form has the usual `text` array and a `grammar` array in the order listed by the entry's `playerFormTokens`. Use `grammar: []` for a scene without such tokens. A grammar slot can be an empty string when the surrounding prose supplies the agreement.
+A scene entry can use `forms` in place of its top-level `text` array. Scene transition labels and achievement descriptions can also use these forms when their original display goes through the scene renderer. Supply both `masc` and `fem`. Each form has the usual `text` array and a `grammar` array in the order listed by the entry's `playerFormTokens`. Use `grammar: []` for a scene without such tokens. A grammar slot can be an empty string when the surrounding prose supplies the agreement.
 
 For a line with one editable piece followed by `*him`, a Russian entry can use these forms.
 

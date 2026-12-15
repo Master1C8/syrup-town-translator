@@ -178,7 +178,24 @@ export function validateTextParts(row, binding, translated) {
 }
 
 export function sceneAllowsPlayerForms(row, binding) {
-  return sceneText.has(row.reason) && ['scene', 'scene-plain'].includes(binding.mode);
+  return sceneText.has(row.reason) && ['scene', 'scene-plain'].includes(binding.mode) ||
+    binding.mode === 'scene-transition' && ['trans', 'mtrans'].includes(row.context.command) ||
+    binding.mode === 'character-display' && row.context.scope === 'achievement' && row.context.field === 'description';
+}
+
+export function playerFormDisplay(row, binding, forms, markers, grammarMarkers) {
+  const original = binding.original;
+  if (binding.pieces.map(piece => piece.text ?? piece.fixed).join('') !== original) {
+    throw new Error(`Player form display pieces do not match the source: ${row.id}`);
+  }
+  const edits = buildPlayerFormEdits({ ...row, start: 0, end: original.length }, binding, forms, markers, grammarMarkers);
+  let offset = 0;
+  let html = '';
+  for (const edit of edits) {
+    html += original.slice(offset, edit.start) + edit.value;
+    offset = edit.end;
+  }
+  return [binding.key, { html: html + original.slice(offset) }];
 }
 
 export function buildPlayerFormEdits(row, binding, forms, markers, grammarMarkers) {
