@@ -134,6 +134,25 @@ export function buildEdits(row, binding, translated, markers) {
     const after = row.raw.match(/\s*$/u)[0];
     return [{ start, end, value: before + encodeHtmlFragment(escapeHtml(text.trim()), binding.quote) + after }];
   }
+  if (binding.mode === 'html-text-fixed') {
+    const edits = [];
+    let offset = start;
+    let index = 0;
+    for (const piece of binding.pieces) {
+      const original = piece.text ?? piece.fixed;
+      if (piece.text?.trim()) {
+        const replacement = translated[index++];
+        if (replacement !== original) {
+          const leading = original.match(/^\s*/u)[0];
+          const trailing = original.match(/\s*$/u)[0];
+          const value = leading + encodeHtmlFragment(escapeHtml(replacement.trim()), binding.quote) + trailing;
+          edits.push({ start: offset, end: offset + original.length, value });
+        }
+      }
+      offset += original.length;
+    }
+    return edits;
+  }
   if (binding.mode === 'html-attribute') {
     return [{ start, end, value: encodeHtmlFragment(`${binding.name}="${escapeAttribute(text)}"`, binding.quote) }];
   }

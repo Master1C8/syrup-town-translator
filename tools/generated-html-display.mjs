@@ -1,4 +1,4 @@
-import { fullAncestor } from 'acorn-walk';
+import { full, fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 
@@ -29,6 +29,49 @@ export function cheatGuideControls(source) {
   }
   if (!controls.length) throw new Error('Cheat guide has no input keys');
   return controls;
+}
+
+export function legacyReleaseHtml(source, spans, cheatControls) {
+  const releaseCases = [];
+  full(parseScript(source), node => {
+    if (node.type === 'SwitchCase' && node.test?.value === 'changelog') releaseCases.push(node);
+  });
+  if (releaseCases.length !== 1) throw new Error('Missing or ambiguous title-screen release history');
+  const [branch] = releaseCases;
+  const versionCalls = new Set();
+  full(branch, node => {
+    if (node.type !== 'CallExpression' || node.callee.name !== 'writeChangelog') return;
+    const [version] = node.arguments;
+    if (version?.type !== 'Literal' || !/^v\d+(?:\.\d+)?$/.test(version.value)) {
+      throw new Error('Invalid release-history version key');
+    }
+    versionCalls.add(`${version.start + 1}:${version.end - 1}`);
+  });
+  const names = new Set(cheatControls.map(row => row.code.toLowerCase()));
+  const partsBySpan = new Map();
+  const controls = [];
+  for (const span of spans) {
+    if (span.name || span.start < branch.start || span.end > branch.end) continue;
+    const tokens = [...span.text.matchAll(/^v\d+(?:\.\d+)? - |"([^"\r\n]+)"/g)]
+      .filter(match => !match[1] || names.has(match[1].toLowerCase()));
+    if (!tokens.length) continue;
+    if (source.slice(span.start, span.end) !== span.text) {
+      throw new Error('Legacy release text with protected literals needs exact source offsets');
+    }
+    const pieces = [];
+    let cursor = 0;
+    for (const token of tokens) {
+      const start = span.start + token.index;
+      const end = start + token[0].length;
+      pieces.push({ text: span.text.slice(cursor, token.index) }, { fixed: token[0] });
+      controls.push({ id: `legacy-release-literal:${start}:${end}`, path: cheatGuide, start, end,
+        raw: token[0], role: 'preserve-exactly', reason: token[1] ? 'displayed-cheat-input' : 'displayed-release-version' });
+      cursor = end - span.start;
+    }
+    pieces.push({ text: span.text.slice(cursor) });
+    partsBySpan.set(`${span.start}:${span.end}`, pieces.filter(piece => piece.fixed || piece.text));
+  }
+  return { controls, partsBySpan, versionCalls };
 }
 
 function member(node) {

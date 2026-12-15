@@ -20,7 +20,7 @@ import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderRe
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
-import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
+import { cheatGuide, cheatGuideControls, generatedHtmlSpans, legacyReleaseHtml } from './generated-html-display.mjs';
 import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
@@ -128,6 +128,8 @@ for (const { row, binding } of navigation.entries) {
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
+const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide));
+const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
 const honeycombFilters = cardNameFilters(honeycombNameFilters, readSource(honeycombNameFilters));
 const nameCodes = new Set();
 const honeycombNamesByPath = new Map();
@@ -145,6 +147,12 @@ for (const path of authoredTables.keys()) {
 for (const row of honeycombFilters.rows) protectedRows.push(row);
 for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRows.push(row);
 for (const row of cheatControls) protectedRows.push(row);
+protectedRows.push(...legacyRelease.controls);
+const playerRows = loadRows('player-text.jsonl').filter(row => {
+  if (row.path !== cheatGuide || !legacyRelease.versionCalls.has(`${row.start}:${row.end}`)) return true;
+  protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'release-history-version-key' });
+  return false;
+});
 for (const row of loadRows('needs-review.jsonl')) {
   const span = `${row.start}:${row.end}`;
   if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(span)) {
@@ -179,7 +187,6 @@ for (const row of loadRows('javascript-literals.jsonl')) {
 const scriptBindingsByPath = new Map();
 const namesByPath = new Map();
 const cardCodes = new Set();
-const playerRows = loadRows('player-text.jsonl');
 for (const row of playerRows) {
   const original = readSource(row.path);
   if (row.path.startsWith(duelistCards) && row.reason === 'javascript-display-data' && row.context.key === 'name') {
@@ -327,12 +334,13 @@ for (const { path, scope } of sourceFiles.values()) {
   const original = readSource(path);
   if (!/\b(?:innerHTML|insertAdjacentHTML)\b/.test(original)) continue;
   const candidates = new Map();
-  for (let span of generatedHtmlSpans(path, original)) {
+  for (let span of path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original)) {
     if (path === cheatGuide) {
       const guide = cheatControls.find(control => span.start <= control.start && control.end < span.end);
       if (guide && !original.slice(span.start, guide.start).trim() && span.text.trimStart().startsWith(`- ${guide.code} - `)) {
         span = { ...span, start: guide.end, text: span.text.trimStart().slice(guide.code.length + 5) };
-      } else if (cheatControls.some(({ code }) => span.text.toLowerCase().includes(`"${code.toLowerCase()}"`))) {
+      } else if (!legacyRelease.partsBySpan.has(`${span.start}:${span.end}`) &&
+          cheatControls.some(({ code }) => span.text.toLowerCase().includes(`"${code.toLowerCase()}"`))) {
         continue;
       }
     }
@@ -344,10 +352,11 @@ for (const { path, scope } of sourceFiles.values()) {
   let lastEnd = 0;
   for (const [index, span] of spans.entries()) {
     const { start, end, name, text, quote } = span;
+    const pieces = path === cheatGuide ? legacyRelease.partsBySpan.get(`${start}:${end}`) : undefined;
     const lower = lastEnd;
     lastEnd = Math.max(lastEnd, end);
     if (start < lower || (spans[index + 1]?.start ?? Infinity) < end ||
-        overlaps(protectedByPath.get(path) ?? [], start, end) ||
+        (!pieces && overlaps(protectedByPath.get(path) ?? [], start, end)) ||
         reservedHtmlSpans.get(path)?.some(range => start < range.end && range.start < end)) continue;
     const reason = name ? 'html-display-attribute' : 'html-text';
     const existing = extractedHtml.get(`${path}:${start}:${end}:${reason}`);
@@ -355,7 +364,8 @@ for (const { path, scope } of sourceFiles.values()) {
       id: `${path}@${start}:${end}:generated-${reason}`, path, start, end, reason, raw: original.slice(start, end),
       line: original.slice(0, start).split('\n').length, context: { generatedHtml: true },
     };
-    supported.set(row.id, { row, binding: { mode: name ? 'html-attribute' : 'html-text', name, quote, pieces: [{ text }] } });
+    const mode = pieces ? 'html-text-fixed' : name ? 'html-attribute' : 'html-text';
+    supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
   }
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;

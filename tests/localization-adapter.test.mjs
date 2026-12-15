@@ -5,7 +5,7 @@ import { full } from 'acorn-walk';
 import { buildEdits, classify, overlaps, rendererEdits, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
-import { generatedHtmlSpans } from '../tools/generated-html-display.mjs';
+import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
   const start = source.indexOf(raw);
@@ -105,6 +105,29 @@ test('generated HTML leaves mixed syntax and text shared with executable branche
     'box.innerHTML += "<p>Unclosed";',
   ].join('\n');
   assert.deepEqual(generatedHtmlSpans('ui.js', source).map(span => span.text), ['Visible']);
+});
+
+test('legacy release text leaves quoted cheat phrases and visible version prefixes byte-exact', () => {
+  const source = 'switch (section) { case "changelog": box.innerHTML += writeChangelog("v14"); ' +
+    'box.innerHTML += `<p>v2 - Old title</p><p>Use "note taker" to unlock entries.</p>`; break; }';
+  const spans = generatedHtmlSpans(cheatGuide, source);
+  const release = legacyReleaseHtml(source, spans, [{ code: 'note taker' }]);
+  assert.deepEqual(release.controls.map(({ raw }) => raw), ['v2 - ', '"note taker"']);
+  assert.equal(release.versionCalls.size, 1);
+  const edits = spans.flatMap((span, index) => {
+    const pieces = release.partsBySpan.get(`${span.start}:${span.end}`);
+    const binding = { mode: 'html-text-fixed', quote: span.quote, pieces };
+    return buildEdits({ ...span, id: 'release' }, binding,
+      index === 0 ? ['إصدار & قديم'] : ['Use <b>', ' to unlock ${entries}.'], new Map());
+  });
+  for (const edit of edits) {
+    assert(release.controls.every(control => edit.end <= control.start || edit.start >= control.end));
+  }
+  const result = replace(source, edits);
+  assert(result.includes('writeChangelog("v14")'));
+  assert(result.includes('<p>v2 - إصدار &amp; قديم</p>'));
+  assert(result.includes('<p>Use &lt;b&gt; "note taker" to unlock \\${entries}.</p>'));
+  assert.doesNotThrow(() => parseScript(result));
 });
 
 test('explicit calendar choices use plain text and keep block keys', () => {

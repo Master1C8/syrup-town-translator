@@ -139,7 +139,11 @@ Each edition exposes six `mailbox-subject:` entries from the active stock mailbo
 
 The mailbox and title-screen history share 320 `changelog-line:` entries covering all nine text releases from v7 through v14. The overlay supplies localized lines after the original renderer chooses the title, heading and paragraph styles. The original version keys, image paths, version prefixes, bullet markers, heading colons and quoted cheat phrases are preserved. The v14 artwork title and the mod-support letter caption have desktop texture bindings. Earlier release artwork remains under review.
 
+The older inline history uses the generated HTML bindings. Eleven historical headings retain their exact version prefixes and keep their existing catalog IDs. Three additional entries expose the prose around quoted cheat inputs. The quoted phrases stay in their original source spans. The nine calls to the newer history renderer also retain their literal version arguments. Translators should regenerate older packs against the current catalog for these fixed pieces.
+
 Both editions verified the 326-entry mailbox and release-note pack, a combined pack with 7,248 text entries, and a full-catalog no-op pack. The desktop combined pack included all 20 texture bindings. Added substitutions and stale packs failed before writing overlays. Mailbox progression and in-game release-note rendering remain unverified.
+
+A later check verified all 14 older-history bindings on both editions alongside the previous synthetic pack, for 7,251 selected text entries and 22 desktop images. Full-catalog no-op packs emitted zero changed files. A missing editable piece and a stale catalog were rejected before output.
 
 ### Scrapbook and generation sidecars
 
@@ -289,8 +293,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,025 | 4,192 | 47,169 |
-| Web v14 source snapshot | 21,037 | 4,194 | 47,132 |
+| Desktop v14 archive source snapshot | 21,028 | 4,180 | 47,169 |
+| Web v14 source snapshot | 21,040 | 4,182 | 47,132 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
