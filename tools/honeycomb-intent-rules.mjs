@@ -65,6 +65,51 @@ const recipes = {
   'fellow.alone': '{who} is the only enemy left',
   'fellow.notAlone': '{who} is not the only enemy left',
   'fellow.exists': 'there is another enemy',
+  'subject.target': 'the target',
+  'subject.counted': 'that fighter',
+  'kind.yes': '{who} is of this enemy kind: {kind}',
+  'kind.no': '{who} is of none of these enemy kinds: {kind}',
+  'tag.fey': 'Fey',
+  'tag.moth': 'Moth',
+  'tag.pawn': 'Pawn',
+  'tag.yes': '{who} belongs to the {tag} group',
+  'tag.no': '{who} does not belong to the {tag} group',
+  'tag.present': 'an enemy in the {tag} group is in the fight',
+  'tag.absent': 'no enemy in the {tag} group is in the fight',
+  'tag.allyBroken': 'another enemy in the {tag} group is Broken',
+  'tag.noAllyBroken': 'no other enemy in the {tag} group is Broken',
+  'group.enemies': 'the enemies',
+  'group.otherEnemies': 'the other enemies',
+  'group.party': 'the party members',
+  'count.filtered': '{amount} of {group} meet this condition: {rule}',
+  'count.all': 'all of {group} meet this condition: {rule}',
+  'count.none': 'none of {group} meet this condition: {rule}',
+  'count.some': 'at least one of {group} meets this condition: {rule}',
+  'amount.equal': 'exactly {number}',
+  'amount.notEqual': 'a number other than {number}',
+  'amount.less': 'fewer than {number}',
+  'amount.lessOrEqual': 'at most {number}',
+  'amount.greater': 'more than {number}',
+  'amount.greaterOrEqual': 'at least {number}',
+  'stat.compare': '{who} has {amount} {stat}',
+  'stat.total': '{group} have {amount} {stat} in total',
+  'stat.lust': 'Lust',
+  'stat.health': 'health',
+  'stat.temporaryHealth': 'Temporary HP',
+  'stat.buffStacks': 'buff stacks',
+  'stat.debuffCount': 'debuffs',
+  'stat.debuffStacks': 'debuff stacks',
+  'stat.mostLust': '{who} has the most Lust in the party',
+  'stat.notMostLust': '{who} does not have the most Lust in the party',
+  'pile.drawPile': 'the draw pile',
+  'pile.discardPile': 'the discard pile',
+  'pile.hand': 'the hand',
+  'pile.exhausted': 'the exhausted pile',
+  'pile.cards': 'cards',
+  'pile.curses': 'Curse cards',
+  'pile.nameFilter': 'cards whose names contain {name}',
+  'pile.copies': 'copies of {cards}',
+  'pile.count': '{pile} contains {amount} {cards}',
 };
 
 const tokens = text => (text.match(/\{\w+\}/gu) ?? []).sort();
@@ -112,8 +157,9 @@ export function vnrHcIntentRule(condition, enemy, locale, labels, game) {
   const self = definitionName('enemy', enemy.index);
   const subjects = { frontAlly: 'enemyFront', backAlly: 'enemyBack', frontEnemy: 'partyFront', backEnemy: 'partyBack',
     lustiestEnemy: 'lustiest', allyBehind: 'behind', healthiestOtherAlly: 'healthiest' };
-  function who(of) {
+  function who(of, target) {
     if (of == null || of === 'source') return self;
+    if (of === 'target') return target ?? pick('subject.target');
     if (of.index === 'partyCharacter') return definitionName('character', of.character);
     return typeof of === 'string' && Object.hasOwn(subjects, of) ? pick('subject.' + subjects[of], { enemy: self }) : undefined;
   }
@@ -124,12 +170,63 @@ export function vnrHcIntentRule(condition, enemy, locale, labels, game) {
   // Leave the complete condition with the stock renderer if a template or operand is absent.
   const phrase = (key, slots) => Object.values(slots).every(value => value !== undefined && value !== '')
     ? pick(key, slots) : undefined;
-  function compare(rule, negated) {
+  const groups = { allAllies: 'enemies', otherAllies: 'otherEnemies', allEnemies: 'party' };
+  const group = mode => Object.hasOwn(groups, mode) ? pick('group.' + groups[mode]) : undefined;
+  const amount = (op, value) => pick('amount.' + op, { number: number.format(value) });
+  const tag = index => pick('tag.' + index);
+  function statusName(index) {
+    const status = game.findDefinition(game.statusArray, index);
+    const original = status?.name ?? index;
+    const name = (typeof vnrHcStatusLabel === 'function' ? vnrHcStatusLabel(status) : undefined) ?? original;
+    return { original, name };
+  }
+  function counted(left, op, right) {
+    const target = pick('subject.counted');
+    const subjects = group(left.mode);
+    if (!target || !subjects || !left.condition) return;
+    const rule = render(left.condition, false, undefined, target);
+    if (!rule) return;
+    const slots = { group: subjects, rule };
+    if (op === 'equal' && right?.index === 'targetCount' && right.mode === left.mode) return phrase('count.all', slots);
+    if (typeof right !== 'number') return;
+    if ((op === 'equal' || op === 'lessOrEqual') && right === 0 || op === 'less' && right === 1) return phrase('count.none', slots);
+    if ((op === 'greater' || op === 'notEqual') && right === 0 || op === 'greaterOrEqual' && right === 1) return phrase('count.some', slots);
+    return phrase('count.filtered', { ...slots, amount: amount(op, right) });
+  }
+  function pileCount(left, op, right) {
+    const filter = left.cardFilter;
+    // Custom card filters need their own wording to retain every restriction.
+    if (filter && Object.keys(filter).some(key => key !== 'cardIndexArray')) return;
+    let names;
+    if (left.cardType != null) names = left.cardType === 'curse' ? pick('pile.curses') : undefined;
+    else if (left.nameContains != null) names = phrase('pile.nameFilter', { name: left.nameContains });
+    else if (filter?.cardIndexArray) names = phrase('pile.copies', { cards: cards(filter.cardIndexArray) });
+    else names = pick('pile.cards');
+    return phrase('pile.count', { pile: pick('pile.' + left.pile), amount: amount(op, right), cards: names });
+  }
+  function compare(rule, negated, target) {
     const { left, right } = rule;
-    if (left == null || typeof right !== 'number') return;
+    if (left == null) return;
     const op = negated ? game.moveRuleWords.flipMap[rule.operation] : rule.operation;
+    if (left.index === 'countWhere') return counted(left, op, right);
+    if (typeof right !== 'number') {
+      if (left.index === 'stat' && left.stat === 'lust' && right?.index === 'stat' && right.stat === 'lust' &&
+          right.of === 'lustiestEnemy' && (op === 'greaterOrEqual' || op === 'less')) {
+        return phrase(op === 'less' ? 'stat.notMostLust' : 'stat.mostLust', { who: who(left.of, target) });
+      }
+      return;
+    }
+    if (left.index === 'pileCardCount') return pileCount(left, op, right);
+    if (left.index === 'stat' || left.index === 'buffStacks' || left.index === 'debuffCount') {
+      const stat = left.index === 'stat' ? left.stat : left.index === 'debuffCount' && left.stacks ? 'debuffStacks' : left.index;
+      return phrase('stat.compare', { who: who(left.of, target), amount: amount(op, right), stat: pick('stat.' + stat) });
+    }
+    if (left.index === 'statTotal' || left.index === 'sumOver' && left.value?.index === 'statusStacks' && left.value.of === 'target') {
+      const stat = left.index === 'statTotal' ? pick('stat.' + left.stat) : statusName(left.value.status).name;
+      return phrase('stat.total', { group: group(left.mode), amount: amount(op, right), stat });
+    }
     if (left.index === 'healthFraction' || left.index === 'lustFraction') {
-      const subject = who(left.of);
+      const subject = who(left.of, target);
       if (left.index === 'healthFraction' && right === 1) {
         if (op === 'less') return phrase('health.hurt', { who: subject });
         if (op === 'equal' || op === 'greaterOrEqual') return phrase('health.full', { who: subject });
@@ -150,24 +247,31 @@ export function vnrHcIntentRule(condition, enemy, locale, labels, game) {
     }
     if ((left.mode === 'otherAllies' || left.mode === 'healthiestOtherAlly') && op === 'greaterOrEqual' && right === 1) return pick('fellow.exists');
   }
-  function render(rule, negated = false, parentType) {
+  function render(rule, negated = false, parentType, target) {
     if (rule == null || typeof rule !== 'object') return;
     if (rule.invert === true) negated = !negated;
     const condition = rule.index;
-    if (condition === 'not') return render(rule.condition, !negated, parentType);
+    if (condition === 'not') return render(rule.condition, !negated, parentType, target);
     if (condition === 'allOf' || condition === 'anyOf') {
       const type = (condition === 'allOf') !== negated ? 'conjunction' : 'disjunction';
-      const parts = (rule.conditionArray ?? []).map(part => render(part, negated, type));
+      const parts = (rule.conditionArray ?? []).map(part => render(part, negated, type, target));
       const result = list(parts, type);
       if (result) return parentType && parentType !== type && parts.length > 1 ? '(' + result + ')' : result;
       return;
     }
-    if (condition === 'compare') return compare(rule, negated);
-    const subject = who(rule.of);
+    if (condition === 'compare') return compare(rule, negated, target);
+    const subject = who(rule.of, target);
+    if (condition === 'enemyKind') return phrase(negated ? 'kind.no' : 'kind.yes',
+      { who: who(rule.of ?? 'target', target), kind: list((rule.kindArray ?? []).map(index => definitionName('enemy', index)), 'disjunction') });
+    if (condition === 'hasTag') {
+      const label = tag(rule.tag);
+      if (rule.over === 'allAllies') return phrase(negated ? 'tag.absent' : 'tag.present', { tag: label });
+      return phrase(negated ? 'tag.no' : 'tag.yes', { who: who(rule.over ?? rule.of, target), tag: label });
+    }
+    if (condition === 'teammateBeaten') return rule.tag == null ? pick(negated ? 'fellow.noneBroken' : 'fellow.broken')
+      : phrase(negated ? 'tag.noAllyBroken' : 'tag.allyBroken', { tag: tag(rule.tag) });
     if (condition === 'hasStatus') {
-      const status = game.findDefinition(game.statusArray, rule.status);
-      const original = status?.name ?? rule.status;
-      const name = (typeof vnrHcStatusLabel === 'function' ? vnrHcStatusLabel(status) : undefined) ?? original;
+      const { original, name } = statusName(rule.status);
       if (rule.minimumStacks > 1) return phrase(negated ? 'status.below' : 'status.minimum',
         { who: subject, count: number.format(rule.minimumStacks), status: name });
       const key = /ed$/u.test(original) ? (negated ? 'status.isNot' : 'status.is') : (negated ? 'status.lacks' : 'status.has');

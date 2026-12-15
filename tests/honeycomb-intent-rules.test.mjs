@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { intentRuleBindings, intentRuleEdits, intentRuleReplacement } from '../tools/honeycomb-intent-rules.mjs';
+import { intentRuleBindings, intentRuleEdits, intentRuleReplacement, vnrHcIntentRule } from '../tools/honeycomb-intent-rules.mjs';
 
 test('enemy intent templates localize display conditions while the canonical rule and timing wrapper stay in control', () => {
   const source = `
@@ -61,4 +61,55 @@ honeycomb.moveRuleCount = function () {};
   assert.equal(display({ index: 'teammateIntends', cardArray: ['strike', 'guard'], original: 'stock intents' }),
     'moveCondition.only another enemy plans Attack alias or Guard');
   assert.equal(display({ index: 'compare', original: 'it is the first turn' }), 'moveCondition.opening');
+});
+
+test('counted intent rules keep the counted target, negation, filters and card-name keys distinct', () => {
+  const enemy = { index: 'foe', name: 'Foe' };
+  const moth = { index: 'moth', name: 'Glow Moth' };
+  const game = {
+    enemyArray: [enemy, moth], characterArray: [], statusArray: [{ index: 'drowsy', name: 'Drowsy' }],
+    cardArray: [{ index: 'curse', name: 'Exposed' }],
+    moveRuleWords: { flipMap: { equal: 'notEqual', greaterOrEqual: 'less' } },
+    findDefinition: (list, index) => list.find(item => item.index === index),
+    vnrHcDefinitionName: (kind, index, original) => index === 'moth' ? 'Moth alias' : original,
+    vnrHcCardName: card => card == null ? undefined : 'Card alias',
+  };
+  const labels = new Map([
+    ['subject.counted', 'the candidate'], ['group.enemies', 'enemies'], ['group.otherEnemies', 'other enemies'],
+    ['count.filtered', '{amount} of {group}: {rule}'], ['count.none', 'none of {group}: {rule}'],
+    ['count.some', 'some of {group}: {rule}'], ['count.all', 'all of {group}: {rule}'],
+    ['kind.yes', '{who} matches {kind}'], ['kind.no', '{who} excludes {kind}'],
+    ['status.has', '{who} has {status}'], ['intent.attack', '{who} plans an attack'],
+    ['tag.fey', 'Fey alias'], ['tag.yes', '{who} has tag {tag}'],
+    ['amount.less', 'fewer than {number}'], ['amount.greater', 'over {number}'], ['amount.greaterOrEqual', 'at least {number}'],
+    ['stat.total', '{amount} {stat} across {group}'], ['stat.temporaryHealth', 'temporary health'],
+    ['pile.drawPile', 'draw pile'], ['pile.nameFilter', 'names containing {name}'], ['pile.copies', 'copies of {cards}'],
+    ['pile.count', '{amount} {cards} in {pile}'],
+  ]);
+  const render = rule => vnrHcIntentRule(rule, enemy, 'en', labels, game);
+  const kind = { index: 'enemyKind', kindArray: ['moth'] };
+  const filter = { index: 'allOf', conditionArray: [
+    kind, { index: 'hasTag', of: 'target', tag: 'fey' }, { index: 'hasStatus', of: 'target', status: 'drowsy' },
+  ] };
+  const count = (condition, operation, right, mode = 'allAllies') => ({
+    index: 'compare', left: { index: 'countWhere', mode, condition }, operation, right,
+  });
+  const filtered = count(filter, 'greaterOrEqual', 2);
+  assert.equal(render(filtered), 'at least 2 of enemies: the candidate matches Moth alias, the candidate has tag Fey alias, and the candidate has Drowsy');
+  assert.equal(render({ ...filtered, invert: true }), 'fewer than 2 of enemies: the candidate matches Moth alias, the candidate has tag Fey alias, and the candidate has Drowsy');
+  assert.equal(render(count({ ...kind, invert: true }, 'equal', 0)), 'none of enemies: the candidate excludes Moth alias');
+  assert.equal(render(count(kind, 'greaterOrEqual', 1)), 'some of enemies: the candidate matches Moth alias');
+  assert.equal(render(count({ index: 'intentType', of: 'target', type: 'damage' },
+    'equal', { index: 'targetCount', mode: 'otherAllies' }, 'otherAllies')), 'all of other enemies: the candidate plans an attack');
+  assert.equal(render(count(kind, 'equal', { index: 'targetCount', mode: 'allEnemies' })), undefined);
+  const pile = { index: 'pileCardCount', pile: 'drawPile' };
+  const pileRule = { index: 'compare', operation: 'greaterOrEqual', right: 3 };
+  assert.equal(render({ ...pileRule, left: { ...pile, nameContains: 'Flurry' } }), 'at least 3 names containing Flurry in draw pile');
+  const cardFilter = { cardIndexArray: ['curse'] };
+  assert.equal(render({ ...pileRule, left: { ...pile, cardFilter } }), 'at least 3 copies of Card alias in draw pile');
+  assert.equal(render({ ...pileRule, left: { ...pile, cardFilter: { ...cardFilter, ownedBy: 'target' } } }), undefined);
+  assert.equal(render({ index: 'compare', operation: 'greater', right: 20,
+    left: { index: 'statTotal', mode: 'allAllies', stat: 'temporaryHealth' } }), 'over 20 temporary health across enemies');
+  labels.delete('tag.fey');
+  assert.equal(render(filtered), undefined);
 });
