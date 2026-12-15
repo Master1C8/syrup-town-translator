@@ -7,6 +7,8 @@ export const previewSources = [
   [`${directory}/honeycomb-content-abilities.js`, ['abilityArray']],
   [`${directory}/honeycomb-content-map.js`, ['eventArray', 'restOptionArray']],
   [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray']],
+  [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray']],
+  [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
 ];
 
@@ -17,6 +19,7 @@ const get = (object, key) => object?.type === 'ObjectExpression'
 const elements = node => node?.type === 'ArrayExpression' ? node.elements : [];
 const keyTokens = text => (text.match(/\{\w+\}/g) ?? []).sort();
 const hasMarkup = text => /[{}⟨⟩]|<\/?[a-z]/iu.test(text.replace(/\{\w+\}/g, ''));
+const richTags = /<\/?[bi]>|<br\s*\/?>/g;
 const chanceKeys = new Set(['eventChoice.chance', 'eventChoice.chanceNothing']);
 const choiceFields = ['text', 'previewText', 'unmetText'];
 
@@ -32,12 +35,22 @@ function entriesOf(tree, field) {
   return arrays[0].right.elements;
 }
 
+function restEnding(tree) {
+  const assignment = tree.body.map(statement => statement.expression).find(expression =>
+    expression?.type === 'AssignmentExpression' && expression.left?.object?.object?.name === 'honeycomb' &&
+    expression.left.object.property?.name === 'rest' && expression.left.property?.name === 'choiceArray');
+  const entries = assignment?.right?.body?.body?.map(statement => statement.expression?.arguments?.[0]) ?? [];
+  const ending = entries.filter(entry => get(entry, 'endsRest')?.value === true);
+  if (ending.length !== 1) throw new Error('Unexpected Honeycomb campfire exit choice');
+  return ending[0];
+}
+
 export function previewBindings(path, source, tables) {
   const tree = parseScript(source);
   const result = new Map();
-  function add(node, scope, context) {
+  function add(node, scope, context, rich = false) {
     const message = staticText(node);
-    if (!message || !message.value.trim() || hasMarkup(message.value)) return;
+    if (!message || !message.value.trim() || hasMarkup(rich ? message.value.replace(richTags, '') : message.value)) return;
     const original = message.value;
     const key = JSON.stringify([...scope, original]);
     const id = `honeycomb-preview:${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
@@ -47,17 +60,27 @@ export function previewBindings(path, source, tables) {
       existing.binding.staticSpans.push(...message.spans);
       return;
     }
-    const pieces = original.split('\n').flatMap((part, index) => [
-      ...(index ? [{ fixed: '\n' }] : []), part.trim() ? { text: part } : { fixed: part },
-    ]);
+    const pieces = original.split(rich ? /(\n|<\/?[bi]>|<br\s*\/?>)/g : /(\n)/g)
+      .map((part, index) => index % 2 === 0 && part.trim() ? { text: part } : { fixed: part });
+    if (!pieces.some(piece => piece.text)) return;
     result.set(id, {
       row: {
         id, path, start: message.spans[0].start, end: message.spans.at(-1).end,
         line: node.loc.start.line, reason: 'honeycomb-preview-message', context,
       },
       binding: { mode: 'honeycomb-preview', kind: scope[0], key, original, pieces,
-        placeholders: keyTokens(original), staticSpans: message.spans },
+        placeholders: keyTokens(original), staticSpans: message.spans, ...(rich && { rich }) },
     });
+  }
+  function addLines(parent, field, scope, context) {
+    for (const [offset, line] of elements(get(parent, field)).entries()) {
+      if (get(line, 'divider')?.value === true) continue;
+      add(get(line, 'speaker'), [...scope, offset, 'speaker'], { ...context, line: offset, field: 'speaker' });
+      add(get(line, 'text'), [...scope, offset, 'text'], { ...context, line: offset, field: 'text' }, true);
+    }
+  }
+  function addRestResult(option, restOption) {
+    add(get(option, 'resultText'), ['rest-result'], { restOption, field: 'resultText' }, true);
   }
   function addChoices(parent, event, page) {
     for (const [offset, choice] of elements(get(parent, 'choiceArray')).entries()) {
@@ -65,20 +88,31 @@ export function previewBindings(path, source, tables) {
       const selector = typeof index === 'string' ? index : offset;
       for (const field of choiceFields) add(get(choice, field), ['choice', event, page, selector, field],
         { event, page, choice: selector, field });
+      add(get(choice, 'resultText'), ['result', event], { event, page, choice: selector, field: 'resultText' }, true);
+      addLines(choice, 'resultLineArray', ['result-line', event, page, selector],
+        { event, page, choice: selector, phase: 'result' });
     }
   }
   function addEvent(event, index) {
     add(get(event, 'name'), ['event', index, null, 'name'], { event: index, field: 'name' });
-    add(get(event, 'text'), ['event', index, null, 'text'], { event: index, field: 'text' });
+    add(get(event, 'text'), ['event', index, null, 'text'], { event: index, field: 'text' }, true);
+    addLines(event, 'lineArray', ['dialogue', index, null], { event: index, page: null, phase: 'dialogue' });
     addChoices(event, index, null);
     for (const page of elements(get(event, 'pageArray'))) {
       const pageIndex = get(page, 'index')?.value;
       if (typeof pageIndex !== 'string') continue;
-      add(get(page, 'text'), ['event', index, pageIndex, 'text'], { event: index, page: pageIndex, field: 'text' });
+      add(get(page, 'text'), ['event', index, pageIndex, 'text'], { event: index, page: pageIndex, field: 'text' }, true);
+      addLines(page, 'lineArray', ['dialogue', index, pageIndex], { event: index, page: pageIndex, phase: 'dialogue' });
       addChoices(page, index, pageIndex);
     }
   }
   for (const table of tables) {
+    if (table === 'restEnding') {
+      const ending = restEnding(tree);
+      for (const field of choiceFields) add(get(ending, field), ['rest-exit', field], { restOption: 'exit', field });
+      addRestResult(ending, 'exit');
+      continue;
+    }
     for (const entry of entriesOf(tree, table)) {
       const index = get(entry, 'index')?.value;
       if (typeof index !== 'string') continue;
@@ -87,6 +121,7 @@ export function previewBindings(path, source, tables) {
         add(get(get(entry, 'brokenForm'), 'text'), ['ability', index], { ability: index, form: 'broken' });
       } else if (table === 'restOptionArray') {
         for (const field of choiceFields) add(get(entry, field), ['rest', index, field], { restOption: index, field });
+        addRestResult(entry, index);
       } else if (table === 'tooltipTextArray') {
         if (chanceKeys.has(index)) add(get(entry, 'text'), ['tooltip', index], { key: index });
       } else {
@@ -101,7 +136,10 @@ export function previewBindings(path, source, tables) {
 export function previewReplacement(row, binding, translated) {
   let index = 0;
   const text = binding.pieces.map(piece => piece.fixed ?? translated[index++]).join('');
-  if (JSON.stringify(keyTokens(text)) !== JSON.stringify(binding.placeholders) || hasMarkup(text)) {
+  const tagsMatch = !binding.rich ||
+    JSON.stringify(text.match(richTags)) === JSON.stringify(binding.original.match(richTags));
+  if (JSON.stringify(keyTokens(text)) !== JSON.stringify(binding.placeholders) || !tagsMatch ||
+      hasMarkup(binding.rich ? text.replace(richTags, '') : text)) {
     throw new Error(`Changed Honeycomb preview placeholders or injected markup: ${row.id}`);
   }
   return text === binding.original ? undefined : [binding.key, text];
@@ -116,7 +154,7 @@ const runtimeFiles = {
 
 export function previewRendererEdits(readSource, kinds, generated) {
   const output = new Map();
-  function wrap(path, anchor, expression, prefix, expected = 1) {
+  function wrap(path, anchor, expression, prefix, expected = 1, suffix = ')') {
     const source = readSource(path);
     const offset = anchor.indexOf(expression);
     if (offset < 0 || anchor.lastIndexOf(expression) !== offset) throw new Error(`Ambiguous preview expression: ${anchor}`);
@@ -130,7 +168,8 @@ export function previewRendererEdits(readSource, kinds, generated) {
     const edits = output.get(path) ?? [];
     for (const start of hits) {
       const end = start + expression.length;
-      edits.push({ start, end: start, value: prefix }, { start: end, end, value: ')' });
+      if (prefix) edits.push({ start, end: start, value: prefix });
+      edits.push({ start: end, end, value: suffix });
     }
     output.set(path, edits);
   }
@@ -145,12 +184,30 @@ export function previewRendererEdits(readSource, kinds, generated) {
     wrap(runtimeFiles.map, '{ alt: event.name }', 'event.name', title, 2);
     speech('page.text', 'honeycomb.vnrHcPreviewText(["event", event.index, honeycomb.eventOverlay.pageIndex, "text"], ');
   }
-  if (kinds.has('choice') || kinds.has('rest')) {
+  if (kinds.has('choice') || kinds.has('rest') || kinds.has('rest-exit')) {
     const choice = field => `honeycomb.vnrHcChoiceText(event.index, honeycomb.eventOverlay.pageIndex, choice, choiceIndex, "${field}", `;
     speech('choice.text', choice('text'));
     speech('choice.previewText', choice('previewText'), 2);
     speech('honeycomb.eventOverlay.previewText(choice)', choice('previewText'));
     speech('choice.unmetText', choice('unmetText'));
+  }
+  if (kinds.has('result') || kinds.has('rest-result')) {
+    const result = 'honeycomb.vnrHcPreviewText(event.isRest == true ? ["rest-result"] : ["result", event.index], ';
+    speech('honeycomb.eventOverlay.leadText', result);
+    wrap(runtimeFiles.map, 'var saidResult = honeycomb.eventOverlay.say(resultText);', 'resultText', result);
+  }
+  if (kinds.has('dialogue') || kinds.has('result-line')) {
+    const map = runtimeFiles.map;
+    wrap(map, 'honeycomb.eventOverlay.renderDialogue = function (event) {', '(event', '', 1, ', scope');
+    wrap(map, 'honeycomb.eventOverlay.renderDialogue(page)', '(page', '', 1,
+      ', ["dialogue", event.index, page === event ? null : page.index]');
+    wrap(map, 'honeycomb.eventOverlay.renderDialogue({ lineArray: resultChoice.resultLineArray })',
+      '{ lineArray: resultChoice.resultLineArray }', '', 1,
+      ', ["result-line", event.index, honeycomb.eventOverlay.resultChoicePosition.page, ' +
+        'typeof resultChoice.index === "string" ? resultChoice.index : honeycomb.eventOverlay.resultChoicePosition.choice]');
+    speech('line.text', 'honeycomb.vnrHcPreviewText([...scope, lineIndex, "text"], ', 2);
+    wrap(map, 'honeycomb.escapeText(honeycomb.eventOverlay.say(line.speaker))', 'line.speaker',
+      'honeycomb.vnrHcPreviewText([...scope, lineIndex, "speaker"], ');
   }
   if (kinds.has('tooltip')) wrap(runtimeFiles.tooltip, 'return honeycomb.tooltip.textByIndex[index];',
     'honeycomb.tooltip.textByIndex[index]', 'honeycomb.vnrHcPreviewText(["tooltip", index], ');

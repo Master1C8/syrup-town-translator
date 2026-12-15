@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { descriptionRendererEdits } from '../tools/honeycomb-display.mjs';
-import { previewBindings, previewReplacement } from '../tools/honeycomb-previews.mjs';
+import { previewBindings, previewRendererEdits, previewReplacement } from '../tools/honeycomb-previews.mjs';
 
 test('Honeycomb preview bindings preserve source variants, interpolation multiplicity and line breaks', () => {
   const content = `
@@ -50,4 +50,71 @@ test('preview lookup leaves raw choices, unmatched variants, and non-display eff
   const result = [];
   runInNewContext(effects.slice(0, edit.start) + edit.value + effects.slice(edit.end) + probe, { honeycomb, result });
   assert.deepEqual(result, ['Tell {name}', 'Ask {name}', 'Ask {name}', 'Wait', 'Recover', 'Gain 8', '8 points', 'Gain 8']);
+});
+
+test('Honeycomb narrative uses the saved event and choice while preserving portrait matching and rich tags', () => {
+  const content = `
+honeycomb.eventArray = [{
+  index: "gate",
+  lineArray: [{ speaker: "{name}", text: "A <i>quiet</i> visit." }],
+  choiceArray: [{ index: "knock", resultText: "{name} enters.",
+    resultLineArray: [{ text: "Another visit." }] }]
+}];`;
+  const bindings = previewBindings('events.js', content, ['eventArray']);
+  const rich = bindings.find(({ row }) => row.context.phase === 'dialogue' && row.context.field === 'text');
+  assert.deepEqual(rich.binding.pieces, [
+    { text: 'A ' }, { fixed: '<i>' }, { text: 'quiet' }, { fixed: '</i>' }, { text: ' visit.' },
+  ]);
+  assert.throws(() => previewReplacement(rich.row, rich.binding, ['A ', 'quiet<br>', ' visit.']), /markup/);
+  const previews = bindings.map(({ row, binding }) => {
+    const text = binding.pieces.filter(piece => piece.text).map(piece => 'Local ' + piece.text);
+    return previewReplacement(row, binding, text);
+  });
+  const map = `
+honeycomb.eventOverlay.render = function (event, resultText) {
+  var markup = "";
+  var page = event;
+  var resultChoice = event.choiceArray[0];
+  if (resultText == null) {
+    markup += honeycomb.eventOverlay.say(honeycomb.eventOverlay.leadText);
+    markup += honeycomb.eventOverlay.renderDialogue(page);
+  } else {
+    var saidResult = honeycomb.eventOverlay.say(resultText);
+    markup += saidResult;
+    markup += honeycomb.eventOverlay.renderDialogue({ lineArray: resultChoice.resultLineArray });
+  }
+  return markup;
+};
+honeycomb.eventOverlay.renderDialogue = function (event) {
+  var markup = "";
+  for (var lineIndex = 0; lineIndex < event.lineArray.length; lineIndex++) {
+    var line = event.lineArray[lineIndex];
+    if (line.speaker == null) {
+      markup += honeycomb.eventOverlay.say(line.text);
+      continue;
+    }
+    if (honeycomb.eventOverlay.say(line.speaker) === "Nora") markup += "[portrait]";
+    markup += honeycomb.escapeText(honeycomb.eventOverlay.say(line.speaker));
+    markup += honeycomb.eventOverlay.say(line.text);
+  }
+  return markup;
+};`;
+  const effects = 'honeycomb.effectArray = [];';
+  const { effects: [edit] } = descriptionRendererEdits(effects, '', [], { patchCards: false, previews });
+  const [mapEdits] = previewRendererEdits(() => map, new Set(['dialogue', 'result', 'result-line']), false).values();
+  const patched = mapEdits.toSorted((a, b) => b.start - a.start).reduce((source, { start, value }) =>
+    source.slice(0, start) + value + source.slice(start), map);
+  const honeycomb = { eventOverlay: {
+    say: text => text.replaceAll('{name}', 'Nora'),
+    resultChoicePosition: { page: null, choice: 0 },
+    leadText: '{name} enters.',
+  }, escapeText: text => text };
+  runInNewContext(edit.value + effects + content + patched, { honeycomb });
+  const event = honeycomb.eventArray[0];
+  const save = JSON.stringify({ resultText: event.choiceArray[0].resultText });
+  assert.equal(honeycomb.eventOverlay.render(event, JSON.parse(save).resultText), 'Local Nora enters.Local Another visit.');
+  assert.equal(honeycomb.eventOverlay.render(event, null),
+    'Local Nora enters.[portrait]Local NoraLocal A <i>Local quiet</i>Local  visit.');
+  assert.equal(event.lineArray[0].speaker, '{name}');
+  assert.equal(honeycomb.eventOverlay.leadText, '{name} enters.');
 });

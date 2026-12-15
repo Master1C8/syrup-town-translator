@@ -260,7 +260,8 @@ honeycomb.vnrHcPreviewText = function (scope, original) {
 honeycomb.vnrHcChoiceText = function (event, page, choice, offset, field, original) {
   if (!choice || choice[field] !== original) return original;
   const scope = typeof choice.restOption === 'string' ? ['rest', choice.restOption, field] :
-    ['choice', event, page, typeof choice.index === 'string' ? choice.index : offset, field];
+    choice.endsRest === true ? ['rest-exit', field] :
+      ['choice', event, page, typeof choice.index === 'string' ? choice.index : offset, field];
   return honeycomb.vnrHcPreviewText(scope, original);
 };
 honeycomb.vnrHcSetAuthored = function (resolved, live, markup, english) {

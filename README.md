@@ -129,13 +129,13 @@ Use one target string for each editable line. Keep the exact placeholder quantit
 
 On each edition, a combined synthetic pack selected all 659 authored messages and all 167 generated branches. The reproduced overlays matched byte for byte and emitted only the Honeycomb presentation hooks and generated-message instrumentation. No-op packs emitted no game files. A negative probe rejected a missing token before creating an overlay. A synthetic runtime fixture exercised an upgraded card, token and Exhaust headers, changed live values and an independent note. The fixture supplies no game rendering or font evidence.
 
-### Honeycomb ability and event previews
+### Honeycomb abilities, events and dialogue
 
-The catalog adds 139 `honeycomb-preview:` entries on each edition. They cover 32 authored ability descriptions, 82 event and choice messages, 23 campfire option messages and two chance tooltips. IDs bind the exact English value to an ability, event and page, choice, campfire option or tooltip key. Base and Broken variants can carry separate wording. Use one target string per editable line, retaining the exact multiplicity of placeholders such as `{name}`, `{percent}` and `{text}`. The source line breaks stay fixed.
+Each edition has 783 `honeycomb-preview:` entries for authored ability descriptions, events and choices, campfire options, dialogue and two chance tooltips. These include the tutorial, map events and the Lust event table. IDs bind the exact English value to the corresponding ability, event, dialogue position, choice, campfire option or tooltip key. Base and Broken variants can carry separate wording. Provide one string per editable piece and retain the exact multiplicity of placeholders such as `{name}`, `{percent}` and `{text}`. Original line breaks and supported rich-text tags are fixed pieces.
 
-Event titles, image alt text, page bodies and choice messages use the localized value at display time. The existing formatter fills the event and tooltip variables. Choice records, stored outcomes, click targets and chance calculations still read the original values. Generated ability descriptions, map previews, chance outcomes and the combat picker use the existing effect and grouped vocabulary in their display calls. Event dialogue, persisted result prose, function-authored rest previews, progression overrides and other tooltip surfaces still need review.
+Event titles, image alt text, page bodies, choice messages, narration and speaker labels use the localized value at display time. The renderer chooses a speaker's portrait using the original name. Old and new saves carry the original result or lead prose. When the screen draws that prose, it looks up the exact saved text within the event or campfire scope. The existing formatter still fills event and tooltip variables. Generated ability descriptions, map previews, chance outcomes and the combat picker use the existing effect and grouped vocabulary in their display calls. Function-authored rest previews, progression overrides and other tooltip surfaces still need review.
 
-The combined synthetic probe selected these 139 entries and the previous 921 Honeycomb entries on each edition. Static verification covered protected source equality, deterministic rebuilds, full-catalog no-op packs and rejection of a stale catalog or missing preview placeholder before overlay creation. A separate fixture checked localized preview output alongside the original choice records and effect return values. In-game progression, rendering and fonts remain unverified.
+The combined synthetic probe selected all 783 entries and the 921 Honeycomb effect and card entries on each edition. Static verification covered protected source equality, deterministic rebuilds, full-catalog no-op packs and rejection of a stale catalog or injected markup before overlay creation. Synthetic fixtures checked display output alongside the original choice records and effect return values and exercised a serialized result, page-leading prose, portrait matching and fixed emphasis tags. In-game progression, rendering and fonts remain unverified.
 
 ### Desktop texture replacements
 
@@ -164,8 +164,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 15,491 | 6,259 | 50,339 |
-| Web v14 source snapshot | 15,503 | 6,261 | 50,302 |
+| Desktop v14 archive source snapshot | 16,135 | 6,259 | 49,693 |
+| Web v14 source snapshot | 16,147 | 6,261 | 49,656 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
