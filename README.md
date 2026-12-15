@@ -210,6 +210,12 @@ Use one target string for each editable line. Keep the exact placeholder quantit
 
 On each edition, a combined synthetic pack selected all 659 authored messages and all 167 generated branches. The reproduced overlays matched byte for byte and emitted only the Honeycomb presentation hooks and generated-message instrumentation. No-op packs emitted no game files. A negative probe rejected a missing token before creating an overlay. A synthetic runtime fixture exercised an upgraded card, token and Exhaust headers, changed live values and an independent note. The fixture supplies no game rendering or font evidence.
 
+### Honeycomb card names
+
+Each edition has 841 `honeycomb-card-name:` entries for the authored player, enemy, and tutorial card names, including explicit upgrade names. The display lookup uses the card ID and exact original name. It supplies card headings, art alternative text, and selected combat log, deck review and tooltip labels. The original name fields stay available to rules and filters. Six names keep the exact visible `Flurry` substring used by a draw-pile condition. Explicit upgrade `+` suffixes stay fixed.
+
+Translated headings use the game's one-line scale range and its configured wrapped size. Their mounted fit checks use the same observer lifecycle as translated card rules. The measured title hook is separate from source strings that assemble names into rules, forecast summaries, and developer views. Those routes still need reconciliation. Both editions passed an 841-entry name-only check and a 6,481-entry combined check. Name-only overlays contain no game card definition files.
+
 ### Honeycomb abilities, events and dialogue
 
 Each edition has 781 `honeycomb-preview:` entries for authored ability descriptions, events and choices, campfire options and dialogue. These include the tutorial, map events and the Lust event table. IDs bind the exact English value to the corresponding ability, event, dialogue position, choice or campfire option. Base and Broken variants can carry separate wording. Provide one string per editable piece and retain the exact multiplicity of placeholders such as `{name}`, `{percent}` and `{text}`. Original line breaks and supported rich-text tags are fixed pieces.
@@ -259,8 +265,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 19,417 | 5,160 | 47,358 |
-| Web v14 source snapshot | 19,429 | 5,162 | 47,321 |
+| Desktop v14 archive source snapshot | 20,258 | 4,329 | 47,348 |
+| Web v14 source snapshot | 20,270 | 4,331 | 47,311 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

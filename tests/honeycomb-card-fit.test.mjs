@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { fitLocalizedCardRules, honeycombHost, honeycombUi, localizedCardFitEdits, observeLocalizedCardRules } from '../tools/honeycomb-card-fit.mjs';
+import { fitLocalizedCardText, honeycombHost, honeycombUi, localizedCardFitEdits, observeLocalizedCardText } from '../tools/honeycomb-card-fit.mjs';
 
 const tuning = { minimumScale: 0.56, maximumScale: 1, safetyFill: 0.96, printedScaleSteps: 1000 };
 
@@ -10,6 +10,8 @@ function ruleBox(height, textHeight) {
     nodeType: 1, clientHeight: height, scale: 0.56, textHeight,
     style: { setProperty(name, value) { assert.equal(name, '--hcLineScale'); box.scale = Number(value); } },
     toggleAttribute(name, value) { assert.equal(name, 'data-vnr-card-overflow'); box.overflow = value; },
+    getAttribute: name => name === 'data-vnr-card-name' ? box.nameLimits ?? null : null,
+    classList: { contains: () => false },
     matches: () => true, querySelectorAll: () => [],
   };
   box.firstElementChild = {
@@ -27,7 +29,7 @@ test('card fit selects the largest safe measured scale and flags real overflow a
   const noSafetyMargin = ruleBox(20, 35);
   const tooWide = ruleBox(20, 15);
   tooWide.firstElementChild.scrollWidth = 120;
-  fitLocalizedCardRules([small, medium, tooLong, hidden, noSafetyMargin, tooWide], tuning);
+  fitLocalizedCardText([small, medium, tooLong, hidden, noSafetyMargin, tooWide], tuning);
   assert.equal(small.scale, 1);
   assert.equal(medium.scale, 0.7);
   assert.equal(tooLong.scale, tuning.minimumScale);
@@ -37,6 +39,27 @@ test('card fit selects the largest safe measured scale and flags real overflow a
   assert.equal(noSafetyMargin.overflow, false);
   assert.equal(hidden.overflow, undefined);
   assert.equal(medium.firstElementChild.style.overflowWrap, 'anywhere');
+});
+
+test('card headings keep the single-line fit until the stock wrapped scale is needed', () => {
+  const box = ruleBox(25, 20);
+  box.nameLimits = '1,0.58,0.5';
+  const classes = new Set(['hcCardNameWrap']);
+  box.classList = { contains: name => name === 'hcCardName' || classes.has(name),
+    add: name => classes.add(name), remove: name => classes.delete(name) };
+  box.closest = () => box;
+  let unscaledWidth = 140;
+  Object.defineProperty(box.firstElementChild, 'scrollWidth', {
+    get() { return classes.has('hcCardNameWrap') ? 100 : Math.max(100, Math.ceil(unscaledWidth * box.scale)); },
+  });
+  fitLocalizedCardText([box], tuning);
+  assert.equal(box.scale, 0.714);
+  assert.equal(classes.has('hcCardNameWrap'), false);
+  unscaledWidth = 200;
+  fitLocalizedCardText([box], tuning);
+  assert.equal(box.scale, 0.5);
+  assert.equal(classes.has('hcCardNameWrap'), true);
+  assert.equal(box.overflow, false);
 });
 
 test('card fitter remeasures font and card size changes and disconnects with the Honeycomb roots', async () => {
@@ -76,7 +99,7 @@ test('card fitter remeasures font and card size changes and disconnects with the
   };
   const root = { nodeType: 1, ownerDocument: doc, contains: () => attached,
     matches: () => false, querySelectorAll: () => [], closest: () => null };
-  const stop = observeLocalizedCardRules([root], tuning);
+  const stop = observeLocalizedCardText([root], tuning);
   assert.equal(flush, undefined);
   mutation([{ addedNodes: [box], target: card }]);
   flush();

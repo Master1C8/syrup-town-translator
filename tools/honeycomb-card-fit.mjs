@@ -1,10 +1,8 @@
 export const honeycombUi = 'scripts/misc/honeycomb/honeycomb-ui.js';
 export const honeycombHost = 'scripts/misc/honeycomb.js';
 
-export function fitLocalizedCardRules(boxes, tuning) {
+export function fitLocalizedCardText(boxes, tuning) {
   const denominator = tuning.printedScaleSteps;
-  const minimum = Math.ceil(tuning.minimumScale * denominator);
-  const maximum = Math.floor(tuning.maximumScale * denominator);
   function apply(entries, step) {
     for (const entry of entries) {
       entry.scale = step(entry);
@@ -18,21 +16,37 @@ export function fitLocalizedCardRules(boxes, tuning) {
   const visible = [];
   for (const box of boxes) {
     const body = box.firstElementChild;
-    if (box.clientHeight > 0 && body?.clientWidth > 0) {
-      visible.push({ box, body, low: minimum, high: maximum });
-    }
+    if (box.clientHeight <= 0 || !body?.clientWidth) continue;
+    const name = box.classList.contains('hcCardName') ?
+      box.closest('.hcCard')?.getAttribute('data-vnr-card-name') : null;
+    const [maximum, minimum, wrap] = name == null ?
+      [tuning.maximumScale, tuning.minimumScale, 0] : name.split(',').map(Number);
+    const steps = scale => Math.round(scale * denominator);
+    visible.push({ box, body, low: steps(minimum), high: steps(maximum),
+      name: name != null, wrap: steps(wrap), margin: name == null ? tuning.safetyFill : 1 });
   }
   // Write each round for the whole set before reading any of its dimensions.
-  for (const { body } of visible) body.style.overflowWrap = 'anywhere';
-  apply(visible, () => maximum);
-  const oversized = visible.filter(entry => !fits(entry, tuning.safetyFill));
-  apply(oversized, () => minimum);
-  let searching = oversized.filter(entry => fits(entry, tuning.safetyFill));
-  for (const entry of searching) entry.high--;
+  for (const entry of visible) {
+    entry.body.style.overflowWrap = 'anywhere';
+    if (entry.name) entry.box.classList.remove('hcCardNameWrap');
+  }
+  apply(visible, entry => entry.high);
+  const oversized = visible.filter(entry => !fits(entry, entry.margin));
+  apply(oversized, entry => entry.low);
+  let searching = [];
+  for (const entry of oversized) {
+    if (fits(entry, entry.margin)) {
+      entry.high--;
+      if (entry.low < entry.high) searching.push(entry);
+    } else if (entry.wrap) {
+      entry.box.classList.add('hcCardNameWrap');
+      entry.low = entry.wrap;
+    }
+  }
   while (searching.length) {
     apply(searching, entry => Math.ceil((entry.low + entry.high) / 2));
     for (const entry of searching) {
-      if (fits(entry, tuning.safetyFill)) entry.low = entry.scale;
+      if (fits(entry, entry.margin)) entry.low = entry.scale;
       else entry.high = entry.scale - 1;
     }
     searching = searching.filter(entry => entry.low < entry.high);
@@ -43,11 +57,11 @@ export function fitLocalizedCardRules(boxes, tuning) {
   }
 }
 
-export function observeLocalizedCardRules(roots, tuning) {
+export function observeLocalizedCardText(roots, tuning) {
   const document = roots[0].ownerDocument;
   const view = document.defaultView;
   if (!view || typeof view.MutationObserver !== 'function') return () => {};
-  const selector = '.hcCardText[data-vnr-card-rules]';
+  const selector = '.hcCardText[data-vnr-card-rules], .hcCard[data-vnr-card-name] .hcCardName';
   const cards = new Set();
   const pending = new Set();
   let frame;
@@ -63,7 +77,7 @@ export function observeLocalizedCardRules(roots, tuning) {
       const boxes = [...pending].filter(card => cards.has(card)).flatMap(card =>
         [...card.querySelectorAll(selector)].filter(box => box.closest('.hcCard') === card));
       pending.clear();
-      fitLocalizedCardRules(boxes, tuning);
+      fitLocalizedCardText(boxes, tuning);
       if (document.fonts?.status === 'loading' && fontsReady !== document.fonts.ready) {
         fontsReady = document.fonts.ready;
         fontsReady.then(() => { for (const card of cards) queue(card); });
@@ -115,7 +129,7 @@ export function observeLocalizedCardRules(roots, tuning) {
   };
 }
 
-export function localizedCardFitEdits(readSource) {
+export function localizedCardFitEdits(readSource, { rules = true } = {}) {
   function insert(path, anchor, before, after = '') {
     const source = readSource(path);
     const start = source.indexOf(anchor);
@@ -125,12 +139,13 @@ export function localizedCardFitEdits(readSource) {
   }
   const host = [
     ...insert(honeycombHost, 'honeycomb.mount = function () {',
-      fitLocalizedCardRules.toString() + '\n\n' + observeLocalizedCardRules.toString() + '\n\n'),
+      fitLocalizedCardText.toString() + '\n\n' + observeLocalizedCardText.toString() + '\n\n'),
     ...insert(honeycombHost, 'parent.appendChild(overlayHost);', '',
-      '\n\thoneycomb.vnrHcStopCardFit = observeLocalizedCardRules([root, overlayHost], honeycomb.tuning.art.cardFrame.textFit);'),
+      '\n\thoneycomb.vnrHcStopCardFit = observeLocalizedCardText([root, overlayHost], honeycomb.tuning.art.cardFrame.textFit);'),
     ...insert(honeycombHost, 'honeycomb.unmount = function () {', '',
       '\n\thoneycomb.vnrHcStopCardFit?.();\n\thoneycomb.vnrHcStopCardFit = null;'),
   ];
+  if (!rules) return new Map([[honeycombHost, host]]);
   const ui = readSource(honeycombUi);
   const line = 'var textFit = honeycomb.cardTextFit(resolved, settings.live);';
   const field = 'honeycomb.cardTextMarkup(resolved, settings.live)';

@@ -53,17 +53,19 @@ The 150 samples across five font roles produced zero missing glyph IDs or last-r
 
 These are stress samples including mixed text, digits and punctuation. The widths constrain the native probe and leave the browser's actual box sizes and clipping unverified. For the untracked card-body sample, the stock Honeycomb width table estimates 335.8 pt for Arabic, 433.4 pt for Hindi and 551.8 pt for Thai. CoreText measures 171.1, 212.3 and 291.9 pt respectively at the same nominal size. The heading table estimates 244.8 pt for Simplified Chinese, while CoreText measures 286.5 pt. The stock table uses a constant advance for missing glyphs and its rules wrapper uses spaces. These comparisons identify both overestimation and underestimation, with real browser layout still needed to validate the impact.
 
-### Honeycomb translated card rules
+### Honeycomb translated card names and rules
 
 After a localized rules body is inserted into a mounted card, the fitter checks its actual DOM dimensions and selects the largest fitting scale within the game's configured range. It measures the whole styled body, including native line breaks, fallback glyphs, keyword spans and live numbers. It permits emergency wrapping inside long words and marks genuine overflow at the minimum with `data-vnr-card-overflow`. Font loading and card size changes trigger remeasurement. The observers live on Honeycomb's scene and overlay roots and disconnect on unmount.
 
-The generated markup, the translated-text marker and the observer hooks were checked in all 60 rebuilt locale overlays. The 5,640-entry combined pack passed on both editions. Both editions preserved reordered live operands in a generated Arabic rule and rejected the corresponding missing-operand pack before output. Simulated boxes exercise scale selection, horizontal and vertical overflow, font remeasurement, resize and teardown. Real card-face readability, clipping at minimum scale, and the accuracy of the separate headless warning estimates still require acceptance checks. Card headings need their own fit review when their localized content is bound. The `pileCardCount` route in `honeycomb-effects.js` compares the canonical `card.name` with `nameContains`, so future name bindings must target display consumers.
+Card headings use the mounted card's single-line size range first. If the heading cannot fit on one line, it uses the game's configured wrapped size and reports any remaining overflow. The fitter receives heading limits in a card attribute only when a display alias was selected. The `pileCardCount` route in `honeycomb-effects.js` compares the canonical `card.name` with `nameContains`. The six matching card names retain `Flurry` in their display aliases.
+
+Simulated boxes exercise the one-line and wrapped heading paths, rules scale selection, horizontal and vertical overflow, font remeasurement, resize and teardown. Real card-face readability, clipping at minimum scale, and the accuracy of the separate headless warning estimates still require acceptance checks.
 
 ## Overlay locale behavior
 
 When a text pack changes source files, the overlay declares the pack language on the HTML document. Selected narration, dialogue, choices and Honeycomb card text use first-strong bidi handling without changing the navigation layout direction. Narrative blocks gain emergency wrapping. Duelist Canvas measurement and paint both use locale-aware uppercase when the card style requests uppercase, matching the document's language setting. Turkish casing has a static regression for dotted İ.
 
-Generate the five-surface sample packs from either edition's current catalog. They cover a Honeycomb title button, a story narration, a Honeycomb card rules line, and a Duelist card name and rules line.
+Generate the six-surface sample packs from either edition's current catalog. They cover a Honeycomb title button, a story narration, a Honeycomb card name and rules line, and a Duelist card name and rules line.
 
 ```sh
 node tools/make-renderer-probe-packs.mjs extracted/desktop-catalog.json extracted/renderer-packs
@@ -71,4 +73,4 @@ npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop 
 npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/renderer-packs/tr.json extracted/renderer-tr
 ```
 
-All 30 sample packs built and verified byte for byte on both editions. The read-back also checked the five payloads, locale declaration, both Canvas case conversions, and file hashes against the receipt. Full-catalog no-op packs emitted zero changed game files, and an image-only pack added only the replacement image. These static checks leave real browser shaping, narrow-screen wrapping, Honeycomb card fitting, progression and visual acceptance open.
+All 30 sample packs built and verified byte for byte on both editions. The read-back also checked the six payloads, locale declaration, both Canvas case conversions, and file hashes against the receipt. Full-catalog no-op packs emitted zero changed game files, and an image-only pack added only the replacement image. These static checks leave real browser shaping, narrow-screen wrapping, Honeycomb card fitting, progression and visual acceptance open.

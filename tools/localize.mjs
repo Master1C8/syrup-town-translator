@@ -23,6 +23,7 @@ import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapb
 import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
 import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
+import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -102,6 +103,21 @@ const protectedRows = loadRows('preserve-exactly.jsonl');
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
+const honeycombFilters = cardNameFilters(honeycombNameFilters, readSource(honeycombNameFilters));
+const nameCodes = new Set();
+const honeycombNamesByPath = new Map();
+for (const path of authoredTables.keys()) {
+  const original = readSource(path);
+  const entries = honeycombNameBindings(path, original, honeycombFilters.tokens, nameCodes);
+  honeycombNamesByPath.set(path, entries);
+  for (const { binding } of entries) {
+    for (const { start, end } of binding.staticSpans) {
+      protectedRows.push({ id: `honeycomb-canonical-card-name:${path}:${start}`, path, start, end,
+        raw: original.slice(start, end), role: 'preserve-exactly', reason: 'honeycomb-canonical-card-name' });
+    }
+  }
+}
+for (const row of honeycombFilters.rows) protectedRows.push(row);
 for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRows.push(row);
 for (const row of cheatControls) protectedRows.push(row);
 for (const row of loadRows('needs-review.jsonl')) {
@@ -202,6 +218,11 @@ for (const path of authoredTables.keys()) {
   const spans = new Map();
   for (const { row, binding } of authoredCardBindings(path, readSource(path), keywords, authoredCodes)) {
     if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb card binding: ${row.id}`);
+    supported.set(row.id, { row, binding });
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+  }
+  for (const { row, binding } of honeycombNamesByPath.get(path)) {
+    if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb card name: ${row.id}`);
     supported.set(row.id, { row, binding });
     for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
   }
@@ -380,6 +401,7 @@ const generatedTriggerForms = new Set();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
+const honeycombNames = [];
 const honeycombPreviews = [];
 const previewKinds = new Set();
 const honeycombGrouped = { recipe: [], status: [], target: [] };
@@ -437,6 +459,12 @@ for (const [id, { row, binding }] of supported) {
     if (replacement) honeycombAuthored.push([replacement.key, replacement.text]);
     continue;
   }
+  if (binding.mode === 'honeycomb-card-name') {
+    validateTextParts(row, binding, translated);
+    const replacement = honeycombNameReplacement(row, binding, translated, honeycombFilters.tokens);
+    if (replacement) honeycombNames.push(replacement);
+    continue;
+  }
   if (binding.mode === 'honeycomb-preview') {
     validateTextParts(row, binding, translated);
     const replacement = previewReplacement(row, binding, translated);
@@ -488,9 +516,12 @@ if (patchCards || honeycombPreviews.length) {
     honeycombAuthored, { patchCards, previews: honeycombPreviews });
   addRendererEdits(honeycombEffects, hooks.effects);
   if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
-  if (patchCards) {
-    for (const [path, edits] of localizedCardFitEdits(readSource)) addRendererEdits(path, edits);
-  }
+}
+if (honeycombNames.length) {
+  for (const [path, edits] of honeycombNameEdits(readSource, honeycombNames)) addRendererEdits(path, edits);
+}
+if (patchCards || honeycombNames.length) {
+  for (const [path, edits] of localizedCardFitEdits(readSource, { rules: patchCards })) addRendererEdits(path, edits);
 }
 for (const [path, edits] of previewRendererEdits(readSource, previewKinds, generatedPreviews)) {
   addRendererEdits(path, edits);
@@ -581,6 +612,7 @@ const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
+  ...(honeycombNames.length && { honeycombCardNames: honeycombNames.length }),
   ...(honeycombPreviews.length && { honeycombPreviews: honeycombPreviews.length }),
   ...(groupedCount && { honeycombGrouped: groupedCount }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),

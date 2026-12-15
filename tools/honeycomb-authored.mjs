@@ -75,40 +75,46 @@ function* variants(card) {
   }
 }
 
-export function authoredCardBindings(path, source, keywords, usedCodes = new Set()) {
-  const groups = new Map();
+export function* authoredCardVariants(path, source, usedCodes) {
   for (const card of table(source, authoredTables.get(path))) {
     const code = get(card, 'index')?.value;
     if (typeof code !== 'string' || usedCodes.has(code)) continue;
     usedCodes.add(code);
     for (const { definition, upgrade } of variants(card)) {
-      for (const field of ['text', 'noteText']) {
-        const literal = get(definition, field);
-        const message = staticText(literal);
-        if (!message) continue;
-        const authored = message.value;
-        const body = field === 'text' ? authoredBody(authored, keywords) : authored;
-        const clean = body.replace(tokenPattern, '');
-        const placeholders = body.match(tokenPattern) ?? [];
-        if (!/\p{L}/u.test(clean) || /[{}⟨⟩]/u.test(clean) || field === 'noteText' && placeholders.length) continue;
-        const id = `honeycomb-card:${code}:${field}:${fingerprint(authored).slice(0, 20)}`;
-        let group = groups.get(id);
-        if (!group) {
-          const pieces = body.split('\n').flatMap((part, index) => [
-            ...(index ? [{ fixed: '\n' }] : []), part.trim() ? { text: part } : { fixed: part },
-          ]);
-          group = {
-            row: {
-              id, path, start: literal.start + 1, end: literal.end - 1, line: literal.loc.start.line,
-              reason: 'honeycomb-authored-card-message', context: { card: code, field, upgrades: [] },
-            },
-            binding: { mode: 'honeycomb-authored-display', code, field, authored, pieces, placeholders, staticSpans: [] },
-          };
-          groups.set(id, group);
-        } else if (group.binding.authored !== authored) throw new Error(`Honeycomb card ID collision: ${id}`);
-        group.row.context.upgrades.push(upgrade);
-        group.binding.staticSpans.push(...message.spans);
-      }
+      yield { code, upgrade, field: name => get(definition, name) };
+    }
+  }
+}
+
+export function authoredCardBindings(path, source, keywords, usedCodes = new Set()) {
+  const groups = new Map();
+  for (const { code, upgrade, field: valueOf } of authoredCardVariants(path, source, usedCodes)) {
+    for (const field of ['text', 'noteText']) {
+      const literal = valueOf(field);
+      const message = staticText(literal);
+      if (!message) continue;
+      const authored = message.value;
+      const body = field === 'text' ? authoredBody(authored, keywords) : authored;
+      const clean = body.replace(tokenPattern, '');
+      const placeholders = body.match(tokenPattern) ?? [];
+      if (!/\p{L}/u.test(clean) || /[{}⟨⟩]/u.test(clean) || field === 'noteText' && placeholders.length) continue;
+      const id = `honeycomb-card:${code}:${field}:${fingerprint(authored).slice(0, 20)}`;
+      let group = groups.get(id);
+      if (!group) {
+        const pieces = body.split('\n').flatMap((part, index) => [
+          ...(index ? [{ fixed: '\n' }] : []), part.trim() ? { text: part } : { fixed: part },
+        ]);
+        group = {
+          row: {
+            id, path, start: literal.start + 1, end: literal.end - 1, line: literal.loc.start.line,
+            reason: 'honeycomb-authored-card-message', context: { card: code, field, upgrades: [] },
+          },
+          binding: { mode: 'honeycomb-authored-display', code, field, authored, pieces, placeholders, staticSpans: [] },
+        };
+        groups.set(id, group);
+      } else if (group.binding.authored !== authored) throw new Error(`Honeycomb card ID collision: ${id}`);
+      group.row.context.upgrades.push(upgrade);
+      group.binding.staticSpans.push(...message.spans);
     }
   }
   return [...groups.values()];

@@ -10,6 +10,7 @@ const targets = [
   catalog.entries.find(row => row.context.generatedHtml && row.pieces[0].text.trim() === 'New Run'),
   catalog.entries.find(row => row.reason === 'scene-narration' && simple(row)),
   catalog.entries.find(row => row.reason === 'honeycomb-authored-card-message' && row.context.field === 'text' && simple(row)),
+  catalog.entries.find(row => row.reason === 'honeycomb-card-display-name' && row.context.card === 'infernalPawnGnash' && simple(row)),
   catalog.entries.find(row => row.reason === 'duelist-card-display-name'),
   catalog.entries.find(row => row.reason === 'duelist-card-rule-display' && row.context.field === 'body' && simple(row)),
 ];
