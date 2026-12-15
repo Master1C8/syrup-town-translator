@@ -136,6 +136,12 @@ shasum -a 256 "$audit/comparison.json"
 
 The expected comparison digest is `5af5369f43e8a3cd625e20c0b0a5d7847923b514eaf52f179c7ee8e17b2a7071`. Both editions verified the 10 scrapbook entries on their own and in a 5,297-entry combined pack. The desktop pack also verified with one synthetic image replacement. Attempts to translate a protected prompt and use a previous catalog fingerprint failed before output. In-game scrapbook interaction and rendering remain unverified.
 
+### Generated HTML labels
+
+The adapter parses HTML assembled at `innerHTML` and `insertAdjacentHTML` call sites and in the reviewed Honeycomb title and compendium builders. The catalog marks added entries with `context.generatedHtml`. It maps visible text and approved display attributes to their original JavaScript spans. Runtime expressions and markup keep their source bytes. An HTML span shared across conditional alternatives is editable only when it has the same display meaning wherever that span appears. Strings with ambiguous placement or text spread across multiple dynamic chunks remain for review.
+
+Each edition gained 343 entries, including Save/Load controls, changelog copy, collection prompts, and Honeycomb title buttons. The changelog's 21 cheat descriptions are editable. Their exact input prefixes are separately protected, including case and punctuation. The overlay rejects packs targeting a protected cheat key. Both editions passed full-catalog no-op checks and byte-for-byte verification with all 343 new entries and a 5,640-entry combined pack. The synthetic labels exercised quotes, angle brackets, ampersands, backticks and interpolation syntax. In-game display and interaction remain unverified.
+
 ### Duelist display bindings
 
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
@@ -253,8 +259,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 19,074 | 5,433 | 47,358 |
-| Web v14 source snapshot | 19,086 | 5,435 | 47,321 |
+| Desktop v14 archive source snapshot | 19,417 | 5,160 | 47,358 |
+| Web v14 source snapshot | 19,429 | 5,162 | 47,321 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 

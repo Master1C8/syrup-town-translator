@@ -20,6 +20,7 @@ import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderRe
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
+import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -98,7 +99,9 @@ const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
+const cheatControls = cheatGuideControls(readSource(cheatGuide));
 for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRows.push(row);
+for (const row of cheatControls) protectedRows.push(row);
 for (const row of loadRows('needs-review.jsonl')) {
   const span = `${row.start}:${row.end}`;
   if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(span)) {
@@ -119,7 +122,6 @@ for (const row of protectedRows) {
   protectedByPath.set(row.path, ranges);
 }
 const supported = new Map();
-const excluded = {};
 const sceneTemplatesByPath = new Map();
 for (const row of loadRows('javascript-literals.jsonl')) {
   if (row.reason !== 'scene-template') continue;
@@ -151,9 +153,7 @@ for (const row of playerRows) {
   }
   const binding = classify(row, original, scriptBindingsByPath.get(row.path), protectedByPath.get(row.path) ?? []);
   if (binding && binding.pieces.some(piece => piece.text?.trim())) supported.set(row.id, { row, binding });
-  else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
 }
-const directCount = supported.size;
 const scrapbookMenuSpans = new Map();
 for (const { row, binding } of scrapbookMenuBindings(readSource)) {
   supported.set(row.id, { row, binding });
@@ -252,9 +252,55 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi;
   if (id) textBindings.set(row.id, id);
 }
+const reservedHtmlSpans = new Map();
+for (const { row, binding } of supported.values()) {
+  const spans = reservedHtmlSpans.get(row.path) ?? [];
+  spans.push({ start: row.start, end: row.end }, ...binding.staticSpans ?? []);
+  reservedHtmlSpans.set(row.path, spans);
+}
+const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-display-attribute'].includes(row.reason))
+  .map(row => [`${row.path}:${row.start}:${row.end}:${row.reason}`, row]));
+for (const { path, scope } of sourceFiles.values()) {
+  if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
+  const original = readSource(path);
+  if (!/\b(?:innerHTML|insertAdjacentHTML)\b/.test(original)) continue;
+  const candidates = new Map();
+  for (let span of generatedHtmlSpans(path, original)) {
+    if (path === cheatGuide) {
+      const guide = cheatControls.find(control => span.start <= control.start && control.end < span.end);
+      if (guide && !original.slice(span.start, guide.start).trim() && span.text.trimStart().startsWith(`- ${guide.code} - `)) {
+        span = { ...span, start: guide.end, text: span.text.trimStart().slice(guide.code.length + 5) };
+      } else if (cheatControls.some(({ code }) => span.text.toLowerCase().includes(`"${code.toLowerCase()}"`))) {
+        continue;
+      }
+    }
+    const key = `${span.start}:${span.end}`;
+    if (candidates.has(key) && JSON.stringify(candidates.get(key)) !== JSON.stringify(span)) candidates.set(key, null);
+    else if (!candidates.has(key)) candidates.set(key, span);
+  }
+  const spans = [...candidates.values()].filter(Boolean).sort((a, b) => a.start - b.start || a.end - b.end);
+  let lastEnd = 0;
+  for (const [index, span] of spans.entries()) {
+    const { start, end, name, text, quote } = span;
+    const lower = lastEnd;
+    lastEnd = Math.max(lastEnd, end);
+    if (start < lower || (spans[index + 1]?.start ?? Infinity) < end ||
+        overlaps(protectedByPath.get(path) ?? [], start, end) ||
+        reservedHtmlSpans.get(path)?.some(range => start < range.end && range.start < end)) continue;
+    const reason = name ? 'html-display-attribute' : 'html-text';
+    const existing = extractedHtml.get(`${path}:${start}:${end}:${reason}`);
+    const row = existing ? { ...existing, context: { ...existing.context, generatedHtml: true } } : {
+      id: `${path}@${start}:${end}:generated-${reason}`, path, start, end, reason, raw: original.slice(start, end),
+      line: original.slice(0, start).split('\n').length, context: { generatedHtml: true },
+    };
+    supported.set(row.id, { row, binding: { mode: name ? 'html-attribute' : 'html-text', name, quote, pieces: [{ text }] } });
+  }
+}
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
-const excludedCount = playerRows.length - directCount -
-  playerRows.filter(row => !supported.has(row.id) && textBindings.has(row.id)).length;
+const excluded = {};
+const excludedRows = playerRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id));
+for (const { reason } of excludedRows) excluded[reason] = (excluded[reason] ?? 0) + 1;
+const excludedCount = excludedRows.length;
 const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
 const header = { schemaVersion: 1, source };
 const jsonText = value => JSON.stringify(value, null, 2) + '\n';

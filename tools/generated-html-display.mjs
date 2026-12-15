@@ -1,0 +1,184 @@
+import { fullAncestor } from 'acorn-walk';
+import { parseFragment } from 'parse5';
+import { inlineScripts, parseScript } from './source-syntax.mjs';
+
+const hole = '\uE000';
+const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
+const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
+const honeycombTitle = 'scripts/misc/honeycomb/honeycomb-scene-title.js';
+export const cheatGuide = 'scripts/menus/windows.js';
+const reviewedBuilders = new Map([
+  ['honeycomb.title.buildButtons', ['markup']],
+  ['honeycomb.title.buildOptions', ['markup', 'pairMarkup', 'toolMarkup']],
+  ['honeycomb.title.buildCompletion', ['markup']],
+  ['honeycomb.compendium.renderContents', ['markup']],
+  ['honeycomb.compendium.renderOverview', ['markup']],
+]);
+
+export function cheatGuideControls(source) {
+  const heading = "<p class='rawText'>New Cheats:<br>";
+  const start = source.indexOf(heading);
+  const end = source.indexOf('</p>', start + heading.length);
+  if (start < 0 || end < 0 || start !== source.lastIndexOf(heading)) throw new Error('Missing or ambiguous cheat guide');
+  const controls = [];
+  for (const match of source.slice(start + heading.length, end).matchAll(/^[\t ]*- ([^<\r\n]+?) - /gm)) {
+    const from = start + heading.length + match.index;
+    const to = from + match[0].length;
+    controls.push({ id: `cheat-guide-key:${match[1]}`, code: match[1], path: cheatGuide,
+      start: from, end: to, raw: match[0], role: 'preserve-exactly', reason: 'displayed-cheat-input' });
+  }
+  if (!controls.length) throw new Error('Cheat guide has no input keys');
+  return controls;
+}
+
+function member(node) {
+  if (node?.type === 'Identifier') return node.name;
+  if (node?.type !== 'MemberExpression') return;
+  const property = node.computed ? node.property.value : node.property.name;
+  const owner = member(node.object);
+  if (owner && typeof property === 'string') return owner + '.' + property;
+}
+
+function chunk(spelling, cooked, start, quote) {
+  if (spelling === cooked) return { text: cooked, start, quote };
+  const offsets = [0];
+  let text = '';
+  for (let i = 0; i < spelling.length; i++) {
+    let char = spelling[i];
+    if (char === '\\') {
+      char = spelling[++i];
+      if (!"\\'\"`".includes(char ?? '\0')) return { text: cooked };
+    } else if (char === '\r') {
+      if (spelling[i + 1] === '\n') i++;
+      char = '\n';
+    }
+    text += char;
+    offsets.push(i + 1);
+  }
+  return text === cooked ? { text, start, offsets, quote } : { text: cooked };
+}
+
+function variants(node, source) {
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return [[chunk(source.slice(node.start + 1, node.end - 1), node.value, node.start + 1, source[node.start])]];
+  }
+  if (node.type === 'TemplateLiteral') {
+    return joinVariants(node.quasis.map((quasi, i) => {
+      const head = i ? variants(node.expressions[i - 1], source) : [[]];
+      const segment = chunk(source.slice(quasi.start, quasi.end), quasi.value.cooked, quasi.start, '`');
+      return head.map(parts => [...parts, segment]);
+    }));
+  }
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    return joinVariants([variants(node.left, source), variants(node.right, source)]);
+  }
+  if (node.type === 'ConditionalExpression') {
+    const branches = [...variants(node.consequent, source), ...variants(node.alternate, source)];
+    if (branches.length <= 16) return branches;
+  }
+  return [[{ text: hole }]];
+}
+
+function joinVariants(groups) {
+  let result = [[]];
+  for (const group of groups) {
+    if (result.length * group.length > 16) return [[{ text: hole }]];
+    result = result.flatMap(before => group.map(after => before.concat(after)));
+  }
+  return result;
+}
+
+function displaySpans(parts) {
+  let markup = '';
+  const ranges = parts.map(part => {
+    const from = markup.length;
+    markup += part.text;
+    return { ...part, from, to: markup.length };
+  }).filter(part => part.to > part.from);
+  if (!/<[a-z]/i.test(markup)) return [];
+  const fragment = parseFragment(markup, { sourceCodeLocationInfo: true });
+  const spans = [];
+  const letters = /\p{L}/u;
+  function add(from, to, text, name) {
+    if (!letters.test(text) || text.includes(hole)) return;
+    const range = ranges.find(part => part.from <= from && part.to >= to);
+    if (range?.start === undefined) return;
+    const sourceOffset = index => range.start + (range.offsets?.[index - range.from] ?? index - range.from);
+    spans.push({ start: sourceOffset(from), end: sourceOffset(to), text, name, quote: range.quote });
+  }
+  function visit(node, parent) {
+    if (privateContent.has(node.tagName) || node.tagName?.includes(hole)) return;
+    const location = node.sourceCodeLocation;
+    if (node.nodeName === '#text' && location && parent?.sourceCodeLocation?.endTag) {
+      const { startOffset, endOffset } = location;
+      const raw = markup.slice(startOffset, endOffset);
+      // A dynamic icon or value can share a DOM text node with one static label.
+      // Leave sentences spread over several source chunks for explicit reconciliation.
+      const chunks = raw.split(hole).filter(chunk => letters.test(chunk));
+      if (chunks.length === 1) {
+        const from = startOffset + raw.indexOf(chunks[0]);
+        const text = raw.includes(hole) ? parseFragment(chunks[0]).childNodes[0]?.value : node.value;
+        if (typeof text === 'string' && (!raw.includes(hole) || !/&(?:#x?[0-9a-f]*|[a-z]*)$/i.test(chunks[0]))) {
+          add(from, from + chunks[0].length, text);
+        }
+      }
+    }
+    for (const attr of node.attrs ?? []) {
+      const span = location?.attrs?.[attr.name];
+      if (span && displayAttributes.has(attr.name) && !node.tagName?.includes(hole)) {
+        add(span.startOffset, span.endOffset, attr.value, attr.name);
+      }
+    }
+    for (const child of node.childNodes ?? []) visit(child, node);
+  }
+  visit(fragment);
+  return spans;
+}
+
+function expressionAtSink(node, ancestors, path) {
+  if (node.type === 'AssignmentExpression' && ['=', '+='].includes(node.operator)) {
+    if (node.left.type === 'MemberExpression' && (node.left.computed ? node.left.property.value : node.left.property.name) === 'innerHTML') {
+      return node.right;
+    }
+  }
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
+      (node.callee.computed ? node.callee.property.value : node.callee.property.name) === 'insertAdjacentHTML' &&
+      /^(?:beforebegin|afterbegin|beforeend|afterend)$/i.test(node.arguments[0]?.value ?? '')) {
+    return node.arguments[1];
+  }
+  if (path !== honeycombTitle) return;
+  const owner = ancestors.findLastIndex(part => part.type === 'FunctionExpression' ||
+    part.type === 'FunctionDeclaration' || part.type === 'ArrowFunctionExpression');
+  const assignment = ancestors[owner - 1];
+  if (owner < 1 || assignment.type !== 'AssignmentExpression' || assignment.right !== ancestors[owner]) return;
+  const accumulators = reviewedBuilders.get(member(assignment.left));
+  if (!accumulators) return;
+  if (node.type === 'ReturnStatement') return node.argument;
+  if (node.type === 'VariableDeclarator' && accumulators.includes(node.id.name)) return node.init;
+  if (node.type === 'AssignmentExpression' && ['=', '+='].includes(node.operator) &&
+      node.left.type === 'Identifier' && accumulators.includes(node.left.name)) return node.right;
+}
+
+export function generatedHtmlSpans(path, source) {
+  if (source.includes(hole)) throw new Error(`Generated HTML placeholder collision: ${path}`);
+  const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
+  const spans = [];
+  for (const { code, start } of scripts) {
+    fullAncestor(parseScript(code), (node, _, ancestors) => {
+      const expression = expressionAtSink(node, ancestors, path);
+      if (!expression) return;
+      const rendered = variants(expression, code).map(parts => ({ parts, displayed: displaySpans(parts) }));
+      for (const { displayed } of rendered) {
+        for (const span of displayed) {
+          const sameMeaning = rendered.every(variant => variant.displayed.some(candidate =>
+            candidate.start === span.start && candidate.end === span.end &&
+            candidate.name === span.name && candidate.text === span.text) ||
+            variant.parts.every(part => part.start === undefined || span.start < part.start ||
+              span.end > part.start + (part.offsets?.at(-1) ?? part.text.length)));
+          if (sameMeaning) spans.push({ ...span, start: start + span.start, end: start + span.end });
+        }
+      }
+    });
+  }
+  return spans;
+}

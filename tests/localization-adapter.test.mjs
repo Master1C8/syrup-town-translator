@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseFragment } from 'parse5';
+import { full } from 'acorn-walk';
 import { buildEdits, classify, overlaps, rendererEdits, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
+import { generatedHtmlSpans } from '../tools/generated-html-display.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
   const start = source.indexOf(raw);
@@ -54,6 +56,43 @@ test('an internal key and a concatenated HTML partial are excluded', () => {
   const scripts = scriptBindings('ui.js', source, new Set());
   assert.equal(classify(row('ui.js', source, 'Label', 'html-text', { field: 'innerHTML' }), source, scripts, []), undefined);
   assert.equal(classify(row('ui.js', source, 'key', 'javascript-display', { field: 'textContent' }), source, scripts, []), undefined);
+});
+
+test('generated HTML binds complete labels across concatenation and escapes translated attribute values', () => {
+  const source = [
+    "box.innerHTML = '<img src=\"' + art + '\" alt=\"Old name\">' +",
+    "  '<p onclick=\"open(\\'save\\')\">' + iconMarkup() + ' Open &amp; play</p>';",
+    "box.insertAdjacentHTML('beforeend', '<b>' + (loaded ? 'Continue' : 'Start') + '</b>');",
+    "const exportData = '<p>Private export</p>';",
+  ].join('\r\n');
+  const spans = generatedHtmlSpans('ui.js', source);
+  assert.deepEqual([...new Set(spans.map(span => span.text))], ['Old name', ' Open & play', 'Continue', 'Start']);
+  const label = spans.find(span => span.name === 'alt');
+  assert.equal(source.slice(label.start, label.end), 'alt="Old name"');
+  const binding = { mode: 'html-attribute', name: label.name, quote: label.quote, pieces: [{ text: label.text }] };
+  const target = 'Name " & < > \'';
+  const item = { ...label, id: 'fixture', raw: source.slice(label.start, label.end) };
+  const result = replace(source, buildEdits(item, binding, [target], new Map()));
+  let attributeSuffix;
+  full(parseScript(result), node => {
+    if (node.type === 'Literal' && typeof node.value === 'string' && node.value.startsWith('" alt="')) {
+      attributeSuffix = node.value;
+    }
+  });
+  const image = parseFragment('<img src="original.png' + attributeSuffix).childNodes[0];
+  assert.deepEqual(image.attrs, [{ name: 'src', value: 'original.png' }, { name: 'alt', value: target }]);
+  assert.ok(result.includes("onclick=\"open(\\'save\\')\""));
+});
+
+test('generated HTML leaves mixed syntax and text shared with executable branches unbound', () => {
+  const source = [
+    "box.innerHTML = '<span ' + 'Property' + '=x>Visible</span>';",
+    "box.innerHTML += '<textarea>' + 'Save payload' + '</textarea>';",
+    "box.innerHTML += (active ? '<script>' : '<p>') + 'May be code' + (active ? '</script>' : '</p>');",
+    "box.innerHTML += '<span>' + 'Greeting ' + name + ' message' + '</span>';",
+    'box.innerHTML += "<p>Unclosed";',
+  ].join('\n');
+  assert.deepEqual(generatedHtmlSpans('ui.js', source).map(span => span.text), ['Visible']);
 });
 
 test('explicit calendar choices use plain text and keep block keys', () => {
