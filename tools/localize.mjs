@@ -28,7 +28,7 @@ import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitio
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
-import { calendarDeleteEdits, calendarMenuSpans } from './calendar-menu.mjs';
+import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -106,6 +106,11 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const freeDuelFormats = calendarMenuFormats(calendarHost, readSource(calendarHost));
+for (const span of freeDuelFormats.spans) {
+  protectedRows.push({ ...span, id: `free-duel-format-source:${span.start}`, path: calendarHost,
+    role: 'preserve-exactly', reason: 'canonical-free-duel-format' });
+}
 const sceneTransitions = sceneTransitionBindings(protectedRows);
 const mailbox = mailboxBindings(readSource(mailboxSource));
 const changelog = changelogBindings(readSource(sceneRenderer));
@@ -178,6 +183,8 @@ for (const row of loadRows('needs-review.jsonl')) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-changelog-source' });
   } else if (row.path === mailboxSource && mailboxControlSpans.has(span)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-mailbox-table' });
+  } else if (row.path === calendarHost && freeDuelFormats.spans.some(format => format.start <= row.start && row.end <= format.end)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-free-duel-format' });
   } else {
     uncertainRows.push(row);
   }
@@ -229,6 +236,7 @@ for (const { row } of speakerLabels.dialogueRows) {
 }
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
+for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 const creditHint = calendarCreditHint(readSource(calendarHost));
 const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&
   row.start === creditHint.start && row.end === creditHint.end);
@@ -496,6 +504,7 @@ if (images.length) {
 
 const markers = new Map();
 let localizedDeckDeletion = false;
+const localizedDeckFormats = [];
 const cardNames = new Map();
 const cardRules = [];
 const triggerRules = [];
@@ -521,6 +530,12 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'calendar-format') {
+    validateTextParts(row, binding, translated);
+    const replacement = calendarFormatReplacement(row, binding, translated[0]);
+    if (replacement) localizedDeckFormats.push(replacement);
+    continue;
+  }
   if (binding.mode === 'duelist-card-name') {
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
@@ -708,6 +723,9 @@ if (alternateSpeakerLabels.length) {
 if (localizedDeckDeletion) {
   addRendererEdits(calendarHost, calendarDeleteEdits(readSource(calendarHost)));
 }
+if (localizedDeckFormats.length) {
+  addRendererEdits(calendarHost, calendarFormatEdits(readSource(calendarHost), localizedDeckFormats, locale));
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -773,6 +791,7 @@ const receipt = {
   ...(mailboxLabels.length && { mailboxLabels: mailboxLabels.length }),
   ...(changelogLabels.length && { changelogLabels: changelogLabels.length }),
   ...(alternateSpeakerLabels.length && { speakerLabels: alternateSpeakerLabels.length }),
+  ...(localizedDeckFormats.length && { freeDuelFormats: localizedDeckFormats.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
