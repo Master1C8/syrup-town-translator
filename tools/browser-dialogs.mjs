@@ -3,6 +3,7 @@ import { fullAncestor } from 'acorn-walk';
 import { parseScript } from './source-syntax.mjs';
 
 export const dialogSources = [
+  'scripts/gameplay/diggy.js',
   'scripts/gameplay/data.story.js',
   'scripts/gameplay/savedata.js',
   'scripts/gameplay/title.js',
@@ -16,6 +17,18 @@ const stringLiteral = node => node?.type === 'Literal' && typeof node.value === 
 const slots = text => (text.match(/\{(?:arg|command)\d+\}/gu) ?? []).sort();
 const lockPattern = /sp \{arg\d+\};|\?location sourceName;|scripts\/characters\/\{arg\d+\}\.js/gu;
 const jsString = text => JSON.stringify(text).replaceAll('<', '\\u003c');
+
+function reviewedDomMessage(path, scope, node) {
+  if (node.type !== 'AssignmentExpression' || node.operator !== '=' || node.left.type !== 'MemberExpression' ||
+      node.left.computed) return;
+  const { object, property } = node.left;
+  if (path === 'scripts/gameplay/savedata.js' && scope === 'generateSave' && property.name === 'innerHTML' &&
+      object.type === 'CallExpression' && object.callee.object?.name === 'document' &&
+      object.callee.property?.name === 'getElementById' && object.arguments[0]?.name === 'buttonName' &&
+      ['LOAD', 'DELETE'].includes(node.right.value)) return { argument: node.right, html: true };
+  if (path === 'scripts/gameplay/diggy.js' && scope === 'diggyPowerTick' && property.name === 'textContent' &&
+      object.name === 'chip' && node.right.type === 'ConditionalExpression') return { argument: node.right.consequent, html: false };
+}
 
 export function browserDialogParts(node) {
   if (stringLiteral(node)) return [{ text: node.value, start: node.start + 1, end: node.end - 1 }];
@@ -35,7 +48,7 @@ export function browserDialogBindings(path, source) {
   const entries = [];
   const preserved = [];
   const counts = new Map();
-  function add(argument, scope, method) {
+  function add(argument, scope, method, dom) {
     const parts = browserDialogParts(argument);
     if (!parts) return;
     // Branches that supply English agreement need a separate pluralized message contract.
@@ -64,11 +77,13 @@ export function browserDialogBindings(path, source) {
     }
     const pieces = original.split(/(\r\n|\n|\r)/u).map(text => text.trim() ? { text } : { fixed: text });
     entries.push({ row: { id, path, start: argument.start, end: argument.end, line: argument.loc.start.line,
-      reason: 'browser-dialog-message', context: { method, scope, controls: controls.length ? controls : undefined } },
-    binding: { mode: 'browser-dialog', original, pieces, staticSpans, operands, controls, placeholders: slots(original) } });
+      reason: dom ? 'dom-display-message' : 'browser-dialog-message', context: { method, scope, controls: controls.length ? controls : undefined } },
+      binding: { mode: 'browser-dialog', original, pieces, staticSpans, operands, controls, placeholders: slots(original), ...(dom?.html && { html: true }) } });
   }
   fullAncestor(parseScript(source), (node, _, ancestors) => {
     const scope = ancestors.findLast(part => part.type === 'FunctionDeclaration')?.id.name ?? 'module';
+    const dom = reviewedDomMessage(path, scope, node);
+    if (dom) add(dom.argument, scope, 'display', dom);
     if (node.type === 'CallExpression' && !node.optional) {
       const { callee } = node;
       const method = callee.type === 'Identifier' ? callee.name :
@@ -92,6 +107,7 @@ export function browserDialogEdits(row, binding, translated) {
     throw new Error('Changed browser dialog placeholders: ' + row.id);
   }
   text = text.replace(/\{command(\d+)\}/gu, (_, slot) => binding.controls[Number(slot) - 1]);
+  if (binding.html) text = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   if (!binding.operands.length) return [{ start: row.start, end: row.end, value: jsString(text) }];
   const edits = [];
   let cursor = row.start;
