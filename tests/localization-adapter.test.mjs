@@ -261,9 +261,35 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(prompt('webui2.js', { functionName: 'deriveCategoryAttributes' }), 'image-prompt-category-key');
   assert.equal(prompt('webui.js', { functionName: 'displayPrompt' }), undefined);
   assert.equal(prompt('webui2.js', { variable: 'v2DisplayGroups' }), undefined);
+  const requirement = raw => dataControlReason({ path: 'scripts/gameplay/scenewriting.js', raw,
+    context: { functionName: 'checkRequirements' } });
+  assert.equal(requirement('fetish male;'), 'scene-requirement-parser-syntax');
+  assert.equal(requirement('<br>Syntax error! Are you missing a semicolon on the above line?'), undefined);
   const context = { variable: 'digTreasureArray' };
   assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
   assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
+});
+
+test('the scene requirement warning exposes only the generated diagnostic text', () => {
+  const path = 'scripts/gameplay/scenewriting.js';
+  const source = `function checkRequirements(string, cull) {
+    if (!cull) return string.includes('?flag ');
+    if (limit) return string + "<br>Syntax error! Are you missing a semicolon on the above line?";
+    return string;
+  }`;
+  const syntax = [];
+  const [warning, extra] = generatedHtmlSpans(path, source, syntax);
+  assert.equal(extra, undefined);
+  assert.equal(warning.text, 'Syntax error! Are you missing a semicolon on the above line?');
+  assert(syntax.some(({ start, end }) => source.slice(start, end) === '<br>'));
+  const patched = replace(source, buildEdits({ id: 'scene-warning', ...warning, raw: warning.text },
+    { mode: 'html-text', quote: warning.quote, pieces: [{ text: warning.text }] }, ['Проверьте знак & выше.'], new Map()));
+  const scope = { limit: true };
+  const check = runInNewContext(patched + '\ncheckRequirements', scope);
+  assert.equal(check('?flag a;', false), true);
+  assert.equal(check('raw', true), 'raw<br>Проверьте знак &amp; выше.');
+  scope.limit = false;
+  assert.equal(check('raw', true), 'raw');
 });
 
 test('mod editor labels exclude saved values, keys, defaults and mixed display formulas', () => {

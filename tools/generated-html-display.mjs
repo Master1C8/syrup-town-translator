@@ -326,6 +326,14 @@ function modListBody(path, node, ancestors) {
   if (owner?.type === 'FunctionDeclaration' && modListBuilders.has(owner.id.name)) return node.right;
 }
 
+function requirementWarning(path, node, ancestors) {
+  if (path !== 'scripts/gameplay/scenewriting.js' || node.type !== 'ReturnStatement' ||
+      containingFunction(ancestors)?.id?.name !== 'checkRequirements') return;
+  const { argument } = node;
+  if (argument?.type === 'BinaryExpression' && argument.operator === '+' && argument.left.name === 'string' &&
+      argument.right.value === '<br>Syntax error! Are you missing a semicolon on the above line?') return argument.right;
+}
+
 export function generatedHtmlSpans(path, source, syntaxSpans) {
   if (source.includes(hole)) throw new Error(`Generated HTML placeholder collision: ${path}`);
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
@@ -334,12 +342,13 @@ export function generatedHtmlSpans(path, source, syntaxSpans) {
     fullAncestor(parseScript(code), (node, _, ancestors) => {
       const writer = sceneWriterArgument(path, node);
       const modBody = modListBody(path, node, ancestors);
-      const expression = writer ?? modBody ?? expressionAtSink(node, ancestors, path);
+      const warning = requirementWarning(path, node, ancestors);
+      const expression = writer ?? modBody ?? warning ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
       const rendered = variants(expression, code, true).map(parts => {
         if (!writer) {
           const syntax = syntaxSpans && [];
-          const displayed = displaySpans(modBody ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts, syntax);
+          const displayed = displaySpans(modBody || warning ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts, syntax);
           return { parts, displayed, syntax };
         }
         const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));

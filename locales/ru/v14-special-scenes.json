@@ -2102,6 +2102,16 @@
         {"id":"scripts/characters/tink.js@14160:14237:scene-dialogue","forms":{"masc":{"text":["…Тот "," со вчерашней встречи! Надо его найти!","Надо ему сказать, что…"],"grammar":["мужчина"]},"fem":{"text":["…Та "," со вчерашней встречи! Надо её найти!","Надо ей сказать, что…"],"grammar":["женщина"]}}},
         {"id":"scripts/characters/tink.js@15413:15617:scene-dialogue","forms":{"masc":{"text":["Ох, "," бредит. Чувствую себя полной дурой…","Как это называется? «Азеркин»?","Блин, "," что-то говорит. Пора завязывать с внутренними монологами посреди разговора…"],"grammar":["он","он"]},"fem":{"text":["Ох, "," бредит. Чувствую себя полной дурой…","Как это называется? «Азеркин»?","Блин, "," что-то говорит. Пора завязывать с внутренними монологами посреди разговора…"],"grammar":["она","она"]}}}
       ]
+    },
+    {
+      "id": "scene-requirement-warning",
+      "sourceFamily": "town-scene-parser-diagnostics",
+      "scope": "The visible warning for the scene requirement parser's iteration limit.",
+      "decision": "Translate the warning after the line break and preserve the authoring syntax it describes.",
+      "checks": ["Compare the limit warning, the ordinary returned scene string and the requirements-only result."],
+      "entries": [
+        {"id":"scripts/gameplay/scenewriting.js@76426:76486:html-text","text":["Синтаксическая ошибка! Возможно, в строке выше пропущена точка с запятой."]}
+      ]
     }
   ]
 }

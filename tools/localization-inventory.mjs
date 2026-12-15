@@ -31,6 +31,8 @@ export function dataControlReason(row) {
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (row.path === 'scripts/misc/duelist/engine/js/data/wording.js') return 'duelist-english-wording-checker';
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
+  if (row.path === 'scripts/gameplay/scenewriting.js' && functionName === 'checkRequirements' &&
+      row.context.field !== 'innerHTML' && !row.raw.includes('Syntax error!')) return 'scene-requirement-parser-syntax';
   if (row.path === 'scripts/gameplay/title.js' && functionName === 'introFunction' &&
       ((called === 'drawPlayer' && argument === 0 && row.raw === 'playerSelf;expression:happy;') ||
         (called === 'drawCharacter' && argument === 1 && ['class: thumbnailImage syrup;emotion:', ';'].includes(row.raw)))) {
