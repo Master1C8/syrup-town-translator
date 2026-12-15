@@ -685,7 +685,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
     freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id ??
-    (row.path === duelistSubmittedDecks ? submittedCards.names.get(span) : undefined);
+    (row.path === duelistSubmittedDecks ? submittedCards.displaySpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();

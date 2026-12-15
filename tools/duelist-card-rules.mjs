@@ -23,6 +23,19 @@ function splitWords(original) {
   return split < 0 ? ['', head, ...options] : [head.slice(0, split), head.slice(split + 2), ...options];
 }
 
+export function cardRuleBinding(code, field, text) {
+  const values = field === 'part' ? splitWords(text) : [text];
+  const groups = values.map(value => value.split(fixedTokens)
+    .map((part, i) => i % 2 || !part.trim() ? { fixed: part } : { text: part }));
+  const pieces = groups.flatMap((group, i) => [
+    ...(i ? [{ fixed: field === 'part' && i === 1 ? (values[0] ? ': ' : '') : ' • ' }] : []),
+    ...group,
+  ]);
+  if (!pieces.some(piece => piece.text)) return;
+  const key = JSON.stringify([code, field, ...values]);
+  return { mode: 'duelist-card-rule', code, field, values, key, groups, pieces };
+}
+
 export function cardRuleBindings(path, source) {
   const cards = [];
   const tree = parseScript(source);
@@ -45,15 +58,9 @@ export function cardRuleBindings(path, source) {
     function add(node, field, context) {
       const literal = staticText(node);
       if (!literal?.value.trim() || /[\r\n]/u.test(literal.value)) return;
-      const values = field === 'part' ? splitWords(literal.value) : [literal.value];
-      const groups = values.map(value => value.split(fixedTokens)
-        .map((part, i) => i % 2 || !part.trim() ? { fixed: part } : { text: part }));
-      const pieces = groups.flatMap((group, i) => [
-        ...(i ? [{ fixed: field === 'part' && i === 1 ? (values[0] ? ': ' : '') : ' • ' }] : []),
-        ...group,
-      ]);
-      if (!pieces.some(piece => piece.text)) return;
-      const key = JSON.stringify([code, field, ...values]);
+      const binding = cardRuleBinding(code, field, literal.value);
+      if (!binding) return;
+      const { key } = binding;
       if (records.has(key)) {
         records.get(key).binding.staticSpans.push(...literal.spans);
         return;
@@ -62,7 +69,7 @@ export function cardRuleBindings(path, source) {
       records.set(key, {
         row: { id, path, start: literal.spans[0].start, end: literal.spans.at(-1).end,
           line: node.loc.start.line, reason: 'duelist-card-rule-display', context: { code, field, sourceField: context } },
-        binding: { mode: 'duelist-card-rule', code, field, values, key, groups, pieces, staticSpans: literal.spans },
+        binding: { ...binding, staticSpans: literal.spans },
       });
     }
     for (const line of elements(get(card, 'words'))) add(line, 'part', 'words');

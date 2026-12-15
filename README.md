@@ -308,9 +308,13 @@ The card reader, its `rulesWords` lookups and the original card definitions use 
 
 On both editions, the combined static probe exercised all 872 entries alongside the 654 Duelist card names and 2,397 Honeycomb entries. The overlay preserved the reader and card data files, reproduced byte for byte, and left the full-catalog no-op pack with zero game-file changes. Injected quote tokens and stale packs were rejected before output. In-game rule display and progression are unverified.
 
-### Duelist submitted card titles
+### Duelist submitted card titles and rules
 
-Both editions expose 189 bundled card titles as `duelist-submitted-card:<deck>:<cardId>:name`. The card renderer and duel messages match the generated card code and the original title before displaying a translation. The host uses the original names for cover selection, and the rule reader uses them to identify cards that reference each other. The entire `player-decks.js` table stays byte-identical, including the 189 picture keys and 186 nonempty creator art notes. The stock duel loads the pictures and keeps the creator notes outside the registered card. The submitted rules remain open in the inventory because the creator's fixer can rewrite or split their lines before the card display sees them.
+Both editions expose 189 bundled card titles as `duelist-submitted-card:<deck>:<cardId>:name`. The card renderer and duel messages match the generated card code and the original title before displaying a translation. The host uses the original names for cover selection, and the rule reader uses them to identify cards that reference each other. The entire `player-decks.js` table stays byte-identical, including the 189 picture keys and 186 nonempty creator art notes. The stock duel loads the pictures and keeps the creator notes outside the registered card.
+
+The catalog also exposes 354 compiled display parts from 188 cards as `duelist-submitted-card:<deck>:<cardId>:rule:<line>:<part>`. They use the same display lookup and protected quoted references as authored card rules. The catalog matches the original part after the stock fixer normalizes it. One v14 phrase uses the verified normalized cost wording. Recipe and Cook lines still feed their original registration, including the recipe-only card.
+
+The stock compiler registered all 189 designs on both editions and produced the same 354 part keys as the catalog. A combined 363-entry overlay verified on both editions. Full-catalog no-op packs emitted zero files. The submission table, reader, fixer, and creator were unchanged. A local HTTP Free Duel on each edition displayed localized rules for a submitted card after opening its hand panel. The browser used a disposable Day 15 progress fixture to open Free Duel.
 
 ### Duelist generated effect sentences
 
