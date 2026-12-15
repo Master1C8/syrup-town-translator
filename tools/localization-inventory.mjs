@@ -23,6 +23,16 @@ const promptCategoryTables = new Set(['v2PartLadder', 'v2SuffixParts', 'v2SortOr
 const duelistTriggerArgs = new Map([['fireAll', 1], ['fireOn', 2], ['fireTraps', 2], ['on', 1], ['would', 2], ['after', 2]]);
 const duelistEventKeys = new Set(['t', 'kind', 'cause', 'converted', 'why']);
 const duelistEasing = /^(?:linear|ease(?:-in|-out|-in-out)?|cubic-bezier\([\d., -]+\))$/u;
+const duelistCardOperands = new Set(['pick', 'terrain', 'supers', 'into', 'move', 'at', 'nameHas', 'zone', 'amount',
+  'using', 'token', 'otherTypes', 'otherAttributes', 'guards', 'blastFx', 'forms', 'notTypes', 'notAttributes']);
+const honeycombStatusOperands = new Set(['stackType', 'polarity', 'archetype', 'hook', 'subject', 'decayTiming', 'clearTiming',
+  'damageType', 'eventSource', 'holderLook', 'onTeamTurnEnd', 'onTurnStart', 'onTurnEnd', 'onDeath', 'excludeDamageTypeArray',
+  'absorbedStatusArray', 'iconFromCardType', 'lustTagArray', 'pace']);
+const honeycombEnemyOperands = new Set(['moveStrategy', 'animation', 'cardArray', 'sealedBy', 'typeArray', 'shift', 'pile',
+  'alignmentTwin', 'moveArray', 'indexArray', 'character', 'stat', 'set', 'enemy']);
+const honeycombMoveOperands = new Set(['archetype', 'stat', 'pose', 'brokenCard', 'resource', 'primitive', 'over', 'mechanic',
+  'shift', 'enemy', 'statusArray', 'risk', 'partyShift', 'team', 'pile', 'rechargeOn', 'pace', 'collection', 'vfx',
+  'symbolMechanic', 'cardTypeFromMechanic', 'lustTagArray']);
 const classMethods = new Set(['add', 'remove', 'toggle', 'contains', 'replace']);
 const consoleMethods = new Set(['debug', 'error', 'group', 'groupCollapsed', 'info', 'log', 'trace', 'warn']);
 const domControlAttributes = new Set(['class', 'style', 'id', 'href', 'src', 'srcset', 'width', 'height', 'role', 'viewBox',
@@ -54,6 +64,17 @@ export function javascriptControlSpans(path, source) {
       const { callee, arguments: args } = node;
       const name = member(callee);
       const receiver = member(callee.object);
+      const table = callee.object?.object;
+      if (name === 'push' && member(table) === 'FUSIONS' && table.object.name === 'DL' &&
+          (receiver === 'byTag' || receiver === 'specific')) {
+        for (const recipe of args.filter(arg => arg.type === 'ObjectExpression')) {
+          for (const property of recipe.properties) {
+            if (!['a', 'b', 'result', 'results', 'material'].includes(property.key?.name ?? property.key?.value)) continue;
+            const values = property.value.type === 'ArrayExpression' ? property.value.elements : [property.value];
+            for (const value of values) keep(value, 'duelist-fusion-recipe-key');
+          }
+        }
+      }
       if (callee.object.name === 'console' && consoleMethods.has(name)) {
         for (const argument of args) keep(argument, 'javascript-console-diagnostic');
       }
@@ -86,6 +107,9 @@ export function dataControlReason(row) {
   }
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (row.path === 'scripts/misc/duelist/engine/js/data/wording.js') return 'duelist-english-wording-checker';
+  if (row.path === 'scripts/misc/duelist/engine/js/data/fusions.js' && field === 'FUSIONS') return 'duelist-fusion-recipe-key';
+  if (row.path.startsWith('scripts/misc/duelist/engine/js/data/cards/') && called === 'addCards' && argument === 0 &&
+      duelistCardOperands.has(key)) return 'duelist-card-definition-operand';
   if (row.path === 'scripts/misc/duelist/engine/js/engine/rules.js' && /^[a-zA-Z][\w-]*$/u.test(row.raw)) {
     if (called === 'emit' && argument === 1 && duelistEventKeys.has(key)) return 'duelist-event-key';
     if (duelistTriggerArgs.get(called) === argument && duelistTriggerArgs.has(called)) return 'duelist-trigger-key';
@@ -116,7 +140,12 @@ export function dataControlReason(row) {
     if (row.path.endsWith('/honeycomb-content-cards.js') && honeycombDesignTables.has(field) &&
         (key === 'name' || key === 'description')) return 'honeycomb-design-table-metadata';
     if (key === 'layout' && /^(?:horizontal|vertical)$/u.test(row.raw)) return 'honeycomb-card-art-orientation';
-    if (/^[a-zA-Z][\w-]*$/u.test(row.raw)) return honeycombDataKeys.get(key);
+    if (/^[a-zA-Z][\w-]*$/u.test(row.raw)) {
+      if (row.path.endsWith('/honeycomb-content-statuses.js') && honeycombStatusOperands.has(key)) return 'honeycomb-status-operand';
+      if (row.path.endsWith('/honeycomb-content-enemies.js') && honeycombEnemyOperands.has(key)) return 'honeycomb-enemy-definition-operand';
+      if (/\/honeycomb-content-(?:cards|abilities)\.js$/u.test(row.path) && honeycombMoveOperands.has(key)) return 'honeycomb-move-definition-operand';
+      return honeycombDataKeys.get(key);
+    }
   }
   if (layer === 'duelist' && row.path.includes('/js/data/cards/') && key === 'ctrl' && /^(?:own|enemy)$/u.test(row.raw)) {
     return 'duelist-card-controller-filter';

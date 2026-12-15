@@ -297,6 +297,14 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(motion('scale(1.05)', { called: 'play', argument: 1, key: 'transform' }), 'duelist-animation-keyframe');
   assert.equal(motion('burst', { called: 'vfx', argument: 1 }), 'duelist-animation-effect-key');
   assert.equal(motion('Spellbound', { called: 'banner', argument: 1 }), undefined);
+  const stockCard = (raw, key) => dataControlReason({ path: 'scripts/misc/duelist/engine/js/data/cards/beasts.js', raw,
+    context: { layer: 'duelist', called: 'addCards', argument: 0, key } });
+  assert.equal(stockCard('cost', 'amount'), 'duelist-card-definition-operand');
+  assert.equal(stockCard('Any Monster', 'label'), undefined);
+  const status = (raw, key) => dataControlReason({ path: 'scripts/misc/honeycomb/honeycomb-content-statuses.js', raw,
+    context: { layer: 'honeycomb', key } });
+  assert.equal(status('ownerTurnEnd', 'decayTiming'), 'honeycomb-status-operand');
+  assert.equal(status('Poison', 'name'), undefined);
   const context = { variable: 'digTreasureArray' };
   assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
   assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
@@ -357,6 +365,8 @@ test('JavaScript DOM and console controls preserve exact operands outside displa
     box.style.setProperty('--hint', value ? 'flex' : 'none');
     console.warn('Filter size ' + count, showNotice('Player notice'));
     alert('Dialog message');
+    DL.FUSIONS.byTag.push({ a: 'beast', b: 'wind', results: ['hawk'], label: 'Visible caption' });
+    other.byTag.push({ a: 'another', b: 'card', results: ['example'] });
   </script>`;
   const spans = javascriptControlSpans('index.html', source);
   const values = new Map([...spans].map(([span, role]) => [source.slice(...span.split(':').map(Number)), role]));
@@ -365,6 +375,7 @@ test('JavaScript DOM and console controls preserve exact operands outside displa
     'aria-label': 'javascript-dom-attribute-key', id: 'javascript-dom-attribute-key', 'old-key': 'javascript-dom-attribute-value',
     'svg-url': 'javascript-dom-element-key', svg: 'javascript-dom-element-key', '--hint': 'javascript-css-value',
     flex: 'javascript-css-value', none: 'javascript-css-value', 'Filter size ': 'javascript-console-diagnostic',
+    beast: 'duelist-fusion-recipe-key', wind: 'duelist-fusion-recipe-key', hawk: 'duelist-fusion-recipe-key',
   }).sort());
 });
 
