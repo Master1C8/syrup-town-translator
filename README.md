@@ -216,6 +216,14 @@ Both editions verified a scoped 13-entry pack and a combined pack with 7,561 tex
 
 The duel animations and Choose One menu reuse the same aliases. Reveal banners, animation name tags and effect toasts use the display text. The Choose One menu still returns the original option index, preview card code and availability. When the overlay patches the choice toast, it suppresses a face-down opponent choice, matching the combat log and card information panel. Animation test names and executable rule arguments retain their original values. These bindings add no catalog entries. Synthetic fixtures cover the display and visibility conditions. In-game rendering and interaction still require runtime verification.
 
+### Duelist animation messages
+
+The 24 `duelist-animation:` entries cover 28 playback locations, including the opening banner, equipment and transformation messages, clash captions, and choice toasts. Each template can reorder named placeholders such as `{from}` and `{to}`. The builder checks their exact multiplicities and uses the original expressions to supply their display values. Thirteen additional `duelist-ui:` dictionary entries cover hand changes, life costs, and other animation labels. `countdown.turnsLeft` still needs locale-aware plurals. Messages shared with the replay exporter need a separate display binding.
+
+Four `: ` string literals used as toast separators are part of the corresponding message templates. That inventory correction applies only to the reviewed `disabled`, `fired`, `countdown` and `chose` calls. It leaves event keys and the animation test table intact.
+
+Both editions verified a 37-entry pack and a combined pack with 7,598 text entries. The desktop pack included 22 texture replacements. Full-catalog no-op packs produced zero changed files. A synthetic fixture checked placeholder reordering and preserved nested display values. Live animation rendering remains unverified.
+
 ### Duelist display bindings
 
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
@@ -339,8 +347,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,337 | 4,101 | 46,898 |
-| Web v14 source snapshot | 21,349 | 4,103 | 46,861 |
+| Desktop v14 archive source snapshot | 21,374 | 4,101 | 46,859 |
+| Web v14 source snapshot | 21,386 | 4,103 | 46,822 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

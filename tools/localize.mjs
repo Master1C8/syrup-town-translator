@@ -10,6 +10,7 @@ import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
+import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -109,7 +110,22 @@ for (const path of sourceFiles.keys()) {
   }
 }
 const uncertainRows = [];
-const protectedRows = loadRows('preserve-exactly.jsonl');
+const animationMessagesSource = animationMessageBindings(readSource(duelistAnimations));
+const animationSpans = new Map();
+for (const { row, binding } of animationMessagesSource) {
+  for (const { start, end } of binding.staticSpans) {
+    const span = `${start}:${end}`;
+    if (animationSpans.has(span)) throw new Error(`Duplicate animation message source: ${span}`);
+    animationSpans.set(span, row.id);
+  }
+}
+const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
+  if (row.path !== duelistAnimations || row.reason !== 'javascript-punctuation-or-empty' ||
+      row.raw !== ': ' || !animationSpans.has(`${row.start}:${row.end}`)) return true;
+  // These separators belong to reviewed toast templates, where locale grammar controls punctuation.
+  uncertainRows.push({ ...row, role: 'needs-review', reason: 'duelist-animation-display-separator' });
+  return false;
+});
 const logOwner = logOwnerBinding(readSource(duelistLog));
 protectedRows.push({ ...logOwner.row, id: `${logOwner.row.id}:canonical`,
   role: 'preserve-exactly', reason: 'canonical-duelist-log-format' });
@@ -383,6 +399,7 @@ for (const [path, tables] of previewSources) {
 }
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
+for (const { row, binding } of animationMessagesSource) supported.set(row.id, { row, binding });
 for (const { row, binding } of phoneHelp.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
   if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
@@ -412,6 +429,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
@@ -563,6 +581,8 @@ for (const [key, code] of freeDuelDecks.inheritedCards) {
 }
 const cardNames = new Map();
 const logCardNames = [];
+const animationMessages = [];
+let localizedChoiceToast = false;
 let localizedLogOwner;
 const cardRules = [];
 const triggerRules = [];
@@ -591,6 +611,13 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'duelist-log-owner') {
     validateTextParts(row, binding, translated);
     localizedLogOwner = logOwnerReplacement(row, binding, translated[0]);
+    continue;
+  }
+  if (binding.mode === 'duelist-animation-message') {
+    validateTextParts(row, binding, translated);
+    const edits = animationMessageEdits(row, binding, translated[0]);
+    animationMessages.push(...edits);
+    if (edits.length && row.context.key === 'chose') localizedChoiceToast = true;
     continue;
   }
   if (binding.mode === 'duelist-phone-help') {
@@ -780,12 +807,15 @@ if (logCardNames.length || cardRules.length || generatedDuelistDisplay || locali
     owner: localizedLogOwner,
   }));
 }
-if (logCardNames.length || cardRules.length || generatedDuelistDisplay) {
-  addRendererEdits(duelistAnimations, duelistAnimationEdits(readSource(duelistAnimations), {
+if (animationMessages.length || logCardNames.length || cardRules.length || generatedDuelistDisplay) {
+  const aliases = duelistAnimationEdits(readSource(duelistAnimations), {
     names: logCardNames.length > 0,
     rules: cardRules.length > 0 || generatedDuelistDisplay,
     choices: cardRules.length > 0,
-  }));
+    choiceToast: localizedChoiceToast,
+  });
+  const edits = [...animationMessages, ...aliases].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  addRendererEdits(duelistAnimations, edits);
 }
 if (cardRules.length) {
   addRendererEdits(duelistDuel, duelistChoiceEdits(readSource(duelistDuel)));

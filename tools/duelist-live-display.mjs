@@ -10,7 +10,7 @@ function at(source, anchor) {
   return offset;
 }
 
-export function duelistAnimationEdits(source, { names, rules, choices }) {
+export function duelistAnimationEdits(source, { names, rules, choices, choiceToast }) {
   const edits = [];
   function wrap(start, end, prefix, suffix = ')') {
     edits.push({ start, end: start, value: prefix }, { start: end, end, value: suffix });
@@ -36,7 +36,7 @@ export function duelistAnimationEdits(source, { names, rules, choices }) {
     const start = at(source, anchor) + anchor.indexOf('part.label');
     wrap(start, start + 'part'.length, 'DL.log.displayPart(e.code, ');
   }
-  if (names || choices) {
+  if (names || choices || choiceToast) {
     const anchor = "if (e.p !== D.viewer && lines && lines[e.option]) toastAt(D, d.name + ': ' + lines[e.option]);";
     const start = at(source, anchor);
     const guard = start + 'if (e.p !== D.viewer && '.length;

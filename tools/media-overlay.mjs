@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const registryFile = new URL('../docs/media-bindings.json', import.meta.url);
@@ -59,6 +60,27 @@ export function loadMediaBindings(edition, inventory) {
   return { bindings, preserved, sha256: hash(bytes) };
 }
 
+function inspectTexture(bytes, binding) {
+  // A regular file gives the validator EOF even for large inputs. Use the same
+  // fingerprinted bytes that will enter the overlay if validation succeeds.
+  const directory = mkdtempSync(join(tmpdir(), 'syrup-texture-'));
+  let input;
+  try {
+    const path = join(directory, 'texture');
+    writeFileSync(path, bytes);
+    input = openSync(path, 'r');
+    return spawnSync('python3', ['-B', inspect, JSON.stringify(binding)], {
+      stdio: [input, 'ignore', 'pipe'], encoding: 'utf8',
+    });
+  } finally {
+    try {
+      if (input !== undefined) closeSync(input);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+}
+
 export function buildMedia(packPath, images, bindings) {
   const packFolder = dirname(realpathSync(packPath));
   const seen = new Set();
@@ -77,7 +99,7 @@ export function buildMedia(packPath, images, bindings) {
     }
     const bytes = readFileSync(file);
     if (hash(bytes) !== entry.sha256) throw new Error(`Replacement image fingerprint differs: ${entry.path}`);
-    const result = spawnSync('python3', ['-B', inspect, JSON.stringify(binding)], { input: bytes, encoding: 'utf8' });
+    const result = inspectTexture(bytes, binding);
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(`Invalid replacement for ${entry.path}: ${result.stderr?.trim()}`);
     if (entry.sha256 !== binding.sourceSha256) output.set(entry.path, { bytes, binding });

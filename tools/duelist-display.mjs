@@ -7,14 +7,14 @@ export const duelistDom = 'scripts/misc/duelist/engine/js/ui/dom.js';
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
-const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks']);
+const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged']);
 const reviewedMenuGroups = new Set(['title', 'mods', 'volume', 'difficulty', 'controls', 'pick', 'choice', 'help']);
 const reviewedMenuLabels = new Set(['theirTurnChoices', 'theirTurnChoicesTip']);
 const deckSaveStrings = new Set(['starter', 'creatorFolder', 'deckName', 'folderName', 'copyName']);
 const displayLabels = new Set([
   'loadScreen', 'handWarn', 'handFullWarn', 'yourTurn', 'enemyTurn', 'win', 'lose', 'draw',
   'originalStats', 'replayButton', 'replayLost', 'replayDone', 'replayBad', 'saveReplay',
-  'givenBy',
+  'givenBy', 'effectDisabled', 'scout', 'pushedHome', 'gainedKeyword', 'paidLife', 'paidLifeHidden', 'countdown',
 ]);
 
 export const messageSlots = text => [...text.matchAll(/\{\w+\}/g)].map(match => match[0]).sort();
@@ -53,6 +53,8 @@ export function* duelistUiBindings(source) {
         if (!path.length && !displayGroups.has(key) && !displayLabels.has(key) &&
             !reviewedMenuGroups.has(key) && !reviewedMenuLabels.has(key)) continue;
         if (path.length === 1 && path[0] === 'decks' && deckSaveStrings.has(key)) continue;
+        // turnsLeft uses an English plural suffix and needs a locale-aware renderer.
+        if (path.length === 1 && path[0] === 'countdown' && key !== 'card') continue;
         yield* visit(property.value, [...path, key]);
       }
     } else if (value.type === 'ArrayExpression' && path[0] === 'help') {
