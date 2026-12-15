@@ -18,6 +18,8 @@ const promptLibraries = new Set([
   'sceneDB.js', 'singletonKeywordDB.js',
 ].map(file => `scripts/webui/libraries/${file}`));
 const promptCategoryTables = new Set(['v2PartLadder', 'v2SuffixParts', 'v2SortOrder']);
+const duelistTriggerArgs = new Map([['fireAll', 1], ['fireOn', 2], ['fireTraps', 2], ['on', 1], ['would', 2], ['after', 2]]);
+const duelistEventKeys = new Set(['t', 'kind', 'cause', 'converted', 'why']);
 
 export function dataControlReason(row) {
   const { argument, called, field, functionName, key, layer, variable } = row.context;
@@ -30,6 +32,14 @@ export function dataControlReason(row) {
   }
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (row.path === 'scripts/misc/duelist/engine/js/data/wording.js') return 'duelist-english-wording-checker';
+  if (row.path === 'scripts/misc/duelist/engine/js/engine/rules.js' && /^[a-zA-Z][\w-]*$/u.test(row.raw)) {
+    if (called === 'emit' && argument === 1 && duelistEventKeys.has(key)) return 'duelist-event-key';
+    if (duelistTriggerArgs.get(called) === argument && duelistTriggerArgs.has(called)) return 'duelist-trigger-key';
+    if (called === 'no' && argument === 0) return 'duelist-action-refusal-key';
+    if ((called === 'hasFlag' || called === 'isSuper') && argument === 1 || called === 'hasAura' && argument === 2) {
+      return 'duelist-card-rule-key';
+    }
+  }
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
   if (row.path === 'scripts/gameplay/scenewriting.js' && functionName === 'checkRequirements' &&
       row.context.field !== 'innerHTML' && !row.raw.includes('Syntax error!')) return 'scene-requirement-parser-syntax';

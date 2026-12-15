@@ -2,6 +2,7 @@ import { parseScript } from './source-syntax.mjs';
 import { full, fullAncestor } from 'acorn-walk';
 
 export const duelistStrings = 'scripts/misc/duelist/engine/js/core/strings.js';
+export const duelistRules = 'scripts/misc/duelist/engine/js/engine/rules.js';
 export const duelistTitle = 'scripts/misc/duelist/engine/js/ui/title.js';
 export const duelistDom = 'scripts/misc/duelist/engine/js/ui/dom.js';
 const uiDirectory = 'scripts/misc/duelist/engine/js/ui/';
@@ -14,7 +15,7 @@ export const duelistMenuSource = path => path === 'scripts/misc/duelist/duelist-
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
-const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged', 'terrainBox', 'known']);
+const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged', 'terrainBox', 'known', 'reasons']);
 const reviewedMenuGroups = new Set(['title', 'mods', 'volume', 'difficulty', 'controls', 'pick', 'choice', 'help', 'creator']);
 const reviewedMenuLabels = new Set(['theirTurnChoices', 'theirTurnChoicesTip']);
 const deckSaveStrings = new Set(['starter', 'creatorFolder', 'deckName', 'folderName', 'copyName']);
@@ -50,6 +51,27 @@ export function duelistTextSizeSpans(source) {
   return new Set(sizes.value.elements.map(value => `${value.start + 1}:${value.end - 1}`));
 }
 
+export function duelistReasonFallbacks(source, rules) {
+  const reasons = uiDictionary(source).properties.find(property => (property.key?.name ?? property.key?.value) === 'reasons')?.value;
+  if (reasons?.type !== 'ObjectExpression' || !reasons.properties.length) throw new Error('Missing Duelist action refusal dictionary');
+  const seen = new Set(reasons.properties.map(property => property.key?.name ?? property.key?.value));
+  const insert = reasons.properties.at(-1).end;
+  const entries = [];
+  full(parseScript(rules), node => {
+    if (node.type !== 'CallExpression' || node.callee.name !== 'no') return;
+    const code = node.arguments[0];
+    if (code?.type !== 'Literal' || typeof code.value !== 'string' || seen.has(code.value)) return;
+    seen.add(code.value);
+    entries.push({
+      row: { id: `duelist-ui:reasons.${code.value}`, path: duelistStrings, start: insert, end: insert,
+        line: reasons.loc.end.line, reason: 'duelist-action-refusal-fallback',
+        context: { key: code.value, sourcePath: duelistRules, sourceLine: code.loc.start.line } },
+      binding: { mode: 'duelist-refusal-fallback', pieces: [{ text: code.value }] },
+    });
+  });
+  return entries;
+}
+
 export function* duelistUiBindings(source) {
   const ids = new Set();
   function* visit(value, path) {
@@ -76,7 +98,7 @@ export function* duelistUiBindings(source) {
       if (ids.has(id)) throw new Error(`Duplicate Duelist UI key: ${id}`);
       ids.add(id);
       const reviewedMenu = reviewedMenuGroups.has(path[0]) || reviewedMenuLabels.has(path[0]);
-      const plain = reviewedMenu || path[0] === 'known' || path[0] === 'terrainBox';
+      const plain = reviewedMenu || ['known', 'terrainBox', 'reasons'].includes(path[0]);
       yield {
         row: { id, path: duelistStrings, start: value.start + 1, end: value.end - 1,
           line: value.loc.start.line, reason: 'duelist-ui-message', context: { key } },

@@ -2112,6 +2112,45 @@
       "entries": [
         {"id":"scripts/gameplay/scenewriting.js@76426:76486:html-text","text":["Синтаксическая ошибка! Возможно, в строке выше пропущена точка с запятой."]}
       ]
+    },
+    {
+      "id": "duelist-action-refusals",
+      "sourceFamily": "duelist-generated-rules",
+      "scope": "The 21 authored action refusal messages and six displayed rule-code fallbacks.",
+      "decision": "Localize the display dictionary. Give the six conditions with a raw-code fallback a short message that matches the source guard.",
+      "checks": [
+        "Keep the engine's reason keys and stored event identifiers exact. Existing UI consumers still use the refusal table and retain their fallback for unknown codes.",
+        "Use the glossary forms for Mana, Life and Trap and keep the previously established wording for Spellbound, the home row and the graveyard."
+      ],
+      "entries": [
+        {"id":"duelist-ui:reasons.over","text":["Дуэль окончена."]},
+        {"id":"duelist-ui:reasons.pending","text":["Сначала сделай выбор на экране."]},
+        {"id":"duelist-ui:reasons.life","text":["Не хватает жизней для оплаты."]},
+        {"id":"duelist-ui:reasons.notYourTurn","text":["Сейчас ход соперника."]},
+        {"id":"duelist-ui:reasons.mana","text":["Не хватает маны."]},
+        {"id":"duelist-ui:reasons.cell","text":["Разыгрывать карты можно только на своём стартовом ряду."]},
+        {"id":"duelist-ui:reasons.targets","text":["Сначала выбери цель."]},
+        {"id":"duelist-ui:reasons.trapFaceUp","text":["Ловушки разыгрываются рубашкой вверх."]},
+        {"id":"duelist-ui:reasons.cantFlip","text":["Эту карту нельзя перевернуть вручную."]},
+        {"id":"duelist-ui:reasons.faceUp","text":["Эта карта уже открыта."]},
+        {"id":"duelist-ui:reasons.moved","text":["Эта карта уже перемещалась."]},
+        {"id":"duelist-ui:reasons.spellbound","text":["Эта карта скована чарами."]},
+        {"id":"duelist-ui:reasons.used","text":["Это уже использовано в этой дуэли."]},
+        {"id":"duelist-ui:reasons.cantMoveThere","text":["На эту клетку нельзя переместиться."]},
+        {"id":"duelist-ui:reasons.noAbility","text":["У этой карты нет способности для активации."]},
+        {"id":"duelist-ui:reasons.cantActivate","text":["Эту карту нельзя активировать."]},
+        {"id":"duelist-ui:reasons.notReady","text":["Эта карта ещё не готова."]},
+        {"id":"duelist-ui:reasons.cantTribute","text":["Не хватает ресурсов для Жертвы."]},
+        {"id":"duelist-ui:reasons.noHost","text":["Здесь нет карты, с которой она может объединиться."]},
+        {"id":"duelist-ui:reasons.noCook","text":["На кладбищах не хватает ингредиентов для готовки."]},
+        {"id":"duelist-ui:reasons.noFaceDown","text":["Эту карту нельзя разыграть рубашкой вверх."]},
+        {"id":"duelist-ui:reasons.nothing","text":["Сначала выбери карту."]},
+        {"id":"duelist-ui:reasons.notInHand","text":["Выбранная карта недоступна в руке."]},
+        {"id":"duelist-ui:reasons.notYours","text":["Ты не контролируешь эту карту."]},
+        {"id":"duelist-ui:reasons.notInDeck","text":["Этой карты нет в колоде."]},
+        {"id":"duelist-ui:reasons.noPending","text":["Сейчас нет выбора, который нужно подтвердить."]},
+        {"id":"duelist-ui:reasons.badChoice","text":["Этот вариант недоступен."]}
+      ]
     }
   ]
 }

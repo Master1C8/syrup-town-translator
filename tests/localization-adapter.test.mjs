@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import { full } from 'acorn-walk';
 import { buildEdits, buildPlayerFormEdits, classify, overlaps, playerFormDisplay, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
-import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistTextSizeSpans,
+import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistReasonFallbacks, duelistRules, duelistTextSizeSpans,
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
@@ -265,6 +265,11 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
     context: { functionName: 'checkRequirements' } });
   assert.equal(requirement('fetish male;'), 'scene-requirement-parser-syntax');
   assert.equal(requirement('<br>Syntax error! Are you missing a semicolon on the above line?'), undefined);
+  const rule = (raw, context) => dataControlReason({ path: duelistRules, raw, context });
+  assert.equal(rule('stat', { called: 'emit', argument: 1, key: 't' }), 'duelist-event-key');
+  assert.equal(rule('framed', { called: 'emit', argument: 1, key: 'text' }), undefined);
+  assert.equal(rule('lifeLost', { called: 'fireAll', argument: 1 }), 'duelist-trigger-key');
+  assert.equal(rule('noPending', { called: 'no', argument: 0 }), 'duelist-action-refusal-key');
   const context = { variable: 'digTreasureArray' };
   assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
   assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
@@ -290,6 +295,28 @@ test('the scene requirement warning exposes only the generated diagnostic text',
   assert.equal(check('raw', true), 'raw<br>Проверьте знак &amp; выше.');
   scope.limit = false;
   assert.equal(check('raw', true), 'raw');
+});
+
+test('Duelist refusal labels cover a missing display entry and leave the returned reason intact', () => {
+  const source = `DL.S = { reasons: { over: 'The duel is over.', } };`;
+  const rules = `const no = reason => ({ ok: false, reason });
+    const existing = () => no('over');
+    const missing = () => no('noPending');
+    const alternate = () => no('noPending');
+    const dynamic = context => no(context.reason);`;
+  const [{ row, binding }, extra] = duelistReasonFallbacks(source, rules);
+  assert.equal(extra, undefined);
+  assert.equal(row.id, 'duelist-ui:reasons.noPending');
+  assert.throws(() => buildEdits(row, binding, ['<p>Выбор</p>'], new Map()), /Unexpected markup/);
+  const dictionary = [...duelistUiBindings(source)].find(entry => entry.row.id === 'duelist-ui:reasons.over');
+  const edits = [
+    ...buildEdits(dictionary.row, dictionary.binding, ['Дуэль окончена.'], new Map()),
+    ...buildEdits(row, binding, ['Нет незавершённого выбора.'], new Map()),
+  ];
+  const view = `const hint = action => DL.S.reasons[action.reason] || action.reason;`;
+  const result = runInNewContext(replace(source, edits) + rules + view +
+    '\n[hint(existing()), hint(missing()), alternate().reason, hint(dynamic({ reason: "modCode" }))]', { DL: {} });
+  assert.deepEqual(Array.from(result), ['Дуэль окончена.', 'Нет незавершённого выбора.', 'noPending', 'modCode']);
 });
 
 test('mod editor labels exclude saved values, keys, defaults and mixed display formulas', () => {

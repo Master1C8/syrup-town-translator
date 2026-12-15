@@ -295,6 +295,10 @@ export function buildEdits(row, binding, translated, markers) {
     const value = original.match(/^\s*/u)[0] + text.trim() + original.match(/\s*$/u)[0];
     return [{ start: start - 1, end: end + 1, value: jsString(value) }];
   }
+  if (binding.mode === 'duelist-refusal-fallback') {
+    if (/[<>]/u.test(text) || messageSlots(text).length) throw new Error(`Unexpected markup in Duelist reason: ${row.id}`);
+    return [{ start, end, value: ',\n    ' + jsString(row.context.key) + ': ' + jsString(text.trim()) }];
+  }
   if (binding.mode === 'js-literal') return [{ start: start - 1, end: end + 1, value: jsString(text) }];
   if (binding.mode === 'scene-writer-label') {
     const marker = addSceneMarker(markers, escapeHtml(text));

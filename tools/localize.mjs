@@ -45,7 +45,7 @@ import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, cond
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
 import { outfitTermDefinitions, previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistMenuSource, duelistPhoneHelp, duelistPhoneHelpEdits,
-  duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
+  duelistReasonFallbacks, duelistRules, duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { duelistVocabularyBindings, duelistVocabularyEdits, duelistVocabularyReplacement, duelistWorld } from './duelist-vocabulary.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
@@ -753,6 +753,9 @@ for (const { row, binding } of duelistUi) {
   if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
   supported.set(row.id, { row, binding });
   uiSpans.set(`${row.start}:${row.end}`, row.id);
+}
+for (const { row, binding } of duelistReasonFallbacks(readSource(duelistStrings), readSource(duelistRules))) {
+  supported.set(row.id, { row, binding });
 }
 const duelistReminderBindings = reminderBindings(readSource(duelistStrings));
 for (const { row, binding } of duelistReminderBindings) {
