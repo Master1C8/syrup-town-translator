@@ -58,6 +58,18 @@ test('an internal key and a concatenated HTML partial are excluded', () => {
   assert.equal(classify(row('ui.js', source, 'key', 'javascript-display', { field: 'textContent' }), source, scripts, []), undefined);
 });
 
+test('a literal section heading retains the special scene command and its style', () => {
+  const source = 'writeHTML(`\nspecial A chapter<br>Second line\n`);';
+  const item = row('scene.js', source, 'A chapter<br>Second line', 'scene-narration',
+    { called: 'writeHTML' }, [{ offset: 9, value: '<br>' }]);
+  const sourceBindings = scriptBindings('scene.js', source, new Set([source.indexOf('`')]));
+  const binding = classify(item, source, sourceBindings, []);
+  const markers = new Map();
+  const edits = buildEdits(item, binding, ['A heading', 'A subtitle'], markers);
+  assert.equal(replace(source, edits), 'writeHTML(`\nspecial __VNRL10N_1__<br>__VNRL10N_2__\n`);');
+  assert.deepEqual([...markers.values()], ['A heading', 'A subtitle']);
+});
+
 test('generated HTML binds complete labels across concatenation and escapes translated attribute values', () => {
   const source = [
     "box.innerHTML = '<img src=\"' + art + '\" alt=\"Old name\">' +",

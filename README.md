@@ -125,6 +125,14 @@ The shortcut format has a `{location}` placeholder. The map encounter format has
 
 Both editions verified the 193-entry navigation pack and a 6,674-entry combined pack. Full-catalog no-op packs emitted zero files. A malformed map format and a stale pack were rejected before output. A synthetic route fixture checked that the displayed caption can move ahead of its location while the original route ID and scene ID reach the renderer. In-game route selection and layout remain unverified.
 
+### Scene transitions and section headings
+
+Each edition has 182 `scene-transition:` entries covering the labels of 593 literal `trans` and `mtrans` commands. Commands with the same type, target and exact label share a binding. The inventory records all 593 display occurrences as well as the original protected command spans. The stock interpreter evaluates requirements, resolves the original target and prepares the click action. The overlay supplies the translated label at the call to the button renderer. Existing formatting and character substitutions stay in place. Labels generated from live values, including mailbox entries, require separate bindings.
+
+Another 66 entries cover literal `special` headings and notifications. They use the existing scene text renderer. The `special` command and its display style stay in place.
+
+A static pack with all 248 new bindings verified for both editions. A combined pack with 6,922 text entries and all 20 desktop texture bindings passed desktop verification. Web verification covered the same number of text entries. Full-catalog no-op packs emitted zero files, and injected codenames and stale packs failed before output. In-game route selection and heading layout remain unverified.
+
 ### Scrapbook and generation sidecars
 
 Ten `scrapbook-ui:` entries cover the scrapbook selection label, save notifications, missing notes, detail controls and the magazine page's accessible save label. Existing HTML bindings cover the window title and empty state. The scrapbook reads stock image notes from `scripts/misc/image-list.js` and renders them verbatim as text. Both editions record all 3,329 image keys and 3,329 generation prompts as protected spans with stable IDs. The image paths double as save keys and existence checks. The prompts preserve the original generation instructions.
@@ -273,8 +281,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 20,451 | 4,258 | 47,198 |
-| Web v14 source snapshot | 20,463 | 4,260 | 47,161 |
+| Desktop v14 archive source snapshot | 20,699 | 4,192 | 47,198 |
+| Web v14 source snapshot | 20,711 | 4,194 | 47,161 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

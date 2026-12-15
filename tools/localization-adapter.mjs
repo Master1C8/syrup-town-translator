@@ -80,7 +80,7 @@ export function classify(row, source, scripts, protectedRows) {
     const line = source.slice(start, end < 0 ? undefined : end);
     const prefix = source.slice(start, row.start);
     // Keep special dispatch, inline speaker directives and interpolation in the source.
-    if (line.includes('${') || /^\s*(?:special|dual|bar)\s/i.test(line) || !prefix.trim()) return;
+    if (line.includes('${') || /^\s*(?:dual|bar)\s/i.test(line) || !prefix.trim()) return;
     const calendarChoice = row.reason === 'calendar-choice';
     if (calendarChoice && (row.context.called !== 'nnn2026Day' || !/^\s*choice\s/.test(line) ||
         !/^\s*>\s*[^|>]+(?:\||$)/.test(line.slice(row.end - start)))) return;

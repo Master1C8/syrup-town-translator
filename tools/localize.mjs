@@ -24,6 +24,7 @@ import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-
 import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
+import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -101,6 +102,7 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const sceneTransitions = sceneTransitionBindings(protectedRows);
 const navigation = townNavigationBindings(readSource, characterDisplay.keys());
 const navigationSpans = new Map();
 for (const { row, binding } of navigation.entries) {
@@ -200,6 +202,7 @@ for (const { entries } of characterDisplay.values()) {
   }
 }
 for (const { row, binding } of navigation.entries) supported.set(row.id, { row, binding });
+for (const { row, binding } of sceneTransitions.entries) supported.set(row.id, { row, binding });
 const duelistRuleSpans = new Map();
 for (const path of sourceFiles.keys()) {
   if (!path.startsWith(duelistCards) || !path.endsWith('.js')) continue;
@@ -353,7 +356,9 @@ if (action === 'catalog') {
 }
 
 if (action === 'inventory') {
-  const text = textInventory(playerRows, uncertainRows, protectedRows, supported, textBindings);
+  for (const { row, bindingId } of sceneTransitions.occurrences) textBindings.set(row.id, bindingId);
+  const transitionRows = sceneTransitions.occurrences.map(({ row }) => row);
+  const text = textInventory([...playerRows, ...transitionRows], uncertainRows, protectedRows, supported, textBindings);
   const assets = assetInventory(root, edition, sourceFiles, scrapbookIndex);
   const media = loadMediaBindings(edition, assets);
   assets.mediaBindingsSha256 = media.sha256;
@@ -423,6 +428,7 @@ const duelistReminders = [];
 const inventoryLabels = [];
 const characterLabels = [];
 const navigationLabels = [];
+const transitionLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -479,6 +485,12 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = townNavigationReplacement(row, binding, translated);
     if (replacement) navigationLabels.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'scene-transition') {
+    validateTextParts(row, binding, translated);
+    const replacement = characterDisplayReplacement(row, binding, translated);
+    if (replacement) transitionLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -601,6 +613,9 @@ if (characterLabels.length) {
 if (navigationLabels.length) {
   for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
 }
+if (transitionLabels.length) {
+  addRendererEdits(sceneRenderer, sceneTransitionEdits(readSource(sceneRenderer), transitionLabels));
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -662,6 +677,7 @@ const receipt = {
   ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
   ...(characterLabels.length && { characterLabels: characterLabels.length }),
   ...(navigationLabels.length && { navigationLabels: navigationLabels.length }),
+  ...(transitionLabels.length && { transitionLabels: transitionLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
