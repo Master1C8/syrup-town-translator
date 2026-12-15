@@ -350,6 +350,10 @@ Ten additional variants cover sentences that begin with a conditional phrase, in
 
 Both editions verified the ten-entry pack and the 8,665-entry combined overlay, including 24 desktop texture replacements. The focused overlay preserves all 275 resolver and predicate functions. Full-catalog no-op packs emitted zero game files. An incorrect placeholder and a stale catalog were rejected before output.
 
+The 23 `honeycomb-fragment:` entries cover wording assembled inside larger descriptors, including possessives, damage multipliers, status transfers, and the Otherwise clause. The formatter keeps the original surrounding spaces and matches the localized phrase within the original descriptor output. When a parent sentence is also translated, an unambiguous phrase travels with its captured operand. Existing descriptor IDs and English return values are preserved.
+
+Both editions verified the focused fragment pack and the combined 8,688-entry overlay, including 24 desktop texture replacements. The static audit compared all 275 Honeycomb resolver and predicate functions byte for byte. Full-catalog no-op packs emitted zero game files. A duplicated operand and a stale catalog were rejected before output. In-game comparison remains unrun.
+
 ### Honeycomb value and target wording
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.

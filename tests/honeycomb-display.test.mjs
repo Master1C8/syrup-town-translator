@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings,
-  honeycombLeadingDescriptors, honeycombValueBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+  honeycombLeadingDescriptors, honeycombValueBindings, messageFor,
+  vnrHcDescribe, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
 import { honeycombDescriptorControls } from '../tools/honeycomb-descriptor-controls.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
 import { entityNameRendererEdits } from '../tools/honeycomb-previews.mjs';
 
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
+import { parseScript } from '../tools/source-syntax.mjs';
 
 function insert(source, edits) {
   let output = '';
@@ -212,6 +214,46 @@ const sample = () => [
   assert.equal(describe(true, 'gold'), 'your total gold');
   assert.equal(honeycomb.vnrHcReadPreview(() => describe(true, 'gold')), 'gold — مجموع');
   assert.equal(honeycomb.vnrHcReadPreview(() => describe(false, 'gold')), 'your gold');
+});
+
+test('an embedded phrase composes with its translated parent and preserves sibling frames', () => {
+  const effects = `
+honeycomb.effectArray = [{ index: 'count', describe: function (entry) {
+  return "Use " + (entry.rank === 2 ? "twice for " : "x" + entry.rank) + " training.";
+}}];`;
+  const [parent] = honeycombDescriptionBindings(effects);
+  const hooks = descriptionRendererEdits(effects, '', [], { patchCards: false });
+  const source = '"x" + entry.rank';
+  const at = effects.indexOf(source);
+  const node = parseScript(' '.repeat(at) + source).body[0].expression;
+  const fragment = messageFor(node, effects);
+  const translatedFragment = descriptionEdits({ id: 'nested', start: node.start, end: node.end },
+    { fragment: true, pieces: [{ text: fragment.text }], placeholders: ['{arg1}'], operands: fragment.operands },
+    'factor {arg1}');
+  const translatedParent = descriptionEdits(parent.row, parent.binding, 'Training {arg1}.');
+  const helper = `
+function display(entry) {
+  return vnrHcPhrase(() => honeycomb.effectArray[0].describe(entry));
+}`;
+  // The real nested helper collects frames with phrase matching enabled.
+  const phrase = `
+function vnrHcPhrase(read) {
+  const { original, frames } = vnrHcCollect(read, true);
+  if (vnrHcFrames && frames.length) vnrHcFrames.push({ english: original, localized: vnrHcFinish(original, frames, true) });
+  return original;
+}`;
+  const honeycomb = {};
+  let reads = 0;
+  const entry = { get rank() { reads++; return 3; } };
+  const context = { honeycomb };
+  runInNewContext(insert(effects, [...hooks.effects, ...translatedParent, ...translatedFragment]) + phrase + helper, context);
+  assert.equal(honeycomb.effectArray[0].describe(entry), 'Use x3 training.');
+  assert.equal(honeycomb.vnrHcReadPreview(() => context.display(entry)), 'Training factor 3.');
+  assert.equal(reads, 4);
+  const frames = [{ english: 'Before', localized: 'First' }, { english: 'Next', localized: 'Later' }];
+  frames.phrase = true;
+  vnrHcDescribe('{arg1} instead', 'Otherwise: Next', ['Next'], frames, 'Otherwise: {arg1}', [], true);
+  assert.equal(vnrHcFinish('Before. Otherwise: Next', frames, true), 'First. Later instead');
 });
 
 test('display substitution resolves repeated phrases only when exact counts and replacements agree', () => {

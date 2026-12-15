@@ -27,6 +27,7 @@ import { authoredCardBindings, authoredKeywordNames, authoredReplacement, author
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { honeycombVariantBindings, honeycombVariantReplacement } from './honeycomb-variants.mjs';
 import { honeycombDescriptorControls } from './honeycomb-descriptor-controls.mjs';
+import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -503,7 +504,7 @@ for (const { row, binding } of [
 }
 const keywords = authoredKeywordNames(readSource(honeycombCards));
 const honeycombVariants = honeycombVariantBindings(supported, readSource(honeycombEffects));
-for (const entry of honeycombVariants.entries) {
+for (const entry of [...honeycombVariants.entries, ...honeycombFragmentBindings(readSource(honeycombEffects))]) {
   supported.set(entry.row.id, entry);
   for (const { start, end } of entry.binding.staticSpans) honeycombSpans.set(`${start}:${end}`, entry.row.id);
 }
@@ -789,6 +790,7 @@ const editsByPath = new Map();
 let honeycombDescriptions = 0;
 let honeycombValues = 0;
 let honeycombSubjects = 0;
+let honeycombFragments = 0;
 const honeycombUnits = [];
 let honeycombConditions = 0;
 const conditionWordOverrides = [];
@@ -1055,7 +1057,8 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     validateTextParts(row, binding, translated);
     edits = descriptionEdits(row, binding, translated[0], variants);
     if (edits.length) {
-      if (row.context.value) honeycombValues++;
+      if (binding.fragment) honeycombFragments++;
+      else if (row.context.value) honeycombValues++;
       else if (row.context.subject) honeycombSubjects++;
       else if (row.context.condition || row.context.conditionFormat) honeycombConditions++;
       else honeycombDescriptions++;
@@ -1102,7 +1105,7 @@ const localizedTargets = honeycombTargetLabels.length || honeycombTargetPhrases.
 const localizedStatusNames = Boolean(honeycombGrouped.status.length || honeycombStatusMessages.length);
 const localizedEntities = previewKinds.has('entity-name');
 const localizedHolders = localizedEntities || previewKinds.has('holder-word');
-const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length ||
+const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombFragments || honeycombUnits.length ||
   localizedConditions || localizedTargets || localizedStatusNames || localizedEntities);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0 || localizedHolders;

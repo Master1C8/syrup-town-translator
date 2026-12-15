@@ -170,8 +170,10 @@ export function vnrHcMatchEdits(original, frames, phrase = false) {
       const end = at + english.length;
       offset = end;
       // The descriptor starts on a phrase boundary and ends before the next one.
-      if ((at === 0 || boundary.test(original[at - 1])) &&
-          (end === original.length || boundary.test(original[end]))) ranges.push({ start: at, end, value: group.localized });
+      if ((at === 0 || boundary.test(original[at - 1]) || phrase && /^\s/u.test(english)) &&
+          (end === original.length || boundary.test(original[end]) || phrase && /\s$/u.test(english))) {
+        ranges.push({ start: at, end, value: group.localized });
+      }
     }
     if (ranges.length === group.count) edits.push(...ranges);
   }
@@ -206,7 +208,7 @@ export function vnrHcCapture(values, index, value) {
   return value;
 }
 
-export function vnrHcDescribe(recipe, english, values, frames, stock, variants = []) {
+export function vnrHcDescribe(recipe, english, values, frames, stock, variants = [], fragment = false) {
   if (frames && values?.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
     const selected = variants.find(([index, original]) => values[index] === original);
     const format = selected?.[2] ?? recipe;
@@ -225,11 +227,19 @@ export function vnrHcDescribe(recipe, english, values, frames, stock, variants =
       }).join('');
       if (assembled === english) {
         const edits = vnrHcMatchEdits(english, frames, true);
+        const consumed = new Set();
         for (const { index, start, end } of spans) {
-          operands[index] = vnrHcApplyEdits(operands[index], edits.filter(edit => edit.start >= start && edit.end <= end), start);
+          const operandEdits = edits.filter(edit => edit.start >= start && edit.end <= end);
+          operands[index] = vnrHcApplyEdits(operands[index], operandEdits, start);
+          if (fragment) for (const edit of operandEdits) consumed.add(english.slice(edit.start, edit.end));
+        }
+        if (fragment) {
+          for (let index = frames.length - 1; index >= 0; index--) {
+            if (consumed.has(frames[index].english)) frames.splice(index, 1);
+          }
         }
       }
-      frames.length = 0;
+      if (!fragment) frames.length = 0;
     }
     const localized = format.replace(/\{arg([0-9]+)\}/g, (_, index) => operands[Number(index) - 1]);
     frames.push({ english, localized });
@@ -249,16 +259,22 @@ export function descriptionEdits(row, binding, translated, variants = []) {
   const changed = translated !== binding.pieces[0].text;
   if (!changed && !variants.length) return [];
   if (changed) validateDescriptionPlaceholders(row, binding, translated);
-  const expression = JSON.stringify(changed ? translated : null).replaceAll('<', '\\u003c');
+  const original = binding.pieces[0].text;
+  const fragment = binding.fragment === true;
+  const text = fragment && changed
+    ? original.match(/^\s*/u)[0] + translated.trim() + original.match(/\s*$/u)[0] : translated;
+  const expression = JSON.stringify(changed ? text : null).replaceAll('<', '\\u003c');
   const stock = JSON.stringify(binding.pieces[0].text).replaceAll('<', '\\u003c');
-  const alternatives = variants.length ? ', ' + JSON.stringify(variants).replaceAll('<', '\\u003c') : '';
-  const edits = [{ start: row.start, end: row.start, value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
+  const alternatives = variants.length || fragment ? ', ' + JSON.stringify(variants).replaceAll('<', '\\u003c') : '';
+  const options = alternatives + (fragment ? ', true' : '');
+  const edits = [{ start: row.start, end: row.start, order: fragment ? 1 : 0,
+    value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
   for (const [index, { start, end }] of binding.operands.entries()) {
-    edits.push({ start, end: start, value: `vnrHcCapture(vnrHcValues, ${index}, (` });
-    edits.push({ start: end, end, value: '))' });
+    edits.push({ start, end: start, order: fragment ? 2 : 0, value: `vnrHcCapture(vnrHcValues, ${index}, (` });
+    edits.push({ start: end, end, order: fragment ? -2 : 0, value: '))' });
   }
-  edits.push({ start: row.end, end: row.end,
-    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames, ${stock}${alternatives}); })()` });
+  edits.push({ start: row.end, end: row.end, order: fragment ? -1 : 0,
+    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames, ${stock}${options}); })()` });
   return edits;
 }
 
