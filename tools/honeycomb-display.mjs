@@ -220,12 +220,12 @@ export function vnrHcRenderNote(original, english, localized) {
   return original.endsWith(ending) ? original.slice(0, -ending.length) + '\n' + localized : original;
 }
 
-export function descriptionRendererEdits(effects, cards, authored = []) {
+export function descriptionRendererEdits(effects, cards, authored = [], { patchCards = true, previews = [] } = {}) {
   const anchor = 'honeycomb.effectArray = [';
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
   const at = cards.indexOf(markup);
-  const printer = parseScript(cards).body.find(statement =>
+  const printer = patchCards && parseScript(cards).body.find(statement =>
     statement.expression?.type === 'AssignmentExpression' && member(statement.expression.left, 'honeycomb', 'cardText'),
   )?.expression.right;
   const generated = printer?.body?.body?.find(statement =>
@@ -238,7 +238,8 @@ export function descriptionRendererEdits(effects, cards, authored = []) {
   if (authored.length && (authoredAt < 0 || authoredAt !== cards.lastIndexOf(textAnchor))) {
     throw new Error('Unexpected Honeycomb hand-authored card text renderer');
   }
-  if (!generated || start < 0 || start !== effects.lastIndexOf(anchor) || at < 0 || at !== cards.lastIndexOf(markup)) {
+  if (start < 0 || start !== effects.lastIndexOf(anchor) ||
+      (patchCards && (!generated || at < 0 || at !== cards.lastIndexOf(markup)))) {
     throw new Error('Unexpected Honeycomb generated card text renderer');
   }
   const call = 'honeycomb.cardText(resolved, live, true)';
@@ -251,6 +252,17 @@ let vnrHcFrames = null;
 ${[vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcKeywordPrefix, vnrHcGeneratedText,
     vnrHcRenderAuthored, vnrHcRenderNote].map(fn => fn.toString()).join('\n\n')}
 const vnrHcAuthored = new Map(${JSON.stringify(authored).replaceAll('<', '\\u003c')});
+const vnrHcPreviews = new Map(${JSON.stringify(previews).replaceAll('<', '\\u003c')});
+honeycomb.vnrHcPreviewText = function (scope, original) {
+  if (typeof original !== 'string') return original;
+  return vnrHcPreviews.get(JSON.stringify([...scope, original])) ?? original;
+};
+honeycomb.vnrHcChoiceText = function (event, page, choice, offset, field, original) {
+  if (!choice || choice[field] !== original) return original;
+  const scope = typeof choice.restOption === 'string' ? ['rest', choice.restOption, field] :
+    ['choice', event, page, typeof choice.index === 'string' ? choice.index : offset, field];
+  return honeycomb.vnrHcPreviewText(scope, original);
+};
 honeycomb.vnrHcSetAuthored = function (resolved, live, markup, english) {
   if (vnrHcFrames) {
     const text = vnrHcAuthored.get(JSON.stringify([resolved.index, 'text', resolved.text]));
@@ -265,13 +277,19 @@ honeycomb.vnrHcSetGenerated = function (text, resolved) {
   const localized = vnrHcAuthored.get(JSON.stringify([resolved.index, 'noteText', english]));
   if (localized !== undefined) vnrHcFrames.note = { english, localized };
 };
-honeycomb.vnrHcRead = function (read) {
+function vnrHcCollect(read) {
   const previous = vnrHcFrames;
   const frames = [];
   vnrHcFrames = frames;
-  let original;
-  try { original = read(); }
+  try { return { original: read(), frames }; }
   finally { vnrHcFrames = previous; }
+}
+honeycomb.vnrHcReadPreview = function (read) {
+  const { original, frames } = vnrHcCollect(read);
+  return vnrHcFinish(original, frames);
+};
+honeycomb.vnrHcRead = function (read) {
+  const { original, frames } = vnrHcCollect(read);
   const keywords = honeycomb.cardTextKeywordLineArray || [];
   if (frames.authored) {
     const { resolved, live, markup, english, text } = frames.authored;
@@ -281,7 +299,7 @@ honeycomb.vnrHcRead = function (read) {
   return frames.note ? vnrHcRenderNote(translated, frames.note.english, frames.note.localized) : translated;
 };
 ` }],
-    cards: [
+    cards: patchCards ? [
       { start: generated.end, end: generated.end, value: '\n  honeycomb.vnrHcSetGenerated(generated, resolved);' },
       { start: from, end: from, value: 'honeycomb.vnrHcRead(() => ' },
       { start: from + call.length, end: from + call.length, value: ')' },
@@ -289,6 +307,6 @@ honeycomb.vnrHcRead = function (read) {
         { start: authoredCall, end: authoredCall, value: 'honeycomb.vnrHcSetAuthored(resolved, live, markup, ' },
         { start: authoredEnd, end: authoredEnd, value: ')' },
       ] : []),
-    ],
+    ] : [],
   };
 }

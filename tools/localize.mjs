@@ -12,6 +12,7 @@ import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
+import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -117,7 +118,7 @@ for (const { row, binding } of honeycombDescriptionBindings(readSource(honeycomb
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
 }
-const authoredSpans = new Map();
+const honeycombTextSpans = new Map();
 const keywords = authoredKeywordNames(readSource(honeycombCards));
 const authoredCodes = new Set();
 for (const path of authoredTables.keys()) {
@@ -127,16 +128,25 @@ for (const path of authoredTables.keys()) {
     supported.set(row.id, { row, binding });
     for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
   }
-  authoredSpans.set(path, spans);
+  honeycombTextSpans.set(path, spans);
 }
 for (const { row, binding } of groupedBindings(readSource(honeycombEffects), readSource(honeycombStatuses))) {
   if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb grouped binding: ${row.id}`);
   supported.set(row.id, { row, binding });
   if (binding.kind === 'recipe') continue;
-  const spans = row.path === honeycombEffects ? honeycombSpans : authoredSpans.get(row.path) ?? new Map();
+  const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? new Map();
   const key = `${row.start}:${row.end}`;
   if (!spans.has(key)) spans.set(key, row.id);
-  if (row.path !== honeycombEffects) authoredSpans.set(row.path, spans);
+  if (row.path !== honeycombEffects) honeycombTextSpans.set(row.path, spans);
+}
+for (const [path, tables] of previewSources) {
+  const spans = honeycombTextSpans.get(path) ?? new Map();
+  for (const { row, binding } of previewBindings(path, readSource(path), tables)) {
+    if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb preview binding: ${row.id}`);
+    supported.set(row.id, { row, binding });
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+  }
+  honeycombTextSpans.set(path, spans);
 }
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
@@ -153,7 +163,7 @@ for (const row of uncertainRows) {
 }
 const textBindings = new Map(reconciledUncertain);
 for (const row of [...playerRows, ...uncertainRows]) {
-  const spans = row.path === honeycombEffects ? honeycombSpans : authoredSpans.get(row.path);
+  const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path);
   const id = spans?.get(`${row.start}:${row.end}`);
   if (id) textBindings.set(row.id, id);
 }
@@ -223,6 +233,8 @@ const cardNames = new Map();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
+const honeycombPreviews = [];
+const previewKinds = new Set();
 const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
@@ -242,6 +254,15 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = authoredReplacement(row, binding, translated);
     if (replacement) honeycombAuthored.push([replacement.key, replacement.text]);
+    continue;
+  }
+  if (binding.mode === 'honeycomb-preview') {
+    validateTextParts(row, binding, translated);
+    const replacement = previewReplacement(row, binding, translated);
+    if (replacement) {
+      honeycombPreviews.push(replacement);
+      previewKinds.add(binding.kind);
+    }
     continue;
   }
   let edits;
@@ -271,10 +292,16 @@ function addRendererEdits(path, edits) {
 }
 if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
-if (honeycombDescriptions || honeycombAuthored.length || groupedCount) {
-  const hooks = descriptionRendererEdits(readSource(honeycombEffects), readSource(honeycombCards), honeycombAuthored);
+const generatedPreviews = Boolean(honeycombDescriptions || groupedCount);
+const patchCards = generatedPreviews || honeycombAuthored.length > 0;
+if (patchCards || honeycombPreviews.length) {
+  const hooks = descriptionRendererEdits(readSource(honeycombEffects), patchCards ? readSource(honeycombCards) : '',
+    honeycombAuthored, { patchCards, previews: honeycombPreviews });
   addRendererEdits(honeycombEffects, hooks.effects);
-  addRendererEdits(honeycombCards, hooks.cards);
+  if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
+}
+for (const [path, edits] of previewRendererEdits(readSource, previewKinds, generatedPreviews)) {
+  addRendererEdits(path, edits);
 }
 if (groupedCount) {
   addRendererEdits(honeycombEffects, groupedRendererEdits(readSource(honeycombEffects), honeycombGrouped, locale));
@@ -328,6 +355,7 @@ const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
+  ...(honeycombPreviews.length && { honeycombPreviews: honeycombPreviews.length }),
   ...(groupedCount && { honeycombGrouped: groupedCount }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),

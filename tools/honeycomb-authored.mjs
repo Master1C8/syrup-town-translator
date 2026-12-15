@@ -48,7 +48,7 @@ function authoredBody(source, keywords) {
   return extracted ? lines.join('\n') : source;
 }
 
-function staticText(node) {
+export function staticText(node) {
   if (node?.type === 'Literal' && typeof node.value === 'string') {
     return { value: node.value, spans: [{ start: node.start + 1, end: node.end - 1 }] };
   }

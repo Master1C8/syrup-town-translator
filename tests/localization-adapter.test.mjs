@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseFragment } from 'parse5';
-import { buildEdits, classify, overlaps, rendererEdits, scriptBindings } from '../tools/localization-adapter.mjs';
+import { buildEdits, classify, overlaps, rendererEdits, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 
@@ -84,4 +84,11 @@ test('Duelist display overrides keep interpolation counts, dictionary keys and s
   assert.equal(dictionary.properties[0].value.properties[0].value.value, ' {n} < {who} ');
   assert.equal(dictionary.properties[1].value.properties[0].value.value, 'Starter');
   assert.equal(dictionary.properties[2].value.elements[0].value, 'normal');
+});
+
+test('exact source copies accept original whitespace while changed parts reject control characters', () => {
+  const source = { id: 'original-whitespace' };
+  const binding = { pieces: [{ text: 'Stock\nText' }] };
+  assert.deepEqual(validateTextParts(source, binding, ['Stock\nText']), binding.pieces);
+  assert.throws(() => validateTextParts(source, binding, ['Other\nText']), /Invalid translated text parts/);
 });

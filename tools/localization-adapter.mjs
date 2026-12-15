@@ -112,6 +112,10 @@ function encodeHtmlFragment(html, quote) {
 
 export function validateTextParts(row, binding, translated) {
   const editable = binding.pieces.filter(piece => piece.text?.trim());
+  // A literal copy of the verified source is a no-op, including its original whitespace.
+  if (translated.length === editable.length && translated.every((text, index) => text === editable[index].text)) {
+    return editable;
+  }
   if (translated.length !== editable.length ||
       translated.some(text => typeof text !== 'string' || !text.trim() ||
         /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(text) || text.includes(markerPrefix) ||
