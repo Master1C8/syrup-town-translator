@@ -302,7 +302,7 @@ Synthetic packs covered all 167 message branches on both editions. The builder v
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.
 
-Nested phrases are matched against the original output. A phrase moves with the outer template only when it matches entirely inside a captured operand. The formatter leaves ambiguous matches alone. Custom labels and target modes still have separate wording to reconcile.
+Nested phrases are matched against the original output. A phrase moves with the outer template only when it matches entirely inside a captured operand. The formatter leaves ambiguous matches alone. Custom labels still have separate wording to reconcile.
 
 Both editions verified the 65-entry vocabulary pack and a combined pack with 7,761 text entries. The desktop pack included 22 texture replacements. A fixture checked nested translations with and without an outer effect translation and compared the English values returned to the game. In-game card rendering remains unverified.
 
@@ -317,6 +317,14 @@ Both editions verified the 64-entry condition pack and a combined pack with 7,82
 Four `honeycomb-condition-grammar:` entries cover separate subject forms for the minimum-value and status checks. The former `honeycomb-condition:compare:describe:1` is replaced by the two minimum-value forms. The original predicates, join expressions and comparison operands remain in the source.
 
 Both editions verified the six-entry pack and a combined pack with 7,830 text entries. The desktop pack included 22 texture replacements. The focused overlay preserves all 44 predicate functions in the effects source byte for byte. In-game rendering remains unverified.
+
+### Honeycomb target labels and aiming
+
+The 226 `honeycomb-target:` entries cover target names, subjects and badges from both teams' perspectives. Existing `honeycomb-group-target:` entries now also supply target objects in ordinary effect descriptions. Four target phrase templates control the placement of `{target}` with or without a preposition. A translated grouped effect recipe still supplies its own preposition. The stock target definitions, team vocabulary, eligibility rules and `{name}` substitution for event subjects remain intact.
+
+The 16 `honeycomb-aim:` entries cover the ability and default movement prompts, combat refusals and the fallback message. An ability prompt retains its `{ability}` placeholder. Authored movement instructions keep their original dispatch and take precedence over the default wording. The aliases change the message presented to the player while preserving the selected target, pending aim descriptor and refusal reason key.
+
+Both editions verified the 246-entry target and aiming pack and a combined pack with 8,076 text entries. The desktop pack included 22 texture replacements. Static comparison confirmed that the target registries, resolution functions, team vocabulary and refusal mappings were byte-for-byte intact. In-game targeting and card layout remain unverified.
 
 ### Honeycomb grouped card effects
 
@@ -389,8 +397,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,574 | 3,986 | 46,647 |
-| Web v14 source snapshot | 21,586 | 3,988 | 46,610 |
+| Desktop v14 archive source snapshot | 21,820 | 3,986 | 46,497 |
+| Web v14 source snapshot | 21,832 | 3,988 | 46,460 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

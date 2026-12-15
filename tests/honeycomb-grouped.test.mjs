@@ -47,6 +47,19 @@ test('target wording for the two sides has separate IDs and templates require ex
   assert.deepEqual(groupedReplacement(row, binding, '{list} / {target} / {damage}'), ['damage-target', '{list} / {target} / {damage}']);
 });
 
+test('grouped display shares a localized target clause when its own recipe is absent', () => {
+  const parts = [{ damage: true, text: '7' }, { damage: false, text: '1 Poison' }];
+  const entries = [{ index: 'damage' }, { index: 'applyStatus', status: 'poison' }];
+  const stock = { recipe: new Map(), status: new Map(), target: new Map(),
+    english: new Map([['damage-target', 'Deal {damage} damage to {target} and apply {list}.']]) };
+  const helpers = { ...read, targetClause: () => 'sur la cible' };
+  assert.equal(vnrHcFormatGroup(stock, 'fr', parts, entries, ' to the enemy in front', 'front', 'ally', helpers),
+    'Deal 7 damage sur la cible and apply 1 Poison.');
+  const override = { ...stock, recipe: new Map([['damage-target', '{target}: {damage} / {list}.']]) };
+  assert.equal(vnrHcFormatGroup(override, 'fr', parts, entries, ' to the enemy in front', 'front', 'ally', helpers),
+    'the enemy in front: 7 / 1 Poison.');
+});
+
 test('the grouped hooks record a display candidate and preserve the canonical return value and count', () => {
   const source = `honeycomb.describeInflictionRun = function (effectArray, startIndex, firstContext) {
     const partArray = effectArray.slice(startIndex).map(entry => entry.part);

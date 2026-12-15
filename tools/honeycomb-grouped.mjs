@@ -22,7 +22,7 @@ const literal = node => node?.type === 'Literal' && typeof node.value === 'strin
 const member = (node, object, property) => node?.type === 'MemberExpression' && !node.computed &&
   node.object.name === object && node.property.name === property;
 
-function definitions(program, field) {
+export function definitions(program, field) {
   const result = new Map();
   fullAncestor(program, node => {
     let entries;
@@ -36,6 +36,14 @@ function definitions(program, field) {
     }
   });
   return result;
+}
+
+export function expandedTargetText(text, relationWords) {
+  return text.replace(/\{(one|bare|many|others|One|Bare|Many|Others)\}/g, (match, key) => {
+    const word = get(relationWords, key.toLowerCase());
+    if (!literal(word)) return match;
+    return key[0] === key[0].toUpperCase() ? word.value[0].toUpperCase() + word.value.slice(1) : word.value;
+  });
 }
 
 const placeholders = text => text.match(/\{[a-z]+\}/g) ?? [];
@@ -68,11 +76,7 @@ export function groupedBindings(effects, statuses) {
     const relation = get(definition, 'relation')?.value;
     for (const side of ['ally', 'enemy']) {
       const relationWords = get(words.get(side), relation);
-      const original = object.value.replace(/\{(one|bare|many|others|One|Bare|Many|Others)\}/g, (match, key) => {
-        const word = get(relationWords, key.toLowerCase());
-        if (!literal(word)) return match;
-        return key[0] === key[0].toUpperCase() ? word.value[0].toUpperCase() + word.value.slice(1) : word.value;
-      });
+      const original = expandedTargetText(object.value, relationWords);
       if (/[{}⟨⟩\r\n]/u.test(original)) continue;
       const key = `${mode}:${side}`;
       result.push(term(honeycombEffects, object, `honeycomb-group-target:${key}`, original, 'target', { mode, side }));
@@ -138,14 +142,16 @@ export function vnrHcFormatGroup(config, locale, partArray, entryArray, target, 
   const mode = typeof targetMode === 'string' ? targetMode : targetMode?.index;
   const sourceTarget = target ? target.slice(4) : '';
   const targetText = target ? readTerm(config.target, 'honeycomb-group-target:' + mode + ':' + side, sourceTarget) : '';
-  if (!changed && targetText === sourceTarget) return;
+  const targetClause = target && !recipe ? read.targetClause?.(sourceTarget, targetMode, side) : undefined;
+  if (!changed && targetText === sourceTarget && (targetClause === undefined || targetClause === 'to ' + sourceTarget)) return;
   let listText = list[0];
   if (list.length > 1) {
     if (recipe && typeof Intl.ListFormat !== 'function') return;
     listText = recipe ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(list)
       : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   }
-  return render(recipe ?? config.english.get(key), { damage, list: listText, target: targetText });
+  const format = recipe ?? (targetClause === undefined ? config.english.get(key) : config.english.get(key).replace('to {target}', '{clause}'));
+  return render(format, { damage, list: listText, target: targetText, clause: targetClause });
 }
 
 export function groupedRendererEdits(source, config, locale) {
@@ -180,6 +186,8 @@ const vnrHcGroupConfig = Object.fromEntries(Object.entries(${json}).map(([key, e
         firstContext.userSide, {
           keyword: key => honeycomb.keywordName(key),
           status: key => honeycomb.findDefinition(honeycomb.statusArray, key)?.name,
+          targetClause: (english, mode, side) =>
+            typeof vnrHcTargetClause === 'function' ? vnrHcTargetClause(english, mode, side, 'to') : undefined,
         });
       if (localized !== undefined) vnrHcFrames.push({ english: text, localized });
     }
