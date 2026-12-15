@@ -2151,6 +2151,49 @@
         {"id":"duelist-ui:reasons.noPending","text":["Сейчас нет выбора, который нужно подтвердить."]},
         {"id":"duelist-ui:reasons.badChoice","text":["Этот вариант недоступен."]}
       ]
+    },
+    {
+      "id": "speakers-and-farm-voices",
+      "sourceFamily": "syrup-scene-language",
+      "scope": "Diegetic and fallback speaker labels, Bluebell’s disguise, and the six stock farm opening lines spoken by Mama and Natasha.",
+      "decision": "Use the approved roster forms, including Jen’s short name. Keep the Sphinx’s earlier title and the Curator’s Notes aliases by route. Mama has a deliberate rhythm and repeated imperatives. Natasha keeps hesitation in the nervous branch and uses smooth phrasing in the confident branch. The stock substitutions on English letter W and word-initial N remain available for unmodified prose.",
+      "checks": [
+        "Compare all 24 source label keys, including both curator identities, the shared Fairy caption and the reveal from Sphinx to Lamy. Preserve the anonymous marker and user-authored names.",
+        "Compare the Mama and Natasha lines across the nervous and confident scenes without assigning unapproved personal pronouns. Keep the branch keys, portrait commands and line breaks."
+      ],
+      "entries": [
+        {"id":"speaker-label:737428ea5f8a32669936fa8f","text":["Сфинкс"]},
+        {"id":"speaker-label:05f1dad5fe88979db4493fd1","text":["Мама"]},
+        {"id":"speaker-label:7a23f3a92716a92b81acb34f","text":["Наташа"]},
+        {"id":"speaker-label:de5847bece29d22e3e6e128a","text":["Записки куратора"]},
+        {"id":"speaker-label:7f4d62a15a52f12df6b6f2c9","text":["Записки куратора"]},
+        {"id":"speaker-label:9a31cc00acabc484c7575098","text":["Лами"]},
+        {"id":"speaker-label:88663a112504e563bd5d01a8","text":["Кошкодевушка, подозрительно похожая на анальную бусину"]},
+        {"id":"speaker-label:77e8d9334954e08f0510a443","text":["Фея"]},
+        {"id":"speaker-label:e4f0b3ddafcf494b2da51aa7","text":["Фиолетовый мимик"]},
+        {"id":"speaker-label:3fdede83cfbd1c50ff73a426","text":["Синий мимик"]},
+        {"id":"speaker-label:a0bb837546f36cba3f9b9ad6","text":["Красный мимик"]},
+        {"id":"speaker-label:eb0f298080aca8257c9f8d3b","text":["Нудл Джакузи"]},
+        {"id":"speaker-label:ebfc9d11962506897ac9c6c4","text":["Незнакомец"]},
+        {"id":"speaker-label:ce0b672b6dc859102caa944a","text":["Дейзи"]},
+        {"id":"speaker-label:4065bd57258268384714c865","text":["Лиз"]},
+        {"id":"speaker-label:f4cb987099ad16f02fe35a0c","text":["Джен"]},
+        {"id":"speaker-label:536b8aedbdca66341d97261a","text":["Гоблинша-предпринимательница"]},
+        {"id":"speaker-label:ed341d771cf00e7ae717b82a","text":["Бел"]},
+        {"id":"speaker-label:fab0cda319511a39ae5b02d9","text":["Хел"]},
+        {"id":"speaker-label:3dc005981f13c6e094b6b239","text":["Леди-эльфийка"]},
+        {"id":"speaker-label:79e13ddbf571661b43468a57","text":["Еггвумен"]},
+        {"id":"speaker-label:c410690f2fd6e56e2ab215cd","text":["Кальмариха слева"]},
+        {"id":"speaker-label:07fd9d243d02dd584428fc7c","text":["Кальмариха справа"]},
+        {"id":"speaker-label:6c9c994f79334b8406f2af8b","text":["Голос «Фута-боя»"]},
+        {"id":"scripts/gameplay/encounters.js@6063:6126:scene-dialogue","text":["Ты. Вот ты мне нравишься. Заберу тебя к себе домой. Будем трахаться."]},
+        {"id":"scripts/gameplay/encounters.js@6136:6269:scene-dialogue","text":["Хорошо, что тебе нравится. Только руками не трогать.","Украшения острые, с остриями. Они для красоты, а не для детских нежных ручек."]},
+        {"id":"scripts/gameplay/encounters.js@6318:6551:scene-dialogue","text":["Будешь у меня малюткой, если я так скажу и когда я так скажу. ","Возьму тебя на руки, покачаю. Прижму к груди — ты скажешь «мама».","А пока скажи «да, госпожа» и улыбнись так, чтобы сердце затрепетало."]},
+        {"id":"scripts/gameplay/encounters.js@6563:6653:scene-dialogue","text":["П-привет. Ты ведь на ферму помогать, да?","П-подсказать, где твоя комната?"]},
+        {"id":"scripts/gameplay/encounters.js@6663:6863:scene-dialogue","text":["Мы с М-мамой ведём ф-ферму. Я по ночам смотрю, чтобы никто чужой не забрался.","Днём вся р-работа на Маме.","А ты лови в-в-вредителей, пропалывай грядки и р-радуй… Г-глаз…"]},
+        {"id":"scripts/gameplay/encounters.js@6875:7036:scene-dialogue","text":["Прости за то знакомство. С новыми людьми я страшно нервничаю~","Можно загладить вину?","Устроить тебе настоящее приветствие на ферме~?"]},
+        {"id":"scripts/gameplay/encounters.js@156298:156334:scene-dialogue","text":["…Нифево.","*Глоть*","Н-ничего."]}
+      ]
     }
   ]
 }
