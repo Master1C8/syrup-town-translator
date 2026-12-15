@@ -111,7 +111,15 @@ The catalog includes 167 complete message branches across 119 Honeycomb effect d
 
 The stock `cardShowsDigit` combat check and `cardKeywordArray` tooltip discovery read `honeycomb.cardText`. The adapter preserves that English result and applies localized phrases only inside `cardTextMarkup`, within the proven generated block and before the existing HTML-escaping step. It uses the same formatted operands, including live amount markers. Exact matches are required after the stock layout pass. Ambiguous, overlapping and transformed matches retain their original display text. The observed duplicate `gatherLust` registration follows the game's first-match definition lookup.
 
-Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. The remaining descriptions include grouped infliction, generated subject and keyword vocabulary, hand-authored card text, and other tooltip and ability consumers. Live number styling and keyword highlights still require in-game comparison.
+Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. Remaining generated descriptions include grouped infliction, subject and keyword vocabulary, and other tooltip and ability consumers. Live number styling and keyword highlights still require in-game comparison.
+
+### Honeycomb hand-authored card text
+
+The catalog adds 659 authored messages across 462 player, enemy and tutorial card definitions, including five enemy intent notes. Base and upgrade text is keyed by the card ID, field and exact source value. Identical wording reused in the same card's variants shares one entry. A different card with the same wording gets its own entry. Dynamic text with no exact recorded source match, such as a changed vial or overheated override, uses the game's normal text.
+
+Use one target string for each editable line. Keep the exact placeholder quantities across the complete message, including numeric modifiers such as `{damage:9}`, dynamic totals such as `{live:0}`, and status-holder references such as `{holderOf:admired}`. Their order can change. The renderer uses the original live-value formatter on the localized text and retains the English structural keyword line from the canonical output. The underlying card fields and original English computation still serve game rules and keyword lookup. Intent notes are replaced only at the original note boundary.
+
+On each edition, a combined synthetic pack selected all 659 authored messages and all 167 generated branches. The reproduced overlays matched byte for byte and emitted only the Honeycomb presentation hooks and generated-message instrumentation. No-op packs emitted no game files. A negative probe rejected a missing token before creating an overlay. A synthetic runtime fixture exercised an upgraded card, token and Exhaust headers, changed live values and an independent note. The fixture supplies no game rendering or font evidence.
 
 ### Desktop texture replacements
 
@@ -140,9 +148,9 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 14,598 | 6,281 | 51,222 |
-| Web v14 source snapshot | 14,610 | 6,283 | 51,185 |
+| Desktop v14 archive source snapshot | 15,257 | 6,281 | 50,513 |
+| Web v14 source snapshot | 15,269 | 6,283 | 50,476 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
-Duelist's executable English rules, unclassified text, dual-use choice keys, unsupported card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.
+Duelist's executable English rules, unclassified text, dual-use choice keys, remaining card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.

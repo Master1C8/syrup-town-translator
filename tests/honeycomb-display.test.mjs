@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { descriptionEdits, descriptionRendererEdits, honeycombDescriptionBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+
+import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
 
 function insert(source, edits) {
   let output = '';
@@ -83,4 +85,59 @@ test('translated effect text never replaces matching words in a hand-authored no
   assert.equal(vnrHcGeneratedText('Different body.\nDraw 2.', 'Draw 2.', [candidate], []), 'Different body.\nDraw 2.');
   assert.equal(vnrHcGeneratedText('Exhaust.\nDraw 2.\nDraw 2.', 'Draw 2.', [candidate], ['Exhaust']),
     'Exhaust.\nProbe 2.\nDraw 2.');
+});
+
+test('hand-authored cards preserve live tokens, structural keywords and exact upgrade matching', () => {
+  const effects = 'honeycomb.effectArray = [];';
+  const cards = `
+honeycomb.cardArray = [{
+  index: "base",
+  text: "Exhaust. Hit {damage:9}.\\n" + "Then heal {live:0}.",
+  upgradeArray: [{text: "Hit {damage:12}."}],
+}, {index:"other", text:"Hit {damage:12}."}, {index:"hasNote", noteText:"Check the source."}];
+honeycomb.cardTextKeywordLineArray = ['Exhaust', 'Token'];
+honeycomb.describeEffectArray = () => 'Generated source.';
+honeycomb.cardText = function (resolved, live, markup) {
+  if (resolved.token) return "Token. Exhaust.\\n" + honeycomb.cardText({...resolved, token:false}, live, markup).replace(/^Exhaust\\.\\n/, '');
+  if (resolved.text != null) return honeycomb.cardTextLayout(honeycomb.cardTextTokens(resolved.text, live, markup, resolved));
+  var generated = honeycomb.describeEffectArray(resolved.effectArray);
+  return honeycomb.cardTextLayout(resolved.noteText == null ? generated : generated + "\\n" + resolved.noteText);
+};
+honeycomb.cardMarkup = function (resolved, live) {
+  var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
+  return markup;
+};
+`;
+  const keywords = authoredKeywordNames(cards);
+  const bindings = authoredCardBindings(honeycombCards, cards, keywords);
+  assert.equal(bindings.length, 4);
+  const [base, upgrade, other, note] = bindings;
+  assert.deepEqual(base.binding.pieces, [{ text: 'Hit {damage:9}.' }, { fixed: '\n' }, { text: 'Then heal {live:0}.' }]);
+  assert.equal(base.binding.staticSpans.length, 2);
+  assert.deepEqual(upgrade.row.context.upgrades, ['1']);
+  assert.notEqual(upgrade.row.id, other.row.id);
+  assert.throws(() => authoredReplacement(base.row, base.binding, ['{damage:12}', '{live:0}']), /Changed Honeycomb card tokens/);
+  assert.equal(authoredReplacement(base.row, base.binding, ['Hit {damage:9}.', 'Then heal {live:0}.']), undefined);
+  const overrides = [
+    authoredReplacement(base.row, base.binding, ['Probe {live:0}.', 'Probe < {damage:9}.']),
+    authoredReplacement(upgrade.row, upgrade.binding, ['Improved {damage:12}.']),
+    authoredReplacement(note.row, note.binding, ['Note probe.']),
+  ].map(item => [item.key, item.text]);
+  const hooks = descriptionRendererEdits(effects, cards, overrides);
+  const honeycomb = {
+    cardTextLayout: text => text.replace(/^Exhaust\. /, 'Exhaust.\n'),
+    cardTextTokens: (text, live, markup) => text.replace(/\{damage:(\d+)\}/g, (_, amount) =>
+      markup ? `⟨up:${Number(amount) + live.bonus}⟩` : Number(amount) + live.bonus).replaceAll('{live:0}', '(4)'),
+    escapeText: value => value.replaceAll('<', '&lt;'),
+  };
+  runInNewContext(insert(effects, hooks.effects) + insert(cards, hooks.cards), { honeycomb });
+  const live = { bonus: 2 };
+  const resolved = { index: 'base', text: base.binding.authored };
+  assert.equal(honeycomb.cardText(resolved, live), 'Exhaust.\nHit 11.\nThen heal (4).');
+  assert.equal(honeycomb.cardMarkup(resolved, live), 'Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
+  assert.equal(honeycomb.cardMarkup({ ...resolved, token: true }, live), 'Token. Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
+  assert.equal(honeycomb.cardMarkup({ index: 'base', text: upgrade.binding.authored }, live), 'Improved ⟨up:14⟩.');
+  assert.equal(honeycomb.cardMarkup({ index: 'other', text: other.binding.authored }, live), 'Hit ⟨up:14⟩.');
+  assert.equal(honeycomb.cardMarkup({ index: 'base', text: 'Unknown override.' }, live), 'Unknown override.');
+  assert.equal(honeycomb.cardMarkup({ index: 'hasNote', noteText: note.binding.authored }, live), 'Generated source.\nNote probe.');
 });

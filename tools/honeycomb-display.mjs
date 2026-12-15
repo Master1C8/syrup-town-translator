@@ -191,23 +191,36 @@ export function descriptionEdits(row, binding, translated) {
   return edits;
 }
 
+export function vnrHcKeywordPrefix(original, keywords) {
+  const breakAt = original.indexOf('\n');
+  if (breakAt < 0) return 0;
+  const first = original.slice(0, breakAt).trim();
+  const terms = first.match(/[^.]+\./g) ?? [];
+  return terms.length && terms.join('') === first &&
+    terms.every(item => keywords.includes(item.trim().slice(0, -1))) ? breakAt + 1 : 0;
+}
+
 export function vnrHcGeneratedText(original, generated, frames, keywords) {
   if (!generated || !frames.length) return original;
-  let start = 0;
-  if (!original.startsWith(generated)) {
-    const breakAt = original.indexOf('\n');
-    if (breakAt < 0) return original;
-    const leading = original.slice(0, breakAt).match(/[^.]+\./g) ?? [];
-    if (!leading.length || leading.join('').trim() !== original.slice(0, breakAt).trim() ||
-        leading.some(item => !keywords.includes(item.trim().slice(0, -1)))) return original;
-    start = breakAt + 1;
-  }
+  const start = original.startsWith(generated) ? 0 : vnrHcKeywordPrefix(original, keywords);
   const end = start + generated.length;
   if (!original.startsWith(generated, start) || (end < original.length && !/\s/u.test(original[end]))) return original;
   return original.slice(0, start) + vnrHcFinish(generated, frames) + original.slice(end);
 }
 
-export function descriptionRendererEdits(effects, cards) {
+export function vnrHcRenderAuthored(original, english, localized, keywords) {
+  // Ignore the original layout's keyword prefix in the captured terminal text.
+  const core = english.slice(vnrHcKeywordPrefix(english, keywords));
+  if (!core || core === localized) return original;
+  return vnrHcGeneratedText(original, core, [{ english: core, localized }], keywords);
+}
+
+export function vnrHcRenderNote(original, english, localized) {
+  const ending = '\n' + english;
+  return original.endsWith(ending) ? original.slice(0, -ending.length) + '\n' + localized : original;
+}
+
+export function descriptionRendererEdits(effects, cards, authored = []) {
   const anchor = 'honeycomb.effectArray = [';
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
@@ -220,30 +233,62 @@ export function descriptionRendererEdits(effects, cards) {
       declaration.id.name === 'generated' && declaration.init?.type === 'CallExpression' &&
       member(declaration.init.callee, 'honeycomb', 'describeEffectArray')),
   );
+  const textAnchor = 'return honeycomb.cardTextLayout(honeycomb.cardTextTokens(resolved.text, live, markup, resolved));';
+  const authoredAt = cards.indexOf(textAnchor);
+  if (authored.length && (authoredAt < 0 || authoredAt !== cards.lastIndexOf(textAnchor))) {
+    throw new Error('Unexpected Honeycomb hand-authored card text renderer');
+  }
   if (!generated || start < 0 || start !== effects.lastIndexOf(anchor) || at < 0 || at !== cards.lastIndexOf(markup)) {
     throw new Error('Unexpected Honeycomb generated card text renderer');
   }
   const call = 'honeycomb.cardText(resolved, live, true)';
   const from = at + markup.indexOf(call);
+  const authoredCall = authoredAt + 'return '.length;
+  const authoredEnd = authoredAt + textAnchor.length - 1;
   return {
     effects: [{ start, end: start, value: `
 let vnrHcFrames = null;
-${[vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcGeneratedText].map(fn => fn.toString()).join('\n\n')}
-honeycomb.vnrHcSetGenerated = function (text) {
-  if (vnrHcFrames) vnrHcFrames.generated = text;
+${[vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcKeywordPrefix, vnrHcGeneratedText,
+    vnrHcRenderAuthored, vnrHcRenderNote].map(fn => fn.toString()).join('\n\n')}
+const vnrHcAuthored = new Map(${JSON.stringify(authored).replaceAll('<', '\\u003c')});
+honeycomb.vnrHcSetAuthored = function (resolved, live, markup, english) {
+  if (vnrHcFrames) {
+    const text = vnrHcAuthored.get(JSON.stringify([resolved.index, 'text', resolved.text]));
+    if (text !== undefined) vnrHcFrames.authored = { resolved, live, markup, english, text };
+  }
+  return english;
+};
+honeycomb.vnrHcSetGenerated = function (text, resolved) {
+  if (!vnrHcFrames) return;
+  vnrHcFrames.generated = text;
+  const english = resolved.noteText;
+  const localized = vnrHcAuthored.get(JSON.stringify([resolved.index, 'noteText', english]));
+  if (localized !== undefined) vnrHcFrames.note = { english, localized };
 };
 honeycomb.vnrHcRead = function (read) {
   const previous = vnrHcFrames;
   const frames = [];
   vnrHcFrames = frames;
-  try { return vnrHcGeneratedText(read(), frames.generated, frames, honeycomb.cardTextKeywordLineArray || []); }
+  let original;
+  try { original = read(); }
   finally { vnrHcFrames = previous; }
+  const keywords = honeycomb.cardTextKeywordLineArray || [];
+  if (frames.authored) {
+    const { resolved, live, markup, english, text } = frames.authored;
+    return vnrHcRenderAuthored(original, english, honeycomb.cardTextTokens(text, live, markup, resolved), keywords);
+  }
+  const translated = vnrHcGeneratedText(original, frames.generated, frames, keywords);
+  return frames.note ? vnrHcRenderNote(translated, frames.note.english, frames.note.localized) : translated;
 };
 ` }],
     cards: [
-      { start: generated.end, end: generated.end, value: '\n  honeycomb.vnrHcSetGenerated(generated);' },
+      { start: generated.end, end: generated.end, value: '\n  honeycomb.vnrHcSetGenerated(generated, resolved);' },
       { start: from, end: from, value: 'honeycomb.vnrHcRead(() => ' },
       { start: from + call.length, end: from + call.length, value: ')' },
+      ...(authored.length ? [
+        { start: authoredCall, end: authoredCall, value: 'honeycomb.vnrHcSetAuthored(resolved, live, markup, ' },
+        { start: authoredEnd, end: authoredEnd, value: ')' },
+      ] : []),
     ],
   };
 }

@@ -9,6 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
+import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 
@@ -115,6 +116,18 @@ for (const { row, binding } of honeycombDescriptionBindings(readSource(honeycomb
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
 }
+const authoredSpans = new Map();
+const keywords = authoredKeywordNames(readSource(honeycombCards));
+const authoredCodes = new Set();
+for (const path of authoredTables.keys()) {
+  const spans = new Map();
+  for (const { row, binding } of authoredCardBindings(path, readSource(path), keywords, authoredCodes)) {
+    if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb card binding: ${row.id}`);
+    supported.set(row.id, { row, binding });
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+  }
+  authoredSpans.set(path, spans);
+}
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
@@ -130,8 +143,8 @@ for (const row of uncertainRows) {
 }
 const textBindings = new Map(reconciledUncertain);
 for (const row of [...playerRows, ...uncertainRows]) {
-  if (row.path !== honeycombEffects) continue;
-  const id = honeycombSpans.get(`${row.start}:${row.end}`);
+  const spans = row.path === honeycombEffects ? honeycombSpans : authoredSpans.get(row.path);
+  const id = spans?.get(`${row.start}:${row.end}`);
   if (id) textBindings.set(row.id, id);
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
@@ -199,12 +212,19 @@ const markers = new Map();
 const cardNames = new Map();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
+const honeycombAuthored = [];
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
   if (binding.mode === 'duelist-card-name') {
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
+    continue;
+  }
+  if (binding.mode === 'honeycomb-authored-display') {
+    validateTextParts(row, binding, translated);
+    const replacement = authoredReplacement(row, binding, translated);
+    if (replacement) honeycombAuthored.push([replacement.key, replacement.text]);
     continue;
   }
   let edits;
@@ -233,8 +253,8 @@ function addRendererEdits(path, edits) {
   editsByPath.set(path, changes.concat(edits));
 }
 if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
-if (honeycombDescriptions) {
-  const hooks = descriptionRendererEdits(readSource(honeycombEffects), readSource(honeycombCards));
+if (honeycombDescriptions || honeycombAuthored.length) {
+  const hooks = descriptionRendererEdits(readSource(honeycombEffects), readSource(honeycombCards), honeycombAuthored);
   addRendererEdits(honeycombEffects, hooks.effects);
   addRendererEdits(honeycombCards, hooks.cards);
 }
@@ -286,6 +306,7 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
 const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
+  ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({

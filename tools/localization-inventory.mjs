@@ -15,7 +15,8 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
     const bindingId = supported.has(row.id) ? row.id : textBindings.get(row.id);
     const status = bindingId ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
     if (bindingId) {
-      if (recordedBindings.has(bindingId) && supported.get(bindingId)?.binding.mode !== 'honeycomb-effect-display') {
+      if (recordedBindings.has(bindingId) &&
+          !['honeycomb-effect-display', 'honeycomb-authored-display'].includes(supported.get(bindingId)?.binding.mode)) {
         throw new Error(`Multiple source rows bound to ${bindingId}`);
       }
       recordedBindings.add(bindingId);
