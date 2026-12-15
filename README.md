@@ -111,7 +111,15 @@ The catalog includes 167 complete message branches across 119 Honeycomb effect d
 
 The stock `cardShowsDigit` combat check and `cardKeywordArray` tooltip discovery read `honeycomb.cardText`. The adapter preserves that English result and applies localized phrases only inside `cardTextMarkup`, within the proven generated block and before the existing HTML-escaping step. It uses the same formatted operands, including live amount markers. Exact matches are required after the stock layout pass. Ambiguous, overlapping and transformed matches retain their original display text. The observed duplicate `gatherLust` registration follows the game's first-match definition lookup.
 
-Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. Remaining generated descriptions include grouped infliction, subject and keyword vocabulary, and other tooltip and ability consumers. Live number styling and keyword highlights still require in-game comparison.
+Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. Remaining generated descriptions include other subject and keyword vocabulary and the separate tooltip and ability consumers. Live number styling and keyword highlights still require in-game comparison.
+
+### Honeycomb grouped card effects
+
+The catalog contains seven grouped sentence and list-item templates, 66 target phrases scoped to the acting side, and 22 debuff names. Group templates expose named slots for the original damage, effects list and target. The game decides when consecutive effects share a target and keeps the original grouping count. The adapter formats only the card display, using the original live amounts, temporary status flags and target wording. The original amount markers survive for the existing highlight renderer.
+
+A localized sentence joins list items with `Intl.ListFormat` in the pack's locale. The English sentence and list assembly provide the default for vocabulary-only overlays. An absent or unmatched term uses the game's source wording. A context with no named target has its own sentence template. The standard no-translation fallback also applies where the browser lacks the required list formatter or the grouped phrase cannot be located safely inside the card display.
+
+The combined static probe exercised 921 grouped, generated and hand-authored entries on both source snapshots and verified a byte-identical rebuild. A synthetic test covered a grouped damage hit, Lust and a temporary status, including live number markers and a named target. It checked the canonical English result and the original group count independently from the localized text. Actual card, ability, event-preview and tooltip rendering still needs in-game verification. Only the card display currently invokes the grouped adapter.
 
 ### Honeycomb hand-authored card text
 
@@ -148,8 +156,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 15,257 | 6,281 | 50,513 |
-| Web v14 source snapshot | 15,269 | 6,283 | 50,476 |
+| Desktop v14 archive source snapshot | 15,352 | 6,259 | 50,480 |
+| Web v14 source snapshot | 15,364 | 6,261 | 50,443 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 

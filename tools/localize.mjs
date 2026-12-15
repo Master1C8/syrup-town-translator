@@ -9,6 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
+import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
@@ -128,6 +129,15 @@ for (const path of authoredTables.keys()) {
   }
   authoredSpans.set(path, spans);
 }
+for (const { row, binding } of groupedBindings(readSource(honeycombEffects), readSource(honeycombStatuses))) {
+  if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb grouped binding: ${row.id}`);
+  supported.set(row.id, { row, binding });
+  if (binding.kind === 'recipe') continue;
+  const spans = row.path === honeycombEffects ? honeycombSpans : authoredSpans.get(row.path) ?? new Map();
+  const key = `${row.start}:${row.end}`;
+  if (!spans.has(key)) spans.set(key, row.id);
+  if (row.path !== honeycombEffects) authoredSpans.set(row.path, spans);
+}
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
@@ -213,12 +223,19 @@ const cardNames = new Map();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
+const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
   if (binding.mode === 'duelist-card-name') {
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
+    continue;
+  }
+  if (binding.mode === 'honeycomb-grouped') {
+    validateTextParts(row, binding, translated);
+    const replacement = groupedReplacement(row, binding, translated[0]);
+    if (replacement) honeycombGrouped[binding.kind].push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-authored-display') {
@@ -253,10 +270,14 @@ function addRendererEdits(path, edits) {
   editsByPath.set(path, changes.concat(edits));
 }
 if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
-if (honeycombDescriptions || honeycombAuthored.length) {
+const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
+if (honeycombDescriptions || honeycombAuthored.length || groupedCount) {
   const hooks = descriptionRendererEdits(readSource(honeycombEffects), readSource(honeycombCards), honeycombAuthored);
   addRendererEdits(honeycombEffects, hooks.effects);
   addRendererEdits(honeycombCards, hooks.cards);
+}
+if (groupedCount) {
+  addRendererEdits(honeycombEffects, groupedRendererEdits(readSource(honeycombEffects), honeycombGrouped, locale));
 }
 if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
@@ -307,6 +328,7 @@ const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
+  ...(groupedCount && { honeycombGrouped: groupedCount }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
