@@ -36,6 +36,10 @@ const escapeHtml = text => text.replace(/[&<>"'?!]/g, char => ({
 const keyOf = p => p.type === 'Property' && !p.computed && p.kind === 'init' ? p.key.name ?? p.key.value : undefined;
 const get = (entry, key) => entry?.type === 'ObjectExpression' ? entry.properties.findLast(p => keyOf(p) === key)?.value : undefined;
 
+export function displayTextPieces(text, tokens = fixedTokens) {
+  return text.split(tokens).map((part, index) => index % 2 || !part.trim() ? { fixed: part } : { text: part });
+}
+
 export function inventoryBindings(path, source, fields, categorySpans = new Set()) {
   const tree = parseScript(source);
   const declarations = tree.body.flatMap(statement => statement.declarations ?? []);
@@ -55,8 +59,7 @@ export function inventoryBindings(path, source, fields, categorySpans = new Set(
       result.get(key).binding.staticSpans.push(...message.spans);
       return;
     }
-    const pieces = message.value.split(fixedTokens).map((part, index) =>
-      index % 2 || !part.trim() ? { fixed: part } : { text: part });
+    const pieces = displayTextPieces(message.value);
     if (!pieces.some(piece => piece.text)) return;
     result.set(key, {
       row: {

@@ -109,6 +109,14 @@ Stock offer copy uses the seller ID, offer ID and exact wording. If a sale inher
 
 Both editions verified a 155-entry shop and collection pack, a 5,081-entry combined pack and a full-catalog no-op. Stale packs and packs with injected item markup failed before output. In-game purchases, collection selection and rendering remain unverified.
 
+### Achievements and character logbook
+
+Each edition has 206 `character-display:` entries. They cover the names and descriptions of 37 stock achievements and the final displayed titles and bodies of 76 stock logbook entries. Variants for the same character share a binding when the exact original title or body repeats.
+
+The display lookup uses the original character ID, achievement ID where applicable, field and exact text. It runs after the existing eligibility and branch checks. The source character tables retain unlock conditions, save IDs, image commands and their original references. Name substitutions and `<br>` breaks stay fixed. The bindings fall back to the original copy when an exact match is absent.
+
+Both editions passed byte-for-byte verification with a 206-entry character pack and a 5,287-entry combined pack. The character pack changed only `scripts/menus/trophies.js` and `scripts/menus/logbook.js`. Full-catalog no-op overlays changed zero files. Stale packs and added character substitutions failed before output. In-game unlocks, branching and rendering remain unverified.
+
 ### Duelist display bindings
 
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
@@ -226,8 +234,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 18,858 | 5,530 | 47,532 |
-| Web v14 source snapshot | 18,870 | 5,532 | 47,495 |
+| Desktop v14 archive source snapshot | 19,064 | 5,434 | 47,364 |
+| Web v14 source snapshot | 19,076 | 5,436 | 47,327 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 

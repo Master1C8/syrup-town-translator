@@ -18,6 +18,7 @@ import { previewBindings, previewRendererEdits, previewReplacement, previewSourc
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
+import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -86,11 +87,20 @@ for (const [path, fields] of inventorySources) {
   inventorySpans.set(path, spans);
   inventoryCategories.set(path, categories);
 }
+const characterDisplay = new Map();
+for (const path of sourceFiles.keys()) {
+  if (/^scripts\/characters\/[^/]+\.js$/.test(path)) {
+    characterDisplay.set(path, characterDisplayBindings(path, readSource(path)));
+  }
+}
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
 for (const row of loadRows('needs-review.jsonl')) {
-  if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(`${row.start}:${row.end}`)) {
+  const span = `${row.start}:${row.end}`;
+  if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(span)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'inventory-category-key' });
+  } else if (row.context.variable === 'logbookArray' && characterDisplay.get(row.path)?.preserved.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'logbook-entry-command-source' });
   } else {
     uncertainRows.push(row);
   }
@@ -143,6 +153,12 @@ const directCount = supported.size;
 for (const [id, record] of inventoryById) {
   if (supported.has(id)) throw new Error(`Duplicate inventory localization ID: ${id}`);
   supported.set(id, record);
+}
+for (const { entries } of characterDisplay.values()) {
+  for (const { row, binding } of entries) {
+    if (supported.has(row.id)) throw new Error(`Duplicate character display ID: ${row.id}`);
+    supported.set(row.id, { row, binding });
+  }
 }
 const duelistRuleSpans = new Map();
 for (const path of sourceFiles.keys()) {
@@ -220,8 +236,10 @@ const textBindings = new Map(reconciledUncertain);
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
   const span = `${row.start}:${row.end}`;
+  const character = characterDisplay.get(row.path)?.entries.find(({ binding }) =>
+    binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined);
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id;
   if (id) textBindings.set(row.id, id);
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
@@ -292,6 +310,7 @@ const triggerRules = [];
 let duelistOwnTurn;
 const duelistReminders = [];
 const inventoryLabels = [];
+const characterLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -335,6 +354,12 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = inventoryReplacement(row, binding, translated);
     if (replacement) inventoryLabels.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'character-display') {
+    validateTextParts(row, binding, translated);
+    const replacement = characterDisplayReplacement(row, binding, translated);
+    if (replacement) characterLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -437,6 +462,9 @@ if (duelistReminders.length || generatedLabels) {
 if (inventoryLabels.length) {
   for (const [path, edits] of inventoryRendererEdits(readSource, inventoryLabels)) addRendererEdits(path, edits);
 }
+if (characterLabels.length) {
+  for (const [path, edits] of characterRendererEdits(readSource, characterLabels)) addRendererEdits(path, edits);
+}
 
 function spliceSource(original, edits) {
   const result = [];
@@ -492,6 +520,7 @@ const receipt = {
     { cardDisplayTriggerForms: generatedTriggerForms.size + Number(duelistOwnTurn !== undefined) }),
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
   ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
+  ...(characterLabels.length && { characterLabels: characterLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
