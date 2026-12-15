@@ -1523,6 +1523,41 @@
         {"id":"honeycomb-target:lustiestEnemy:textSubject:ally","text":["Враг с наибольшей похотью"]},
         {"id":"honeycomb-target:lustiestEnemy:textSubject:enemy","text":["Боец группы с наибольшей похотью"]}
       ]
+    },
+    {
+      "id": "honeycomb-loading-and-pace",
+      "sourceFamily": "honeycomb-generated-rules",
+      "scope": "Boot progress captions and the eight speed settings in the slider, with its combat panel and system menu titles.",
+      "decision": "Translate the loading captions and speed labels. Use a decimal comma only in the displayed multiplier. Preserve the stored speed identifier, numeric multiplier and order.",
+      "checks": [
+        "The stock picture and sound phases still select their two respective captions. Resource paths and progress logic are unchanged.",
+        "The speed selector and reset control keep their callbacks. All eight stock settings keep their exact index, multiplier and inspection flag."
+      ],
+      "entries": [
+        {"id":"honeycomb-tuning:loading:text","text":["Загрузка изображений"]},
+        {"id":"honeycomb-tuning:loading:soundText","text":["Загрузка звуков"]},
+        {"id":"honeycomb-tuning:speed:frameByFrame:name","text":["Покадровая"]},
+        {"id":"honeycomb-tuning:speed:frameByFrame:label","text":["0,1×"]},
+        {"id":"honeycomb-tuning:speed:crawl:name","text":["Едва движется"]},
+        {"id":"honeycomb-tuning:speed:crawl:label","text":["0,25×"]},
+        {"id":"honeycomb-tuning:speed:study:name","text":["Для изучения"]},
+        {"id":"honeycomb-tuning:speed:study:label","text":["0,4×"]},
+        {"id":"honeycomb-tuning:speed:slower:name","text":["Очень медленная"]},
+        {"id":"honeycomb-tuning:speed:slower:label","text":["0,55×"]},
+        {"id":"honeycomb-tuning:speed:slow:name","text":["Медленная"]},
+        {"id":"honeycomb-tuning:speed:slow:label","text":["0,7×"]},
+        {"id":"honeycomb-tuning:speed:normal:name","text":["Обычная"]},
+        {"id":"honeycomb-tuning:speed:normal:label","text":["1×"]},
+        {"id":"honeycomb-tuning:speed:fast:name","text":["Быстрая"]},
+        {"id":"honeycomb-tuning:speed:fast:label","text":["1,6×"]},
+        {"id":"honeycomb-tuning:speed:fastest:name","text":["Самая быстрая"]},
+        {"id":"honeycomb-tuning:speed:fastest:label","text":["2,5×"]},
+        {"id":"scripts/misc/honeycomb/honeycomb-scene-combat.js@203154:203164:html-text","text":["Скорость игры"]},
+        {"id":"scripts/misc/honeycomb/honeycomb-scene-combat.js@203826:203878:html-text","text":["Скорость действует во всей игре, включая анимационные вставки."]},
+        {"id":"scripts/misc/honeycomb/honeycomb-scene-combat.js@204016:204022:html-text","text":["Обычная скорость"]},
+        {"id":"scripts/misc/honeycomb/honeycomb-scene-combat.js@204115:204120:html-text","text":["Закрыть"]},
+        {"id":"scripts/misc/honeycomb/honeycomb-ui.js@16981:16993:generated-html-text","text":["Скорость игры: "]}
+      ]
     }
   ]
 }

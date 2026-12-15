@@ -25,6 +25,7 @@ const reviewedBuilders = new Map([
   ['honeycomb.compendium.renderNodeCard', ['markup']],
   ['honeycomb.progressionScreen.renderTab', ['markup']],
   ['honeycomb.progressionScreen.renderOverviewColumn', ['markup']],
+  ['honeycomb.combatScene.openSpeedPanel', ['markup']],
 ]);
 const markupBuilders = {
   choiceOverlay: ['render', 'renderEntry', 'renderSlots', 'renderUpgradePreview'],

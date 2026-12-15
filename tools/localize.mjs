@@ -28,6 +28,7 @@ import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } f
 import { forecastBindings, forecastDisplayEdits, forecastReplacement } from './honeycomb-forecast.mjs';
 import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleReplacement } from './honeycomb-intent-rules.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
+import { honeycombTuning, honeycombTuningBindings } from './honeycomb-tuning-display.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings,
   honeycombReviewedDescriptors, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
@@ -336,6 +337,8 @@ const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extracte
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
+const tuningDisplay = honeycombTuningBindings(readSource(honeycombTuning));
+const tuningSpans = new Map(tuningDisplay.entries.map(({ row }) => [`${row.start}:${row.end}`, row.id]));
 const duelistDisplaySites = new Map();
 for (const { path } of sourceFiles.values()) {
   if (!duelistMenuSource(path)) continue;
@@ -343,6 +346,10 @@ for (const { path } of sourceFiles.values()) {
   duelistDisplaySites.set(path, { controls, labels: duelistMenuLiterals(path, readSource(path), controls) });
 }
 function dataOrDomControl(row) {
+  if (row.path === honeycombTuning) {
+    const control = tuningDisplay.controls.get(`${row.start}:${row.end}`);
+    if (control) return control;
+  }
   if (duelistDisplaySites.get(row.path)?.controls.has(`${row.start}:${row.end}`)) return 'duelist-dom-tag-or-class';
   if (row.path === diagnosticTabSource) {
     const tabControl = diagnosticTabs.preserved.find(({ start, end }) => start <= row.start && row.end <= end);
@@ -469,6 +476,7 @@ for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
 for (const entry of storyNames.entries) supported.set(entry.row.id, entry);
 for (const entry of duelistVocabulary.entries) supported.set(entry.row.id, entry);
+for (const entry of tuningDisplay.entries) supported.set(entry.row.id, entry);
 supported.set(titleHeading.row.id, titleHeading);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
@@ -797,6 +805,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     tooltip.start <= row.start && row.end <= tooltip.end) : undefined;
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     inventoryMarkup?.id ?? previewMarkup?.id ??
+    (row.path === honeycombTuning ? tuningSpans.get(span) : undefined) ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??

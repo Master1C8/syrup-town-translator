@@ -7,9 +7,36 @@ import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDe
 import { honeycombDescriptorControls } from '../tools/honeycomb-descriptor-controls.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
 import { entityNameRendererEdits } from '../tools/honeycomb-previews.mjs';
+import { honeycombTuningBindings } from '../tools/honeycomb-tuning-display.mjs';
 
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
+
+test('Honeycomb tuning keeps collection labels and audio rationales available to their display bindings', () => {
+  const source = `
+honeycomb.tuning = {
+  loading: { text: "Loading pictures", soundText: "Loading sounds" },
+  animation: { playSpeedArray: [{ index: "normal", name: "Normal", label: "1×", multiplier: 1 }] },
+  ui: { eventSubjectToken: "{subject}", cardCollectionLabels: { starter: "Starters" } },
+  audio: { libraryPath: "sound/sfx/", quiet: { why: "Can play repeatedly" } },
+};
+root.style.setProperty("--hc-zoom", zoom);
+`;
+  const { controls, entries } = honeycombTuningBindings(source);
+  const reason = value => {
+    const start = source.indexOf('"' + value + '"') + 1;
+    return controls.get(`${start}:${start + value.length}`);
+  };
+  assert.equal(reason('Starters'), undefined);
+  assert.equal(reason('Can play repeatedly'), undefined);
+  assert.equal(reason('{subject}'), 'honeycomb-tuning-configuration');
+  assert.equal(reason('sound/sfx/'), 'honeycomb-audio-configuration');
+  assert.equal(reason('--hc-zoom'), 'honeycomb-css-property');
+  assert.deepEqual(entries.map(({ row }) => row.id), [
+    'honeycomb-tuning:loading:text', 'honeycomb-tuning:loading:soundText',
+    'honeycomb-tuning:speed:normal:name', 'honeycomb-tuning:speed:normal:label',
+  ]);
+});
 
 function insert(source, edits) {
   let output = '';
