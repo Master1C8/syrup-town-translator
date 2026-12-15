@@ -153,7 +153,13 @@ A static pack with all 248 new bindings verified for both editions. A combined p
 
 The scene catalog adds 43 dialogue lines and 27 narration lines. The dialogue entries include eight literal dual-speaker captions. The original scene parser reads the same speaker IDs, portraits, colors and emotion directives before the shared speech renderer expands the localized text. Hearts, HTML entities, markup and codenames keep their original source spelling. Symbol-only heart lines have protected inventory records, and the three existing heart-and-punctuation entries retain their IDs.
 
-Both editions verified the 70-entry prose pack and an 8,575-entry combined overlay with 24 desktop texture replacements. The prose pack inserted 103 placeholders at the reviewed display spans. Full-catalog no-op packs emitted no game files. Packs with missing text parts or stale catalogs failed before output. JavaScript interpolation in the remaining mixed scene lines still needs review. Dual-speaker portrayal and progression remain unverified in-game.
+Both editions verified the 70-entry prose pack and an 8,575-entry combined overlay with 24 desktop texture replacements. The prose pack inserted 103 placeholders at the reviewed display spans. Full-catalog no-op packs emitted no game files. Packs with missing text parts or stale catalogs failed before output. Dual-speaker portrayal and progression remain unverified in-game.
+
+### Scene messages with live counts
+
+The five `dynamic-scene:` entries cover the money-limit dialogue, the gallery unlock count, the mod content totals, and two grotto counts. Use each listed `{argN}` exactly once. The catalog identifies each operand, and the translation can place the values in the order its grammar requires. The mod summary retains its fixed line break. The money-limit and mod-summary entries supersede the former leading fragments, which link to the complete messages in the inventory.
+
+The original JavaScript still computes and converts every value in the same order. The scene interpreter receives the original command, and the display formatter inserts the results into the localized line. The focused overlay round trips recover the original source bytes in all four files on both editions. Both editions verified the 8,580-entry combined pack, including 24 desktop texture replacements, and emitted zero game files for full-catalog no-op packs. A duplicated operand and stale catalog were rejected before output. The checks covered the static overlay and a synthetic renderer fixture. In-game rendering and other mixed scene lines still require review.
 
 ### Gathering encounter narration
 

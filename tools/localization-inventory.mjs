@@ -19,7 +19,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
           !['honeycomb-effect-display', 'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'duelist-card-rule',
             'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier',
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',
-            'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration',
+            'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration', 'dynamic-scene',
             'diggy-reward-message', 'browser-dialog', 'mod-notice', 'honeycomb-condition-list', 'honeycomb-condition-grammar',
             'honeycomb-aim-message'].includes(supported.get(bindingId)?.binding.mode)) {
         throw new Error(`Multiple source rows bound to ${bindingId}`);

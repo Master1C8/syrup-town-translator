@@ -13,6 +13,7 @@ import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDu
 import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
 import { duelistEventBindings, duelistEventEdits, duelistEventReplacement, duelistRecord } from './duelist-events.mjs';
 import { gatheringLineBindings, gatheringLineEdits, gatheringSource } from './gathering-lines.mjs';
+import { dynamicSceneBindings, dynamicSceneEdits, dynamicSceneSources } from './dynamic-scene-lines.mjs';
 import { diggyRewardBindings, diggyRewardEdits, diggyRewardReplacement, diggySource } from './diggy-rewards.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
@@ -169,6 +170,16 @@ const logOwner = logOwnerBinding(readSource(duelistLog));
 const diggyRewards = diggyRewardBindings(readSource(diggySource));
 protectedRows.push(...diggyRewards.preserved);
 const gatheringLines = gatheringLineBindings(readSource(gatheringSource));
+const dynamicScenes = new Map();
+for (const path of dynamicSceneSources.keys()) {
+  const { entries, preserved } = dynamicSceneBindings(path, readSource(path));
+  dynamicScenes.set(path, entries);
+  protectedRows.push(...preserved);
+}
+function dynamicSceneId(row) {
+  if (!['scene-dialogue', 'scene-narration', 'scene-unresolved-command'].includes(row.reason)) return;
+  return dynamicScenes.get(row.path)?.find(({ row: scene }) => scene.start <= row.start && row.end <= scene.end)?.row.id;
+}
 if (gatheringLines.length !== 32) throw new Error('Unexpected number of v14 gathering narration lines');
 const gatheringSpans = new Map();
 for (const { row, binding, protectedName } of gatheringLines) {
@@ -335,6 +346,7 @@ const namesByPath = new Map();
 const cardCodes = new Set();
 for (const row of playerRows) {
   if (row.path === gatheringSource && gatheringSpans.has(`${row.start}:${row.end}`)) continue;
+  if (dynamicSceneId(row)) continue;
   const original = readSource(row.path);
   if (row.path.startsWith(duelistCards) && row.reason === 'javascript-display-data' && row.context.key === 'name') {
     if (!namesByPath.has(row.path)) namesByPath.set(row.path, cardNameBindings(original));
@@ -361,6 +373,9 @@ for (const { row } of speakerLabels.dialogueRows) {
 }
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of gatheringLines) supported.set(row.id, { row, binding });
+for (const entries of dynamicScenes.values()) {
+  for (const entry of entries) supported.set(entry.row.id, entry);
+}
 for (const { row, binding } of diggyRewards.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
@@ -556,7 +571,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
-    (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ??
+    (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
@@ -697,6 +712,8 @@ if (images.length) {
 const markers = new Map();
 const gatheringMarkers = new Map();
 const gatheringEdits = [];
+const dynamicMarkers = new Map();
+const dynamicEdits = new Map();
 const diggyMessages = [];
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
@@ -815,6 +832,12 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'gathering-character-narration') {
     validateTextParts(row, binding, translated);
     gatheringEdits.push(...gatheringLineEdits(row, binding, translated[0], gatheringMarkers));
+    continue;
+  }
+  if (binding.mode === 'dynamic-scene') {
+    validateTextParts(row, binding, translated);
+    const edits = dynamicSceneEdits(row, binding, translated, dynamicMarkers);
+    if (edits.length) dynamicEdits.set(row.path, (dynamicEdits.get(row.path) ?? []).concat(edits));
     continue;
   }
   if (binding.mode === 'diggy-reward-message') {
@@ -1006,10 +1029,12 @@ function addRendererEdits(path, edits) {
 if (localizedModNotices.length) addRendererEdits(modDialogSource,
   modNoticeEdits(readSource(modDialogSource), localizedModNotices, locale));
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
+for (const [path, edits] of dynamicEdits) addRendererEdits(path, edits);
 const diggyReward = diggyMessages.length ? diggyRewardEdits(readSource(diggySource), diggyMessages, locale) : null;
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
-if (markers.size || gatheringMarkers.size || diggyReward?.scene) {
-  addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers, diggyReward?.scene));
+if (markers.size || gatheringMarkers.size || dynamicMarkers.size || diggyReward?.scene) {
+  addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,
+    diggyReward?.scene, dynamicMarkers));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;

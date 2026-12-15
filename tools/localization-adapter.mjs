@@ -2,6 +2,7 @@ import { fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
 import { messageSlots } from './duelist-display.mjs';
 import { gatheringMarkerPrefix } from './gathering-lines.mjs';
+import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
@@ -209,26 +210,44 @@ export function buildEdits(row, binding, translated, markers) {
   return edits;
 }
 
-export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false) {
+export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false, dynamicMarkers = new Map()) {
   const tree = parseScript(source);
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
   if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
       last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix) ||
-      source.includes(gatheringMarkerPrefix) || source.includes('__VND__')) {
+      source.includes(gatheringMarkerPrefix) || source.includes('__VND__') || source.includes(dynamicSceneMarkerPrefix)) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const dictionary = jsString(Object.fromEntries(markers));
-  const gatheringDictionary = gatheringMarkers.size ?
-    `\nconst vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};` : '';
-  const display = gatheringMarkers.size ?
-    'text.replace(/__VNG_(\\d+)A__([\\s\\S]*?)__VNG_\\1Z__|__VNRL10N_[0-9]+__/g, (marker, id, name) => ' +
-      'id ? vnRevivalGathering[id]?.replace("{character}", () => name) ?? marker : vnRevivalLines[marker] ?? marker)' :
-    'text.replace(/__VNRL10N_[0-9]+__/g, marker => vnRevivalLines[marker] ?? marker)';
-  const diggy = diggyScene ? '.replace(/__VND__/g, marker => typeof vnrDiggySceneText === "string" ? vnrDiggySceneText : marker)' : '';
+  const dictionaries = [`const vnRevivalLines = ${dictionary};`];
+  const patterns = ['__VNRL10N_[0-9]+__'];
+  const branches = [];
+  if (gatheringMarkers.size) {
+    dictionaries.push(`const vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};`);
+    patterns.push('__VNG_(?<gathering>\\d+)A__(?<name>[\\s\\S]*?)__VNG_\\k<gathering>Z__');
+    branches.push('if (groups.gathering) return vnRevivalGathering[groups.gathering]?.replace("{character}", () => groups.name) ?? marker;');
+  }
+  if (dynamicMarkers.size) {
+    dictionaries.push(`const vnRevivalDynamicScenes = ${jsString(Object.fromEntries(dynamicMarkers))};`);
+    patterns.push('__VNDS_(?<dynamic>\\d+)A__(?<values>[\\s\\S]*?)__VNDS_\\k<dynamic>Z__');
+    branches.push('if (groups.dynamic) {\n' +
+      '      const values = groups.values.split("__VNDS_" + groups.dynamic + "S__");\n' +
+      '      const message = vnRevivalDynamicScenes[groups.dynamic];\n' +
+      '      if (!message || (message.match(/\\{arg\\d+\\}/g) ?? []).length !== values.length) return marker;\n' +
+      '      return message.replace(/\\{arg(\\d+)\\}/g, (_, index) => values[Number(index) - 1]);\n' +
+      '    }');
+  }
+  if (diggyScene) {
+    patterns.push('__VND__');
+    branches.push('if (marker === "__VND__" && typeof vnrDiggySceneText === "string") return vnrDiggySceneText;');
+  }
+  const display = `text.replace(/${patterns.join('|')}/g, (marker, ...captures) => {\n` +
+    `    const groups = captures.at(-1);\n    ${branches.join('\n    ')}\n` +
+    '    return vnRevivalLines[marker] ?? marker;\n  })';
   return [
-    { start: renderer.start, end: renderer.start, value: `const vnRevivalLines = ${dictionary};${gatheringDictionary}\n\n` },
-    { start: last.argument.start, end: last.argument.end, value: display + diggy },
+    { start: renderer.start, end: renderer.start, value: dictionaries.join('\n') + '\n\n' },
+    { start: last.argument.start, end: last.argument.end, value: display },
   ];
 }
 
