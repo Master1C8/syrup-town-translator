@@ -41,6 +41,8 @@ quantities, signs, units, conditions and turn counts. Keep card names distinct f
 
 
 def build_bundle(origin, token):
+    if getattr(sys, "frozen", False):
+        return assemble_bundle(origin, token, ROOT / "generated")
     with tempfile.TemporaryDirectory(prefix="syrup-translator-build-") as temporary:
         generated = Path(temporary)
         for generator, config, output in (
@@ -51,16 +53,20 @@ def build_bundle(origin, token):
                 sys.executable, "-B", str(UPSTREAM / generator),
                 str(UPSTREAM / config), str(generated / output),
             ], check=True)
-        parts = [
-            f"window.VNRevivalGameConfig = Object.freeze({json.dumps(GAME)});",
-            f"window.__vnRevivalLocalBridge = {json.dumps({'baseURL': origin, 'token': token})};",
-        ]
-        for path in (
-            UPSTREAM / "translation-core.js", generated / "languages.js", generated / "openai-config.js",
-            UPSTREAM / "providers.js", UPSTREAM / "interface-presets.js", UPSTREAM / "panel-view.js",
-            ROOT / "adapter.js", UPSTREAM / "translator-runtime.js",
-        ):
-            parts.append(path.read_text(encoding="utf-8").replace("__VERSION__", VERSION))
+        return assemble_bundle(origin, token, generated)
+
+
+def assemble_bundle(origin, token, generated):
+    parts = [
+        f"window.VNRevivalGameConfig = Object.freeze({json.dumps(GAME)});",
+        f"window.__vnRevivalLocalBridge = {json.dumps({'baseURL': origin, 'token': token})};",
+    ]
+    for path in (
+        UPSTREAM / "translation-core.js", generated / "languages.js", generated / "openai-config.js",
+        UPSTREAM / "providers.js", UPSTREAM / "interface-presets.js", UPSTREAM / "panel-view.js",
+        ROOT / "adapter.js", UPSTREAM / "translator-runtime.js",
+    ):
+        parts.append(path.read_text(encoding="utf-8").replace("__VERSION__", VERSION))
     return "\n".join(parts).encode("utf-8")
 
 
@@ -93,6 +99,10 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
 
     def __init__(self, request, address, server, *, directory):
         super().__init__(request, address, server, directory=directory)
+
+    def log_message(self, format, *args):
+        if sys.stderr is not None:
+            super().log_message(format, *args)
 
     def end_headers(self):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")

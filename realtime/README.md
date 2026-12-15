@@ -1,5 +1,24 @@
 # Syrup Town v14 realtime translator
 
+## Install on macOS or Windows
+
+1. Extract the original **Syrup Town v14 WEBP** desktop archive. Keep `index.html`, `scripts`, `images-webp` and `sound` together in the game folder.
+2. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer and then open **Syrup Town Translator** from your user's Applications folder. On Windows, run `Windows-x64-Setup.exe` and open **Syrup Town Translator** from the Start menu. Both packages install for the current user and bundle their own Python runtime.
+3. Select the extracted game folder and click **Start translator**, then **Open game in browser**. Keep the launcher open while playing. The translator panel in the game controls language and provider.
+
+The installed launcher remembers the game folder and uses `http://127.0.0.1:37142/`. Use the game's export and load controls to move existing saves from another address or browser profile. Installation does not redistribute the game, edit its files, or include provider credentials.
+
+The installed executable also accepts `--game-folder <path>` to start the translator with that extracted folder. On macOS, use `open -a "$HOME/Applications/Syrup Town Translator.app" --args --game-folder <path>` with the launcher closed.
+
+### Build the installers
+
+Use Python 3.12 with `pyinstaller==6.14.2`, and build the frozen launcher on its target operating system. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. Keep the complete PyInstaller output for packaging.
+
+- On macOS, run `python3 -B realtime/build_installer.py macos dist --frozen <mac-frozen-directory>` with the built-in `pkgbuild` and `productbuild` tools.
+- For Windows, run `python -B realtime/build_installer.py windows dist --frozen <windows-frozen-directory>` with `makensis` from NSIS on `PATH`. The package can be compiled from the frozen Windows files on either operating system.
+
+## Run from source
+
 Run these commands from the project checkout with Python 3.9 or later. Open the printed address in a browser. Press Ctrl+C in the launcher terminal to close that local session.
 
 ```sh
