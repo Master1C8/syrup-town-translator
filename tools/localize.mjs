@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
+import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
 
 import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
@@ -258,6 +258,10 @@ const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
 const playerRows = extractedPlayerRows.filter(row => {
+  if (sceneHeartSymbol(row)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'scene-heart-symbol' });
+    return false;
+  }
   const reason = targetControlReason(row);
   if (reason) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason });

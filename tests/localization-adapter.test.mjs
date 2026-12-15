@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import { full } from 'acorn-walk';
-import { buildEdits, classify, overlaps, rendererEdits, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
+import { buildEdits, classify, overlaps, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistTextSizeSpans,
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
@@ -58,6 +58,40 @@ test('an internal key and a concatenated HTML partial are excluded', () => {
   const scripts = scriptBindings('ui.js', source, new Set());
   assert.equal(classify(row('ui.js', source, 'Label', 'html-text', { field: 'innerHTML' }), source, scripts, []), undefined);
   assert.equal(classify(row('ui.js', source, 'key', 'javascript-display', { field: 'textContent' }), source, scripts, []), undefined);
+});
+
+test('dual speech keeps speaker, portrait, color and emotion directives and expands its source heart separately', () => {
+  const path = 'scripts/characters/fixture.js';
+  const prefix = 'dual sp1 player; sp2 mayor; im1 face.webp; altColor2 #fff; shock ';
+  const source = 'writeHTML(`\n' + prefix + 'An expression & a pause; then this <3\nplayer <3<3\n`);';
+  const raw = 'An expression & a pause; then this <3';
+  const item = row(path, source, raw, 'scene-dialogue');
+  const scripts = scriptBindings(path, source, new Set([source.indexOf('`')]));
+  const binding = classify(item, source, scripts, []);
+  assert.deepEqual(binding.pieces, [{ text: raw.slice(0, -2) }, { fixed: '<3' }, { text: '' }]);
+  const markers = new Map();
+  const patched = replace(source, buildEdits(item, binding, ['اختبار & <b>'], markers));
+  assert.equal(patched, 'writeHTML(`\n' + prefix + '__VNRL10N_1__ <3\nplayer <3<3\n`);');
+  assert.equal(sceneHeartSymbol(row(path, source, '<3<3', 'scene-dialogue')), true);
+  assert.equal(sceneHeartSymbol({ reason: 'scene-dialogue', raw: '... <3',
+    protectedTokens: [{ offset: 4, value: '<3' }] }), false);
+  const renderer = 'function replaceCodenames(text) { text = text.replaceAll("<3", "❤"); return text; }';
+  const display = runInNewContext(replace(renderer, rendererEdits(renderer, markers)) + '\nreplaceCodenames');
+  assert.equal(display('__VNRL10N_1__ <3'), 'اختبار &amp; &lt;b&gt; ❤');
+});
+
+test('reviewed prose still excludes inline scene directives and retains HTML entities outside markers', () => {
+  const path = 'scripts/characters/fixture.js';
+  const source = 'writeHTML(`\nt A &amp; B; plain narration\nplayer Hello; altColor #fff; world\ndual sp2 player; sp1 mayor; Wrong prefix\n`);';
+  const scripts = scriptBindings(path, source, new Set([source.indexOf('`')]));
+  const prose = row(path, source, 'A &amp; B; plain narration', 'scene-narration');
+  assert.deepEqual(classify(prose, source, scripts, []).pieces, [
+    { text: 'A ' }, { fixed: '&amp;' }, { text: ' B; plain narration' },
+  ]);
+  const directive = row(path, source, 'Hello; altColor #fff; world', 'scene-dialogue');
+  const wrongDual = row(path, source, 'Wrong prefix', 'scene-dialogue');
+  assert.equal(classify(directive, source, scripts, []), undefined);
+  assert.equal(classify(wrongDual, source, scripts, []), undefined);
 });
 
 test('a literal section heading retains the special scene command and its style', () => {

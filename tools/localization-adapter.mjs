@@ -10,6 +10,10 @@ const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 
 const plainFields = new Set(['textContent', 'innerText']);
 const htmlAttributes = /^(alt|title|aria-label|aria-description|placeholder)\s*=/i;
 const controlLike = /[;|<>\\&`]|\$\{|[!?][a-z]|\b(?:altImg|altImage|emotion\s|expression\s)/i;
+const proseControlLike = /[|<>\\`]|\$\{|[!?][a-z]|\b(?:altImg|altImage|emotion\s|(?:sp[12]|im[12]|altColor[12])\s)|;\s*(?:altName|altColor|special|spirits|im)\b|\bim\s[^;]*\.(?:jpg|png|webp);/iu;
+const inlineProseSymbols = /(<3|&(?:#\d+|#x[\da-f]+|[a-z]\w*);)/giu;
+// The dual renderer consumes this prefix before calling the ordinary speech renderer.
+const dualPrefix = /^dual sp1 [\w-]+; sp2 [\w-]+;(?: (?:im[12]|altColor[12]) [^;]+;)*(?: [\w-]+)?$/u;
 
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const escapeAttribute = text => escapeHtml(text).replaceAll('"', '&quot;');
@@ -46,7 +50,15 @@ export function scriptBindings(path, source, sceneTemplates) {
   return { literals, htmlLiterals, sceneQuasis };
 }
 
-function sceneParts(row) {
+export function sceneHeartSymbol(row) {
+  if (row.reason !== 'scene-dialogue' || !/^(?=[\s\S]*<3)(?:<3|[\s!?.,~])+$/u.test(row.raw)) return false;
+  // Retain established bindings where punctuation sits beside a recognized heart token.
+  const remainder = row.protectedTokens.toReversed().reduce((text, { offset, value }) =>
+    text.slice(0, offset) + text.slice(offset + value.length), row.raw);
+  return !remainder.trim() || controlLike.test(remainder);
+}
+
+function sceneParts(row, prose = false) {
   const pieces = [];
   let offset = 0;
   for (const token of row.protectedTokens) {
@@ -55,9 +67,11 @@ function sceneParts(row) {
     offset = token.offset + token.value.length;
   }
   pieces.push({ text: row.raw.slice(offset) });
-  if (!pieces.some(piece => piece.text?.trim())) return;
-  if (pieces.some(piece => piece.text && controlLike.test(piece.text))) return;
-  return pieces;
+  const parts = prose ? pieces.flatMap(piece => piece.fixed !== undefined ? [piece] :
+    piece.text.split(inlineProseSymbols).map((text, i) => i % 2 ? { fixed: text } : { text })) : pieces;
+  if (!parts.some(piece => piece.text?.trim())) return;
+  if (parts.some(piece => piece.text && (prose ? proseControlLike : controlLike).test(piece.text))) return;
+  return parts;
 }
 
 export function classify(row, source, scripts, protectedRows) {
@@ -80,14 +94,18 @@ export function classify(row, source, scripts, protectedRows) {
     const end = source.indexOf('\n', row.end);
     const line = source.slice(start, end < 0 ? undefined : end);
     const prefix = source.slice(start, row.start);
-    // Keep special dispatch, inline speaker directives and interpolation in the source.
-    if (line.includes('${') || /^\s*(?:dual|bar)\s/i.test(line) || !prefix.trim()) return;
+    const lead = prefix.trim();
+    const dual = /^dual\s/iu.test(lead);
+    if (line.includes('${') || /^bar\s/iu.test(lead) || !lead ||
+        dual && (row.reason !== 'scene-dialogue' || !dualPrefix.test(lead))) return;
     const calendarChoice = row.reason === 'calendar-choice';
     if (calendarChoice && (row.context.called !== 'nnn2026Day' || !/^\s*choice\s/.test(line) ||
         !/^\s*>\s*[^|>]+(?:\||$)/.test(line.slice(row.end - start)))) return;
     if (row.reason === 'scene-choice' && (!/^\s*(?:button|func)\s/.test(line) || !line.includes(';'))) return;
     if (!scripts?.sceneQuasis.some(quasi => quasi.start <= row.start && row.end <= quasi.end)) return;
-    const pieces = sceneParts(row);
+    const prose = (row.reason === 'scene-dialogue' || row.reason === 'scene-narration') &&
+      /^(?:scripts\/characters\/|scripts\/gameplay\/encounters\.js$)/u.test(row.path);
+    const pieces = sceneParts(row, prose);
     if (pieces) return { mode: calendarChoice ? 'scene-plain' : 'scene', pieces };
   }
 }
