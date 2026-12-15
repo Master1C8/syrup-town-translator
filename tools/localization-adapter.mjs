@@ -3,13 +3,15 @@ import { parseFragment } from 'parse5';
 import { messageSlots } from './duelist-display.mjs';
 import { gatheringMarkerPrefix } from './gathering-lines.mjs';
 import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
+import { duelistSceneFunction } from './duelist-tutorial-display.mjs';
 import { reviewedScenePieces } from './scene-prose-review.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 import { sceneWriterArgument } from './scene-writer-display.mjs';
 import { addSceneMarker, sceneGrammarMarkerPrefix, sceneMarkerPattern, sceneMarkerPrefix } from './scene-markers.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
-const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 'calendar-choice']);
+const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 'calendar-choice',
+  'duelist-tutorial-dialogue', 'duelist-tutorial-choice']);
 const plainFields = new Set(['textContent', 'innerText']);
 const htmlAttributes = /^(alt|title|aria-label|aria-description|placeholder)\s*=/i;
 const controlLike = /[;|<>\\&`]|\$\{|[!?][a-z]|\b(?:altImg|altImage|emotion\s|expression\s)/i;
@@ -21,6 +23,15 @@ const dualPrefix = /^dual sp1 [\w-]+; sp2 [\w-]+;(?: (?:im[12]|altColor[12]) [^;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const escapeAttribute = text => escapeHtml(text).replaceAll('"', '&quot;');
 const jsString = text => JSON.stringify(text).replaceAll('<', '\\u003c');
+const sceneWordToken = /^(?:[a-z]\w*[FL]|SCENE|\*[A-Za-z]+)$/u;
+
+function renderScenePiece(text, binding, index, leading, trailing) {
+  const followsWord = sceneWordToken.test(binding.pieces[index - 1]?.fixed ?? '');
+  const precedesWord = sceneWordToken.test(binding.pieces[index + 1]?.fixed ?? '');
+  const before = followsWord && !leading ? text.match(/^\s*/u)[0] : '';
+  const after = precedesWord && !trailing ? text.match(/\s*$/u)[0] : '';
+  return before + (binding.mode === 'scene-plain' ? text.trim() : escapeHtml(text.trim())) + after;
+}
 
 export function scriptBindings(path, source, sceneTemplates) {
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
@@ -204,7 +215,8 @@ export function buildPlayerFormEdits(row, binding, forms, markers, grammarMarker
       if (male !== original || female !== original) {
         const leading = original.match(/^\s*/u)[0];
         const trailing = original.match(/\s*$/u)[0];
-        const marker = addSceneMarker(markers, { masc: render(male), fem: render(female), original: render(original) });
+        const marker = addSceneMarker(markers, { masc: renderScenePiece(male, binding, index, leading, trailing),
+          fem: renderScenePiece(female, binding, index, leading, trailing), original: render(original) });
         edits.push({ start: offset, end, value: leading + marker + trailing });
       }
     } else if (grammar[grammarIndex]?.piece === index) {
@@ -280,15 +292,15 @@ export function buildEdits(row, binding, translated, markers) {
 
   const edits = [];
   let offset = start;
-  let index = 0;
-  for (const piece of binding.pieces) {
+  let targetIndex = 0;
+  for (const [index, piece] of binding.pieces.entries()) {
     const original = piece.text ?? piece.fixed;
     if (piece.text?.trim()) {
-      const target = translated[index++];
+      const target = translated[targetIndex++];
       if (target !== original) {
         const leading = original.match(/^\s*/u)[0];
         const trailing = original.match(/\s*$/u)[0];
-        const marker = addSceneMarker(markers, binding.mode === 'scene-plain' ? target.trim() : escapeHtml(target.trim()));
+        const marker = addSceneMarker(markers, renderScenePiece(target, binding, index, leading, trailing));
         edits.push({ start: offset, end: offset + original.length, value: leading + marker + trailing });
       }
     }
@@ -307,16 +319,44 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map(), dig
       source.includes(sceneGrammarMarkerPrefix)) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
+  const { dictionaries, display } = sceneDisplayLookup(markers, {
+    gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender: 'data.player.gender', town: true,
+  });
+  return [
+    { start: renderer.start, end: renderer.start, value: dictionaries.join('\n') + '\n\n' },
+    { start: last.argument.start, end: last.argument.end, value: display },
+  ];
+}
+
+export function duelistSceneRendererEdits(source, markers, grammarMarkers) {
+  const declaration = duelistSceneFunction(source);
+  const renderer = declaration.expression.right.body.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'names');
+  const argument = renderer?.body.body.at(-1)?.argument;
+  if (!argument || renderer.params[0]?.name !== 's' || source.includes(sceneMarkerPrefix) || source.includes(sceneGrammarMarkerPrefix)) {
+    throw new Error('Unexpected v14 Duelist scene renderer');
+  }
+  const { dictionaries, display } = sceneDisplayLookup(markers, { grammarMarkers,
+    gender: 'typeof data !== "undefined" && data.player ? data.player.gender : "masc"' });
+  const helper = `const vnrDuelistSceneText = (() => {\n${dictionaries.join('\n')}\n` +
+    `return text => ${display};\n})();\n\n`;
+  return [
+    { start: declaration.start, end: declaration.start, value: helper },
+    { start: argument.start, end: argument.start, value: 'vnrDuelistSceneText(' },
+    { start: argument.end, end: argument.end, value: ')' },
+  ];
+}
+
+function sceneDisplayLookup(markers, { gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender, town }) {
   const dictionary = jsString(Object.fromEntries(markers));
   const dictionaries = [`const vnRevivalLines = ${dictionary};`];
   const patterns = [sceneMarkerPattern.source];
   const branches = [];
-  if (gatheringMarkers.size) {
+  if (gatheringMarkers?.size) {
     dictionaries.push(`const vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};`);
     patterns.push('__VNG_(?<gathering>\\d+)A__(?<name>[\\s\\S]*?)__VNG_\\k<gathering>Z__');
     branches.push('if (groups.gathering) return vnRevivalGathering[groups.gathering]?.replace("{character}", () => groups.name) ?? marker;');
   }
-  if (dynamicMarkers.size) {
+  if (dynamicMarkers?.size) {
     dictionaries.push(`const vnRevivalDynamicScenes = ${jsString(Object.fromEntries(dynamicMarkers))};`);
     patterns.push('__VNDS_(?<dynamic>\\d+)A__(?<values>[\\s\\S]*?)__VNDS_\\k<dynamic>Z__');
     branches.push('if (groups.dynamic) {\n' +
@@ -330,30 +370,29 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map(), dig
     patterns.push('__VND__');
     branches.push('if (marker === "__VND__" && typeof vnrDiggySceneText === "string") return vnrDiggySceneText;');
   }
-  if (grammarMarkers.size) {
+  if (grammarMarkers?.size) {
     dictionaries.push(`const vnRevivalPlayerGrammar = ${jsString(Object.fromEntries(grammarMarkers))};`);
     patterns.push(`${sceneGrammarMarkerPrefix}(?<grammar>\\d+)A__(?<stockForm>[\\s\\S]*?)${sceneGrammarMarkerPrefix}\\k<grammar>Z__`);
     branches.push('if (groups.grammar) {\n' +
       '      const form = vnRevivalPlayerGrammar[groups.grammar];\n' +
-      '      if (!form || (form.nickname && data.player.nickname != null)) return groups.stockForm;\n' +
-      '      const gender = data.player.gender;\n' +
+      (town ? '      if (!form || (form.nickname && data.player.nickname != null)) return groups.stockForm;\n' :
+        '      if (!form) return groups.stockForm;\n') +
+      `      const gender = ${gender};\n` +
       '      if (gender !== "masc" && gender !== "fem") return groups.stockForm;\n' +
-      '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return "";\n' +
+      (town ? '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return "";\n' : '') +
       '      return form[gender];\n' +
       '    }');
   }
   const hasForms = [...markers.values()].some(value => typeof value === 'object');
   const ordinary = hasForms ? 'const label = vnRevivalLines[marker];\n' +
     '    if (!label || typeof label === "string") return label ?? marker;\n' +
-    '    return data.player.gender === "fem" ? label.fem : data.player.gender === "masc" ? label.masc : label.original;'
+    `    const gender = ${gender};\n` +
+    '    return gender === "fem" ? label.fem : gender === "masc" ? label.masc : label.original;'
     : 'return vnRevivalLines[marker] ?? marker;';
   const display = `text.replace(/${patterns.join('|')}/g, (marker, ...captures) => {\n` +
     `    const groups = captures.at(-1);\n    ${branches.join('\n    ')}\n` +
     `    ${ordinary}\n  })`;
-  return [
-    { start: renderer.start, end: renderer.start, value: dictionaries.join('\n') + '\n\n' },
-    { start: last.argument.start, end: last.argument.end, value: display },
-  ];
+  return { dictionaries, display };
 }
 
 export function validateSyntax(path, source) {

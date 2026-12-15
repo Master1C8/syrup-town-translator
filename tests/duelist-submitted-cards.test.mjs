@@ -79,7 +79,13 @@ test('the name display map requires the exact original title and respects inline
     ui.el('div', 'card-ph-name', box, ph.name);
     var n = ui.el('div', 'info-name', parent, info.name);
   }
-  return { face, art, info };
+  function codeByName() { return { Stock: '_madeplayertestDeckN7', Replacement: '_madeplayertestDeckN7' }; }
+  function quoted(el, text) {
+    text.split(/("[^"]*")/).forEach(function (bit, i) {
+      if (i % 2) ui.el('span', 'rule-quote', el, bit);
+    });
+  }
+  return { face: face, art, info, quoted };
 })();`;
   const code = '_madeplayertestDeckN7';
   const edits = cardNameRendererEdits(source, new Map([[code, ['Stock', 'Localized']]]));
@@ -96,5 +102,7 @@ test('the name display map requires the exact original title and respects inline
   assert.equal(DL.cardview.face({ code, entry: registered }, registered), 'Stock');
   assert.equal(DL.cardview.info({ code }, { name: 'Replacement' }), 'Replacement');
   assert.equal(DL.cardview.info({ code: '_mademine1N7' }, registered), 'Stock');
+  assert.equal(DL.cardview.displayRuleNames('Draw "Stock" or "Replacement" or "Blue-Ice".'),
+    'Draw "Localized" or "Replacement" or "Blue-Ice".');
   assert.equal(registered.name, 'Stock');
 });

@@ -116,6 +116,8 @@ For a line with one editable piece followed by `*him`, a Russian entry can use t
 
 The renderer selects the form from the existing save. The original tokens still pass through the stock substitutions, and `*Master` and `*master` display the saved nickname when present. Applicable pronoun tokens follow the stock pronoun setting. The catalog's fixed tags, ordinary name substitutions, and surrounding scene commands keep their source bytes.
 
+The 25 stock Duelist tutorial scripts use `duelist-tutorial:` entries for their spoken lines and choice labels. The separate Duelist scene renderer expands their text after the original parser handles expressions, card cues, conditions and choice destinations. The original cast and tutorial triggers determine when the lines appear.
+
 ### Inventory and Duelist bindings
 
 The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.

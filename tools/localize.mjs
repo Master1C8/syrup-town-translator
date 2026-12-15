@@ -3,13 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, buildPlayerFormEdits, classify, scriptBindings, overlaps, rendererEdits, sceneAllowsPlayerForms, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
+import { buildEdits, buildPlayerFormEdits, classify, duelistSceneRendererEdits, scriptBindings, overlaps, rendererEdits,
+  sceneAllowsPlayerForms, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
 import { sceneGrammarMarkerPrefix, sceneMarkerPattern } from './scene-markers.mjs';
 import { sceneCodenames } from './scene-codenames.mjs';
 
 import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
+import { duelistSceneSource, duelistTutorialBindings, duelistTutorialCast, duelistTutorialSource } from './duelist-tutorial-display.mjs';
 import { duelistSubmittedDecks, submittedCardBindings } from './duelist-submitted-cards.mjs';
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
@@ -284,11 +286,12 @@ const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
 const diagnostic = diagnosticBindings(readSource(diagnosticSource));
 const diagnosticTabs = diagnosticTabBindings(readSource(diagnosticTabSource), diagnostic.codes);
+const tutorial = duelistTutorialBindings(readSource(duelistTutorialSource), readSource(duelistTutorialCast));
 const rooby = roobyBindings(readSource(roobySource));
 const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
 const titleHeading = titleHeadingBinding(readSource(titleSource));
 const storyNames = storyNameBindings(readSource, characterDisplay.keys());
-protectedRows.push(...diagnostic.preserved, ...diagnosticTabs.preserved, ...rooby.preserved, ...eggDialogue.preserved,
+protectedRows.push(...diagnostic.preserved, ...diagnosticTabs.preserved, ...tutorial.preserved, ...rooby.preserved, ...eggDialogue.preserved,
   ...titleHeading.preserved, ...storyNames.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
@@ -450,6 +453,7 @@ for (const { entries } of browserDialogs.values()) {
 }
 for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
 for (const entry of diagnosticTabs.entries) supported.set(entry.row.id, entry);
+for (const entry of tutorial.entries) supported.set(entry.row.id, entry);
 for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
@@ -787,6 +791,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === diagnosticTabSource ? diagnosticTabs.aliases.get(span) : undefined) ??
+    (row.path === duelistTutorialSource ? tutorial.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
     (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
     storyNames.aliases.get(`${row.path}:${span}`) ??
@@ -897,7 +902,7 @@ for (const { row, binding } of supported.values()) {
     if (playerGrammar.has(fixed)) {
       const before = start > row.start ? original[start - 1] : '';
       const after = end < row.end ? original[end] : '';
-      const pronoun = /^\*[hH](?:e|im|is)$/u.test(fixed) && /[ .']/u.test(after) &&
+      const pronoun = row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is)$/u.test(fixed) && /[ .']/u.test(after) &&
         (fixed.startsWith('*H') || before === ' ');
       tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
     }
@@ -1002,6 +1007,8 @@ if (images.length) {
 
 const markers = new Map();
 const grammarMarkers = new Map();
+const tutorialMarkers = new Map();
+const tutorialGrammar = new Map();
 const gatheringMarkers = new Map();
 const gatheringEdits = [];
 const dynamicMarkers = new Map();
@@ -1370,6 +1377,9 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
       else if (row.context.condition || row.context.conditionFormat) honeycombConditions++;
       else honeycombDescriptions++;
     }
+  } else if (row.path === duelistTutorialSource) {
+    edits = playerForms.has(id) ? buildPlayerFormEdits(row, binding, playerForms.get(id), tutorialMarkers, tutorialGrammar) :
+      buildEdits(row, binding, translated, tutorialMarkers);
   } else if (playerForms.has(id)) {
     edits = buildPlayerFormEdits(row, binding, playerForms.get(id), markers, grammarMarkers);
   } else edits = buildEdits(row, binding, translated, markers);
@@ -1409,6 +1419,9 @@ if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
 if (markers.size || gatheringMarkers.size || dynamicMarkers.size || grammarMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,
     diggyReward?.scene, dynamicMarkers, grammarMarkers));
+}
+if (tutorialMarkers.size || tutorialGrammar.size) {
+  addRendererEdits(duelistSceneSource, duelistSceneRendererEdits(readSource(duelistSceneSource), tutorialMarkers, tutorialGrammar));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
@@ -1596,7 +1609,7 @@ const output = new Map();
 const transforms = new Map();
 for (const [path, edits] of editsByPath) {
   const original = readSource(path);
-  if (sceneMarkerPattern.test(original) || grammarMarkers.size && original.includes(sceneGrammarMarkerPrefix)) {
+  if (sceneMarkerPattern.test(original) || (grammarMarkers.size || tutorialGrammar.size) && original.includes(sceneGrammarMarkerPrefix)) {
     throw new Error(`Marker collision: ${path}`);
   }
   const { result, reverse } = spliceSource(original, edits);
@@ -1622,7 +1635,7 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
   output.set(path, bytes);
 }
 const receipt = {
-  ...header, locale, packSha256: sha256(packText), selected: targets.size + playerForms.size, markers: markers.size,
+  ...header, locale, packSha256: sha256(packText), selected: targets.size + playerForms.size, markers: markers.size + tutorialMarkers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombValues && { honeycombValues }),
   ...(honeycombSubjects && { honeycombSubjects }),
