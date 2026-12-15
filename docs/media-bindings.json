@@ -26,6 +26,98 @@
       "outsideEditableSha256": "5c10f3af127310e9b3d3a32398115a081c30d11441fd395b6d832f319ac75896"
     },
     {
+      "path": "images-webp/changelog/v1-5.webp",
+      "sourceSha256": "49cfb504ad7e5e393f1aff466ce8e11712a1b26f8a75969ff832021b0815c30e",
+      "format": "WEBP",
+      "width": 1409,
+      "height": 866,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "27431ec27766f1588c2d37322d2a4b0ef8b495d07fdc45d1bed88b3e16319688",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town / Shortstack Version",
+      "editableRegions": [
+        [
+          440,
+          178,
+          431,
+          293
+        ]
+      ],
+      "outsideEditableSha256": "db90c2ae3cc2d02aebc89a4fc24a71a14cc748744301c761cbc4ae7d09839bb8"
+    },
+    {
+      "path": "images-webp/changelog/v1.webp",
+      "sourceSha256": "389a87a96d6a7240f8dadeaad42ff942c31fdfaf60d3fbd7c2fbbf5874e4d13f",
+      "format": "WEBP",
+      "width": 1250,
+      "height": 699,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b59abf38b1ed55bfcac9c3f3e33a3d8596bab6020cbccbd0f12213fbfc557ca7",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          368,
+          141,
+          433,
+          203
+        ]
+      ],
+      "outsideEditableSha256": "aae131139edab6d18ea5921ab138863c4e8a60181f0bd6ec6d4e8239c0cf212e"
+    },
+    {
+      "path": "images-webp/changelog/v10.webp",
+      "sourceSha256": "1839155cbdb052ef787ae401a40d54dabd570a14b7250633168922b795afbfa7",
+      "format": "WEBP",
+      "width": 1183,
+      "height": 1215,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "ed3eeff972f9ce2404fb5ac48625ca009156c92436a182f6ca1b8f8b578c1e06",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          41,
+          131,
+          433,
+          217
+        ]
+      ],
+      "outsideEditableSha256": "6e51fc445a96a4d5fe8da9c406e94c0d3d71f60e8127d9c34cab07299bc2b24c"
+    },
+    {
+      "path": "images-webp/changelog/v11.webp",
+      "sourceSha256": "2eafc3d1432c284341162d11f56c478cb0a5359ed0474f88cab1a7a310de72b2",
+      "format": "WEBP",
+      "width": 1609,
+      "height": 1207,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "24d54975cc599fffe749174e91d8b55dddeeccefc7549f7fef5450f8ab2beca5",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          117,
+          137,
+          422,
+          229
+        ]
+      ],
+      "outsideEditableSha256": "96c9ebf7f457e405330fe46ca6df9234c3be9fa0c5510b3f789b3048a4b9c523"
+    },
+    {
       "path": "images-webp/changelog/v12.webp",
       "sourceSha256": "295c55c368c64fae796596b28ac86dbe0579a2fb8b41fbe95eb646f05b6a35d6",
       "format": "WEBP",
@@ -111,6 +203,213 @@
         ]
       ],
       "outsideEditableSha256": "9363e882615174fd422a2ea0e3c777550a436af182068055712dfcc6e77ddbdf"
+    },
+    {
+      "path": "images-webp/changelog/v2-5.webp",
+      "sourceSha256": "17746ab96cd56fdb91b6272c1af426499a9ca7f5eb13258ff82fb03f3960238b",
+      "format": "WEBP",
+      "width": 1331,
+      "height": 1139,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "d584519b4cd9e3ead5a5fa84bf1ad0a8e51bffbc705c3d55eba8aaf6d36b6588",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          156,
+          253,
+          595,
+          320
+        ]
+      ],
+      "outsideEditableSha256": "001b8fae302de13c41fca9387f0a17ac89e8cbb0ef33e24172aa33dcdeef2f32"
+    },
+    {
+      "path": "images-webp/changelog/v2.webp",
+      "sourceSha256": "b2eee2d808c6098c83bc420efc5908a3aa6ddc9ed8521d4684078f6a6bf0cd48",
+      "format": "WEBP",
+      "width": 1857,
+      "height": 1304,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "ab4f0b2520d00b82b38aceb9bde51e72dab249281d213da7de668cdd39b573e4",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          544,
+          193,
+          635,
+          351
+        ]
+      ],
+      "outsideEditableSha256": "c216617607b344db3e930a52186e9ad2d6c66702e8b4d9b7ba3286e716510cc1"
+    },
+    {
+      "path": "images-webp/changelog/v3.webp",
+      "sourceSha256": "233280d3e5a63f70d3b15125b5c2f584f30e5c75d2c3d2c1fa2ed5d3c2a365c6",
+      "format": "WEBP",
+      "width": 1486,
+      "height": 1053,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "c34acfa3cbf83168652dc267eb294a6e28b7cf2ca85a80b7e4db437e8313a5c4",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          312,
+          126,
+          447,
+          217
+        ]
+      ],
+      "outsideEditableSha256": "f6f2eb9aeaa8469e1999a5c0971ef6682b507515fe69d19e96ec6f5f2925d01d"
+    },
+    {
+      "path": "images-webp/changelog/v4.webp",
+      "sourceSha256": "ec8b04869d5e452939dadeb304e62a6f8d2a00da8981fbdadd2f451a9932e2b2",
+      "format": "WEBP",
+      "width": 2720,
+      "height": 1979,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "8daa7feea99918aea68e311a1f921fd214b692ae4b9cdd86cd58426952e16dec",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          1568,
+          407,
+          927,
+          487
+        ]
+      ],
+      "outsideEditableSha256": "f59a5ba62cfe680c5156ab90b61c7267c0b894fcf0eba845ed899e50ff71aa4d"
+    },
+    {
+      "path": "images-webp/changelog/v5.webp",
+      "sourceSha256": "030440874c0c978621783ba668a8983f706cf1d102b54227baa273b06094591b",
+      "format": "WEBP",
+      "width": 1179,
+      "height": 917,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "f062e6f557f335be06770d0577922a6b8505bd3deefe5ec1edd236ae183edbe5",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          193,
+          110,
+          279,
+          163
+        ]
+      ],
+      "outsideEditableSha256": "fafe207280cee71119f621de827497cc7606b4ac93b2b2fb1d3cc012fb0a2474"
+    },
+    {
+      "path": "images-webp/changelog/v6.webp",
+      "sourceSha256": "313883b0a864f97f21063aa86b0b392128605c742848f97e23d7e4d8f1a302ba",
+      "format": "WEBP",
+      "width": 1493,
+      "height": 1014,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "49e8dec6e1605520fc24f3e34666524924a8d1e0a16fa629cdc813519ce9b447",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          526,
+          133,
+          424,
+          209
+        ]
+      ],
+      "outsideEditableSha256": "5b5755bcc4fdce8082504fd0ae9a92480a040465f3d8af467d8a50d44847b529"
+    },
+    {
+      "path": "images-webp/changelog/v7.webp",
+      "sourceSha256": "59887df3a58be4ffdd0e38aea1cd7bc70aaad73820a000c65bcbb9ee56d31018",
+      "format": "WEBP",
+      "width": 1806,
+      "height": 1239,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "fccf0d93bc67a6509ac6af1516909eb76ad1c986ffeb052c60b5511267f5bffb",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          828,
+          141,
+          461,
+          206
+        ]
+      ],
+      "outsideEditableSha256": "1f2fb6742893bf4a7c3d5ce1d096d3798423ea5f8f953fa8daf690f852b2eeb2"
+    },
+    {
+      "path": "images-webp/changelog/v8.webp",
+      "sourceSha256": "5406fda3de17b554bdb19659a178480110c393c7da6fb364bc5556a62d7b9edd",
+      "format": "WEBP",
+      "width": 1438,
+      "height": 1258,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b68e6f8b7aca92d1d997dd2fdf2492c08974b3d36d52c995ef178e15fee45e3f",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          381,
+          136,
+          446,
+          231
+        ]
+      ],
+      "outsideEditableSha256": "f937d9fe35c2d51c7a60259a447e2e210a02deeba6811951c9a02a6f4b586edc"
+    },
+    {
+      "path": "images-webp/changelog/v9.webp",
+      "sourceSha256": "7b6fca3fb8fc6fd735b247b79608ac1d6da85188a9d78a2e5e70d126b95e56d2",
+      "format": "WEBP",
+      "width": 1023,
+      "height": 1039,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "da2f40fc28ac7a1db8d3dd98025bf918d1517a87dacd558ad66dd23556fd9109",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          118,
+          314,
+          335,
+          167
+        ]
+      ],
+      "outsideEditableSha256": "5af1071a91a5342f1119b202fd4194491dc4e7e89a2c7d54da385877f63972dc"
     },
     {
       "path": "images-webp/honeycomb/ui/hand/shelfFrontRight.webp",

@@ -38,7 +38,7 @@ import { progressionMessagesScreen, progressionRules, progressionReview, progres
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
-import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
+import { outfitTermDefinitions, previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistMenuSource, duelistPhoneHelp, duelistPhoneHelpEdits,
   duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
@@ -622,11 +622,13 @@ for (const { row, binding } of honeycombAimDisplay.entries) {
   for (const { start, end } of binding.staticSpans) aimSpans.set(`${start}:${end}`, row.id);
 }
 honeycombTextSpans.set(honeycombAim, aimSpans);
+const outfitTerms = outfitTermDefinitions(readSource);
 for (const [path, tables] of previewSources) {
   const spans = honeycombTextSpans.get(path) ?? new Map();
-  for (const { row, binding } of previewBindings(path, readSource(path), tables)) {
-    if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb preview binding: ${row.id}`);
-    supported.set(row.id, { row, binding });
+  for (const { row, binding } of previewBindings(path, readSource(path), tables, outfitTerms)) {
+    const existing = supported.get(row.id);
+    if (existing && existing.binding.key !== binding.key) throw new Error(`Duplicate Honeycomb preview binding: ${row.id}`);
+    if (!existing) supported.set(row.id, { row, binding });
     for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
   }
   honeycombTextSpans.set(path, spans);
@@ -1217,14 +1219,16 @@ const localizedConditions = honeycombConditions || conditionWordOverrides.length
 const localizedTargets = honeycombTargetLabels.length || honeycombTargetPhrases.length || honeycombGrouped.target.length;
 const localizedStatusNames = Boolean(honeycombGrouped.status.length || honeycombStatusMessages.length);
 const localizedEntities = previewKinds.has('entity-name');
+const optionLists = previewKinds.has('effect-option') || previewKinds.has('effect-option-format');
 const localizedHolders = localizedEntities || previewKinds.has('holder-word');
 const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombFragments || honeycombLists.length || honeycombUnits.length ||
-  localizedConditions || localizedTargets || localizedStatusNames || localizedEntities);
+  localizedConditions || localizedTargets || localizedStatusNames || localizedEntities || previewKinds.has('encounter-name') || optionLists);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0 || localizedHolders;
 if (patchCards || honeycombPreviews.length) {
   const hooks = descriptionRendererEdits(readSource(honeycombEffects), patchCards ? readSource(honeycombCards) : '',
-    honeycombAuthored, { patchCards, previews: honeycombPreviews, nested: nestedHoneycomb, holderNames: localizedHolders, locale });
+    honeycombAuthored, { patchCards, previews: honeycombPreviews, nested: nestedHoneycomb,
+      holderNames: localizedHolders, optionLists, locale });
   addRendererEdits(honeycombEffects, hooks.effects);
   if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
 }

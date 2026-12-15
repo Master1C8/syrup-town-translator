@@ -213,3 +213,80 @@ honeycomb.relicArray = [
   assert.equal(rows.find(({ row }) => row.context.item === 'charm' && row.context.field === 'drawback').binding.original,
     'Spend 1.');
 });
+
+test('option list display uses the translated template and preserves the canonical descriptor', () => {
+  const effects = 'honeycomb.effectArray = [];';
+  const previews = [
+    [JSON.stringify(['effect-option', 'hold', 'description', 'Hold.']), 'Attendre.'],
+    [JSON.stringify(['effect-option-format', 'Choose {count}: {options}.']), '{options} : choisir {count}.'],
+  ];
+  const { effects: [edit] } = descriptionRendererEdits(effects, '', [], { patchCards: false, previews, optionLists: true, locale: 'fr' });
+  const honeycomb = {};
+  runInNewContext(edit.value + effects + `
+    honeycomb.describe = function () {
+      const parts = honeycomb.vnrHcOptionParts();
+      const option = Object.freeze({ index: 'hold', description: 'Hold.' });
+      const first = honeycomb.vnrHcReadOption(parts, option, () => option.description);
+      const pieces = [first.toLowerCase().slice(0, -1), 'Breathe'];
+      return honeycomb.vnrHcFinishOptions('Choose one: ' + pieces.join(', or ') + '.', pieces, parts, 1);
+    };
+  `, { honeycomb });
+  assert.equal(honeycomb.describe(), 'Choose one: hold, or Breathe.');
+  assert.equal(honeycomb.vnrHcReadPreview(honeycomb.describe), 'Attendre ou Breathe : choisir 1.');
+  assert.equal(honeycomb.describe(), 'Choose one: hold, or Breathe.');
+});
+
+test('outfit description entries require every linked term and permit reordering', () => {
+  const source = `honeycomb.characterArray = [{ index: 'brienne', outfitArray: [{
+    index: 'siegeplate', name: 'Siegeplate', description: 'Adds Iron Price. Aegis changes.',
+    cardAdditionArray: [{ index: 'ironPrice' }]
+  }] }];`;
+  const outfitTerms = {
+    cards: new Map([['ironPrice', 'Iron Price']]),
+    abilities: new Map([['brienne', [{ kind: 'ability', key: 'aegis', name: 'Aegis' }]]]),
+  };
+  const { row, binding } = previewBindings('characters.js', source, ['characterArray'], outfitTerms)
+    .find(({ binding }) => binding.kind === 'outfit-description');
+  assert.deepEqual(row.context.links.map(link => [link.placeholder, link.kind, link.key]), [
+    ['{term1}', 'card', 'ironPrice'], ['{term2}', 'ability', 'aegis'],
+  ]);
+  assert.equal(previewReplacement(row, binding, ['Adds {term1}.', '{term2} changes.']), undefined);
+  assert.throws(() => previewReplacement(row, binding, ['Adds {term1}.', 'The ability changes.']), /placeholders/);
+  assert.deepEqual(previewReplacement(row, binding, ['{term2} changes.', 'With {term1}.']),
+    [binding.key, '{term2} changes.\nWith {term1}.']);
+});
+
+test('outfit description rendering keeps escaped wording and complete list items for translated and stock rows', () => {
+  const source = `
+honeycomb.outfitDescriptionMarkup = function (outfit, className) {
+  var lineArray = [outfit.description];
+  var termArray = [];
+  var markup = '<ul class="hcOutfitBullets' + (className ?? '') + '">';
+  for (var lineIndex = 0; lineIndex < lineArray.length; lineIndex++) {
+    markup += "<li>" + honeycomb.linkTermsMarkup(lineArray[lineIndex], termArray) + "</li>";
+  }
+  return markup + "</ul>";
+};
+honeycomb.linkTermsMarkup = function (text, termArray) {
+  return honeycomb.escapeText(text).replace(/Iron Price/g, match => {
+    const term = { kind: 'card', key: 'ironPrice' };
+    return '<span class="hcHelpText"' + honeycomb.tooltip.attributes(term.kind, term.key) + ">" + match + "</span>";
+  });
+};`;
+  const changes = previewRendererEdits(() => source, new Set(['outfit-description']), false);
+  const [edits] = changes.values();
+  const patched = edits.toSorted((a, b) => b.start - a.start)
+    .reduce((code, edit) => code.slice(0, edit.start) + edit.value + code.slice(edit.end), source);
+  const honeycomb = {
+    escapeText: text => text.replaceAll('&', '&amp;'),
+    vnrHcPreviewText: (scope, text) => scope[1] === 'siegeplate' && text === 'Adds {term1}.' ? '{term1} & more.' : text,
+    tooltip: { attributes: (kind, key) => ` data-tooltip="${kind}:${key}"` },
+  };
+  runInNewContext(patched, { honeycomb });
+  const description = 'Adds Iron Price.';
+  const link = '<span class="hcHelpText" data-tooltip="card:ironPrice">Iron Price</span>';
+  assert.equal(honeycomb.outfitDescriptionMarkup({ index: 'siegeplate', description }),
+    `<ul class="hcOutfitBullets"><li>${link} &amp; more.</li></ul>`);
+  assert.equal(honeycomb.outfitDescriptionMarkup({ index: 'other', description }),
+    `<ul class="hcOutfitBullets"><li>Adds ${link}.</li></ul>`);
+});

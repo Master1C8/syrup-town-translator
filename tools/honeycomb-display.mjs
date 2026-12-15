@@ -357,7 +357,7 @@ export function holderTokenEdits(cards, locale) {
 }
 
 export function descriptionRendererEdits(effects, cards, authored = [],
-  { patchCards = true, previews = [], nested = false, holderNames = false, locale = 'en' } = {}) {
+  { patchCards = true, previews = [], nested = false, holderNames = false, optionLists = false, locale = 'en' } = {}) {
   const anchor = 'honeycomb.effectArray = [';
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
@@ -409,6 +409,13 @@ honeycomb.vnrHcPreviewText = function (scope, original) {
   if (typeof original !== 'string') return original;
   return vnrHcPreviews.get(JSON.stringify([...scope, original])) ?? original;
 };
+honeycomb.vnrHcPreviewOperand = function (scope, original) {
+  if (vnrHcFrames) {
+    const localized = honeycomb.vnrHcPreviewText(scope, original);
+    if (localized !== original) vnrHcFrames.push({ english: original, localized });
+  }
+  return original;
+};
 honeycomb.vnrHcChoiceText = function (event, page, choice, offset, field, original) {
   if (!choice || choice[field] !== original) return original;
   const scope = typeof choice.restOption === 'string' ? ['rest', choice.restOption, field] :
@@ -443,6 +450,32 @@ function vnrHcCollect(read, phrase = false) {
   try { return { original: read(), frames }; }
   finally { vnrHcFrames = previous; }
 }
+${optionLists ? `const vnrHcOptionLocale = ${JSON.stringify(locale)};
+honeycomb.vnrHcOptionParts = () => vnrHcFrames ? [] : null;
+honeycomb.vnrHcReadOption = function (parts, option, read) {
+  if (!parts) return read();
+  const { original, frames } = vnrHcCollect(read, true);
+  const localized = option.description == null ? vnrHcFinish(original, frames, true) :
+    honeycomb.vnrHcPreviewText(['effect-option', option.index, 'description'], original);
+  parts.push(localized === original ? null : localized.replace(/[.。۔]\\s*$/u, ''));
+  return original;
+};
+honeycomb.vnrHcFinishOptions = function (original, pieces, parts, count) {
+  if (!parts) return original;
+  const stock = 'Choose {count}: {options}.';
+  const format = honeycomb.vnrHcPreviewText(['effect-option-format'], stock);
+  const items = pieces.map((piece, index) => parts[index] ?? piece);
+  if (format !== stock) {
+    const options = typeof Intl.ListFormat === 'function' ?
+      new Intl.ListFormat(vnrHcOptionLocale, { type: 'disjunction' }).format(items) : items.join(', or ');
+    const localized = format.replace(/\\{(count|options)\\}/g, (_, key) => key === 'count' ? String(count) : options);
+    vnrHcFrames.push({ english: original, localized });
+  } else if (parts.some(part => part !== null)) {
+    vnrHcFrames.push({ english: original, localized: original.slice(0, -pieces.join(', or ').length - 1) + items.join(', or ') + '.' });
+  }
+  return original;
+};
+` : ''}
 ${nested ? `function vnrHcPhrase(read) {
   if (!vnrHcFrames) return read();
   const { original, frames } = vnrHcCollect(read, true);

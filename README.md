@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty-four texture paths have replacement bindings. The desktop inventory preserves 19 reviewed UI, guide and release assets, 5,353 image sidecars and three music editing notes. The 7,111 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Browser dialogs
 
@@ -496,9 +496,17 @@ Inventory, party, equipment, shop, reward, item choice, compendium and tooltip s
 
 The combined synthetic probe selected 2,397 Honeycomb entries on each edition. The verifier rebuilt the same overlay bytes, and full-catalog no-op packs emitted zero game files. Stale packs and injected item markup failed before overlay creation. In-game progression, rendering and fonts remain unverified.
 
+### Honeycomb encounters, card options and outfits
+
+Each edition adds 292 entries across encounter titles, card option prompts, names and descriptions, generated choice-list wording, and outfit names and descriptions. Encounter aliases feed the enemy sheet and generated fight descriptions. Option aliases appear in the choice overlay and battle log. Generated lists accept `{count}` and `{options}` and format their alternatives in the pack locale when a list template is supplied. Choice targets, effects, original description return values and saved combat-log records retain their canonical data.
+
+The outfit descriptions expose each stock hover link as a `{termN}` placeholder. The catalog records its source wording, tooltip kind and original target key. Each placeholder must appear once per original occurrence. The translator may move it within or between bullets. A changed original description or link target leaves the stock rendering in place.
+
+Both v14 editions verified the combined 772-entry synthetic overlay byte for byte. Full-catalog no-op packs yielded zero changed files. The desktop game served over loopback HTTP displayed `QA Default` with three translated outfit bullets. After the campfire and a treasure node, the enemy sheet showed `QA Loose Spores` over two Sporeling enemies. Option lists and linked outfit descriptions also have focused automated tests.
+
 ### Desktop texture replacements
 
-The media registry binds 31 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images and release-note artwork. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
+The media registry binds 44 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images and release-note artwork. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
@@ -523,8 +531,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 23,833 | 2,777 | 44,944 |
-| Web v14 source snapshot | 23,845 | 2,779 | 44,907 |
+| Desktop v14 archive source snapshot | 24,125 | 2,490 | 44,902 |
+| Web v14 source snapshot | 24,137 | 2,492 | 44,865 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

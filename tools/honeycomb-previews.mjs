@@ -1,20 +1,24 @@
 import { createHash } from 'node:crypto';
+import { full } from 'acorn-walk';
 import { parseScript } from './source-syntax.mjs';
 import { staticText } from './honeycomb-authored.mjs';
 import { definitions } from './honeycomb-grouped.mjs';
 
 const directory = 'scripts/misc/honeycomb';
+const optionResult = '"Choose " + (countWord == null ? entry.pickCount : countWord) + ": " + pieceArray.join(", or ") + "."';
+const optionFormat = 'Choose {count}: {options}.';
 export const previewSources = [
   [`${directory}/honeycomb-content-abilities.js`, ['abilityArray']],
-  [`${directory}/honeycomb-content-enemies.js`, ['enemyArray']],
+  [`${directory}/honeycomb-content-enemies.js`, ['enemyArray', 'encounterArray']],
   [`${directory}/honeycomb-content-map.js`, ['eventArray', 'restOptionArray']],
-  [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray', 'enemyArray']],
-  [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray']],
+  [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray', 'enemyArray', 'encounterArray']],
+  [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray', 'encounterArray']],
   [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
   [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
-  [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray']],
-  [`${directory}/honeycomb-content-cards.js`, ['keywordArray']],
+  [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray', 'effectOptions']],
+  [`${directory}/honeycomb-content-cards.js`, ['keywordArray', 'effectOptions']],
+  [`${directory}/honeycomb-choices.js`, ['effectOptionFormat']],
 ];
 
 const keyOf = property => property.type === 'Property' && !property.computed && property.kind === 'init'
@@ -32,6 +36,44 @@ const descriptionKinds = new Map([
   ['mechanicArray', 'mechanic-description'],
   ['keywordArray', 'keyword-description'],
 ]);
+
+function outfitLines(text) {
+  return text.split(/\.\s+(?=[A-Z0-9+\-])/).map(line => line.trim()).filter(Boolean)
+    .map(line => /[.!?]$/.test(line) ? line : line + '.');
+}
+
+export function outfitTermDefinitions(readSource) {
+  const table = (file, field) => definitions(parseScript(readSource(`${directory}/honeycomb-content-${file}.js`)), field);
+  const abilities = new Map();
+  for (const [key, entry] of table('abilities', 'abilityArray')) {
+    const owner = get(entry, 'characterIndex')?.value;
+    const name = staticText(get(entry, 'name'))?.value;
+    if (!owner || !name) continue;
+    const list = abilities.get(owner) ?? [];
+    list.push({ key, name, kind: 'ability' });
+    abilities.set(owner, list);
+  }
+  const cards = new Map([...table('cards', 'cardArray')].map(([key, entry]) => [key, staticText(get(entry, 'name'))?.value]));
+  return { abilities, cards };
+}
+
+function outfitDescription(node, owner, additions, terms) {
+  const parts = node?.type === 'ArrayExpression' ? node.elements.map(staticText) : [staticText(node)];
+  if (!parts.length || parts.some(part => !part)) return;
+  const lines = node.type === 'ArrayExpression' ? parts.map(part => part.value) : outfitLines(parts[0].value);
+  const known = new Map();
+  for (const term of [...(terms.abilities.get(owner) ?? []), ...additions.map(key => ({ key, name: terms.cards.get(key), kind: 'card' }))]) {
+    if (term.name && !known.has(term.name)) known.set(term.name, term);
+  }
+  const names = [...known.keys()].sort((left, right) => right.length - left.length);
+  const pattern = names.length && new RegExp('\\b(' + names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'g');
+  const links = [];
+  const value = lines.map(line => pattern ? line.replace(pattern, match => {
+    links.push(known.get(match));
+    return `{term${links.length}}`;
+  }) : line).join('\n');
+  return { english: lines.join('\n'), links, value, spans: parts.flatMap(part => part.spans) };
+}
 
 function entriesOf(tree, field) {
   const arrays = tree.body.map(statement => statement.expression).filter(expression =>
@@ -55,12 +97,11 @@ function restEnding(tree) {
   return ending[0];
 }
 
-export function previewBindings(path, source, tables) {
+export function previewBindings(path, source, tables, outfitTerms) {
   const tree = parseScript(source);
   const result = new Map();
   const itemKeys = new Set();
-  function add(node, scope, context, rich = false) {
-    const message = staticText(node);
+  function add(node, scope, context, rich = false, message = staticText(node)) {
     if (!message || !message.value.trim() || hasMarkup(rich ? message.value.replace(richTags, '') : message.value)) return;
     const original = message.value;
     const key = JSON.stringify([...scope, original]);
@@ -120,6 +161,36 @@ export function previewBindings(path, source, tables) {
     }
   }
   for (const table of tables) {
+    if (table === 'effectOptionFormat') {
+      const matches = [];
+      full(tree, node => {
+        if (node.type === 'ReturnStatement' && source.slice(node.argument?.start, node.argument?.end) === optionResult) {
+          matches.push(node.argument);
+        }
+      });
+      if (matches.length !== 1) throw new Error('Unexpected Honeycomb option description');
+      const spans = [];
+      full(matches[0], part => {
+        if (part.type === 'Literal' && typeof part.value === 'string') spans.push({ start: part.start + 1, end: part.end - 1 });
+      });
+      add(matches[0], ['effect-option-format'], { effect: 'chooseOption', field: 'format' }, false,
+        { value: optionFormat, spans });
+      continue;
+    }
+    if (table === 'effectOptions') {
+      full(tree, effect => {
+        if (get(effect, 'index')?.value !== 'chooseOption' || get(effect, 'optionArray')?.type !== 'ArrayExpression') return;
+        add(get(effect, 'prompt'), ['effect-option-prompt'], { effect: 'chooseOption', field: 'prompt' });
+        for (const option of elements(get(effect, 'optionArray'))) {
+          const index = get(option, 'index')?.value;
+          if (typeof index !== 'string') continue;
+          for (const field of ['name', 'description']) {
+            add(get(option, field), ['effect-option', index, field], { option: index, field });
+          }
+        }
+      });
+      continue;
+    }
     if (table === 'restEnding') {
       const ending = restEnding(tree);
       for (const field of choiceFields) add(get(ending, field), ['rest-exit', field], { restOption: 'exit', field });
@@ -127,7 +198,7 @@ export function previewBindings(path, source, tables) {
       continue;
     }
     const isEntity = table === 'enemyArray' || table === 'characterArray';
-    const entries = isEntity ? definitions(tree, table).values() : entriesOf(tree, table);
+    const entries = isEntity || table === 'encounterArray' ? definitions(tree, table).values() : entriesOf(tree, table);
     for (const entry of entries) {
       const index = get(entry, 'index')?.value;
       if (typeof index !== 'string') continue;
@@ -139,6 +210,23 @@ export function previewBindings(path, source, tables) {
       } else if (isEntity) {
         const kind = table === 'enemyArray' ? 'enemy' : 'character';
         add(get(entry, 'name'), ['entity-name', kind, index], { kind, key: index, field: 'name' });
+        if (kind === 'character') {
+          for (const outfit of elements(get(entry, 'outfitArray'))) {
+            const key = get(outfit, 'index')?.value;
+            if (typeof key !== 'string') continue;
+            const context = { character: index, outfit: key };
+            add(get(outfit, 'name'), ['outfit-name', key], context);
+            const description = get(outfit, 'description');
+            if (!outfitTerms || !description) continue;
+            const additions = elements(get(outfit, 'cardAdditionArray')).map(entry => get(entry, 'index')?.value);
+            const template = outfitDescription(description, index, additions, outfitTerms);
+            if (!template) continue;
+            add(description, ['outfit-description', key, template.english, template.links.map(term => [term.kind, term.key])],
+              { ...context, links: template.links.map((term, offset) => ({ placeholder: `{term${offset + 1}}`, ...term })) }, false, template);
+          }
+        }
+      } else if (table === 'encounterArray') {
+        add(get(entry, 'name'), ['encounter-name', index], { encounter: index, field: 'name' });
       } else if (table === 'restOptionArray') {
         for (const field of choiceFields) add(get(entry, field), ['rest', index, field], { restOption: index, field });
         addRestResult(entry, index);
@@ -332,6 +420,20 @@ export function previewRendererEdits(readSource, kinds, generated) {
     ]) wrap(path, anchor, `${object}.name`, `honeycomb.vnrHcPreviewText(["ability-name", ${object}.index], `);
   }
   if (kinds.has('entity-name')) entityNameRendererEdits(wrap);
+  if (kinds.has('encounter-name')) {
+    for (const [path, anchor] of [
+      [runtimeFiles.map, 'honeycomb.escapeText(encounter == null ? "" : encounter.name)'],
+      [runtimeFiles.reward, 'honeycomb.tooltip.text("enemySheet.title") : encounter.name)'],
+    ]) wrap(path, anchor, 'encounter.name', 'honeycomb.vnrHcPreviewText(["encounter-name", encounter.index], ');
+    wrap(`${directory}/honeycomb-effects.js`, '? "something" : encounter.name) + "."', 'encounter.name',
+      'honeycomb.vnrHcPreviewOperand(["encounter-name", encounter.index], ');
+  }
+  if (kinds.has('effect-option-prompt')) wrap(runtimeFiles.choices,
+    '"Choose " + kind.name : request.prompt)', 'request.prompt',
+    'request.index === "option" ? honeycomb.vnrHcPreviewText(["effect-option-prompt"], ', 1, ') : request.prompt');
+  if (kinds.has('effect-option') || kinds.has('effect-option-format')) addEffectOptionEdits(wrap, kinds);
+  if (kinds.has('outfit-name')) addOutfitNameEdits(wrap);
+  if (kinds.has('outfit-description')) addOutfitDescriptionEdits(wrap);
   function speech(value, prefix, expected = 1) {
     wrap(runtimeFiles.map, `honeycomb.eventOverlay.say(${value})`, value, prefix, expected);
   }
@@ -384,7 +486,7 @@ export function previewRendererEdits(readSource, kinds, generated) {
     wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description == null ? "" : keyword.description)',
       'keyword.description == null ? "" : keyword.description', keyword);
   }
-  if (kinds.has('item')) addItemEdits(wrap);
+  if (kinds.has('item')) addItemEdits(wrap, kinds);
   if (generated) {
     const prefix = 'honeycomb.vnrHcReadPreview(() => ';
     const ability = 'honeycomb.describeEffectArray(definition.effectArray, { targetMode: definition.targetMode })';
@@ -399,7 +501,82 @@ export function previewRendererEdits(readSource, kinds, generated) {
   return output;
 }
 
-function addItemEdits(wrap) {
+function addEffectOptionEdits(wrap, kinds) {
+  const { choices, reward } = runtimeFiles;
+  if (kinds.has('effect-option')) {
+    for (const field of ['name', 'description']) {
+      const item = kinds.has('item') ? `displayItem === entry ? ` : '';
+      wrap(choices, `honeycomb.escapeText(entry.${field})`, `entry.${field}`,
+        `${item}honeycomb.vnrHcPreviewText(["effect-option", entry.index, "${field}"], `, 1,
+        kinds.has('item') ? `) : displayItem.${field}` : ')');
+    }
+    wrap(reward, 'say.strong(line.text == null ? line.option : line.text)', 'line.text == null ? line.option : line.text',
+      'honeycomb.vnrHcPreviewText(["effect-option", line.option, "name"], ');
+  }
+  const list = 'var pieceArray = [];\n\t\t\tvar list = entry.optionArray';
+  wrap(choices, list, 'var pieceArray = [];', '', 1, '\n\t\t\tconst vnrHcOptions = honeycomb.vnrHcOptionParts();');
+  const literal = 'String(option.description)';
+  const fallback = 'honeycomb.describeEffectArray(option.effectArray)';
+  const branch = `option.description != null ? ${literal}\n\t\t\t\t\t: ${fallback}`;
+  wrap(choices, branch, branch, 'honeycomb.vnrHcReadOption(vnrHcOptions, option, () => ');
+  wrap(choices, `return ${optionResult};`, optionResult, 'honeycomb.vnrHcFinishOptions(', 1,
+    ', pieceArray, vnrHcOptions, entry.pickCount ?? 1)');
+}
+
+function addOutfitNameEdits(wrap) {
+  const path = name => `${directory}/honeycomb-${name}.js`;
+  for (const [file, anchor, outfit = 'outfit'] of [
+    ['scene-teambuilding', 'return outfit.name;'],
+    ['scene-teambuilding', 'tier: 1, alt: outfit.name'],
+    ['scene-teambuilding', 'unlocked ? outfit.name : "???"'],
+    ['scene-teambuilding-upright', 'alt: unlocked ? outfit.name : ""'],
+    ['scene-teambuilding-upright', 'honeycomb.escapeText(outfit.name)'],
+    ['ui', 'honeycomb.escapeText(outfit.name)'],
+    ['ui', '"the outfit worn now" : outfit.name'],
+    ['overlays-map', 'tier: 1, alt: outfit.name'],
+    ['overlays-map', 'honeycomb.escapeText(outfit.name)'],
+    ['gallery', 'alt: row.outfit.name', 'row.outfit'],
+    ['gallery', 'honeycomb.escapeText(row.outfit.name)', 'row.outfit'],
+    ['gallery', 'viewer.outfitIndex : outfit.name'],
+    ['progression', 'member.outfitIndex : outfit.name'],
+  ]) wrap(path(file), anchor, `${outfit}.name`, `honeycomb.vnrHcPreviewText(["outfit-name", ${outfit}.index], `);
+  wrap(path('progression'), 'nameFor: function (outfitKey) {', 'outfitKey', '', 1, ', vnrHcDisplay');
+  wrap(path('progression'), 'character.name + ": " + outfit.name;', 'outfit.name',
+    '(vnrHcDisplay ? honeycomb.vnrHcPreviewText(["outfit-name", outfit.index], ', 1, ') : outfit.name)');
+  wrap(path('scene-title'), 'kind.nameFor(allArray[entryIndex])', 'allArray[entryIndex]', '', 1, ', true');
+}
+
+function addOutfitDescriptionEdits(wrap) {
+  const path = `${directory}/honeycomb-state.js`;
+  const heading = 'var markup = \'<ul class="hcOutfitBullets\'';
+  wrap(path, heading, heading, `const vnrHcLines = (${localizedOutfitLines.toString()})(outfit, lineArray, termArray);
+\t`, 1, '');
+  const markup = 'honeycomb.linkTermsMarkup(lineArray[lineIndex], termArray)';
+  wrap(path, markup, markup, '(vnrHcLines?.[lineIndex] ?? ');
+  wrap(path, 'honeycomb.linkTermsMarkup = function (text, termArray) {', 'text, termArray', '', 1, ', vnrHcSlot');
+  const stock = `return '<span class="hcHelpText"' + honeycomb.tooltip.attributes(term.kind, term.key) + ">" + match + "</span>";`;
+  wrap(path, stock, 'return ', 'if (vnrHcSlot) return vnrHcSlot(match, term);\n\t\t', 1, '');
+}
+
+function localizedOutfitLines(outfit, lines, terms) {
+  const links = [];
+  const template = lines.map(line => honeycomb.linkTermsMarkup(line, terms, (escaped, term) => {
+    links.push({ escaped, term });
+    return `{term${links.length}}`;
+  })).join('\n').replace(/&(?:amp|lt|gt);/g, value => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>' })[value]);
+  const scope = ['outfit-description', outfit.index, lines.join('\n'), links.map(({ term }) => [term.kind, term.key])];
+  const localized = honeycomb.vnrHcPreviewText(scope, template);
+  if (localized === template) return;
+  return localized.split('\n').map(line => honeycomb.escapeText(line).replace(/\{term(\d+)\}/g, (_, index) => {
+    const { escaped, term } = links[Number(index) - 1];
+    const alias = term.kind === 'card' ? honeycomb.vnrHcCardName?.(honeycomb.findDefinition(honeycomb.cardArray, term.key)) :
+      honeycomb.vnrHcPreviewText(['ability-name', term.key], term.name);
+    const name = alias === undefined ? escaped : honeycomb.escapeText(alias);
+    return '<span class="hcHelpText"' + honeycomb.tooltip.attributes(term.kind, term.key) + '>' + name + '</span>';
+  }));
+}
+
+function addItemEdits(wrap, kinds) {
   const { tooltip, ui, reward, map, party, team, review, combat, choices } = runtimeFiles;
   function item(path, anchor, field, expected = 1) {
     const split = field.lastIndexOf('.');
@@ -444,6 +621,8 @@ function addItemEdits(wrap) {
   const option = `markup += '<div class="hcChoiceOption">';`;
   wrap(choices, option, option,
     `const displayItem = (${itemChoiceText.toString()})(entry, honeycomb.itemDefinition(entry.index), honeycomb.vnrHcPreviewText);\n\t\t`, 1, '');
-  wrap(choices, 'honeycomb.escapeText(entry.name)', 'entry.name', 'displayItem.name ?? ', 1, '');
-  wrap(choices, 'honeycomb.escapeText(entry.description)', 'entry.description', 'displayItem.description ?? ', 1, '');
+  if (!kinds.has('effect-option')) {
+    wrap(choices, 'honeycomb.escapeText(entry.name)', 'entry.name', 'displayItem.name ?? ', 1, '');
+    wrap(choices, 'honeycomb.escapeText(entry.description)', 'entry.description', 'displayItem.description ?? ', 1, '');
+  }
 }

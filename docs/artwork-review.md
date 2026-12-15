@@ -42,11 +42,15 @@ The RGBA poster needs lossless encoding that preserves transparent RGB. With Pil
 
 ### Older release posters
 
-The `v12` and `v13.1` branches in `scripts/gameplay/scenewriting.js` request their own image paths. The v12 binding covers the title lettering, and the v13.1 binding covers the title and the word `Demo`. The version badges, plus mark and other pixels outside the registered rectangles retain their original values. The v13 and v13.1 assets have identical source bytes. The v13 branch displays text with no image, so the archive's separate `changelog/v13.webp` path is protected as unused release artwork. The other 13 changelog paths remain under review.
+The `v12` and `v13.1` branches in `scripts/gameplay/scenewriting.js` request their own image paths. The v12 binding covers the title lettering, and the v13.1 binding covers the title and the word `Demo`. The version badges, plus mark and other pixels outside the registered rectangles retain their original values. The v13 and v13.1 assets have identical source bytes. The v13 branch displays text with no image, so the archive's separate `changelog/v13.webp` path is protected as unused release artwork.
 
 The full-frame WebP80 review copies have SHA-256 `cb462f7ee063a11bab3ebc329ee61a8bfba8c7b420af912e38c4e7f4acbed2d3` for v12 at 1280 × 960 and `57e7588b002ca17c66afe08adc3193268a0faadd7c5c0e0417ffdebc89b4ec23` for v13.1 at 1280 × 731. The registry records the original SHA-256 values and editable bounds in original raster coordinates.
 
 The build verified 24 synthetic texture replacements with 8,320 synthetic text entries. Positive fixtures changed one RGB channel inside each new rectangle. Separate fixtures altered a pixel in each version badge and in the plus mark. The builder rejected those three edits, a pack targeting the protected duplicate, and a stale media registry fingerprint before writing output. A pack using every original texture and all original text emitted zero files. These checks cover reinsertion and pixel protection. In-game display of the localized posters remains unverified.
+
+Two later sheets covered all 18 assets in `images-webp/changelog/`. The 13 additional release posters have editable title rectangles, with the `Shortstack Version` ribbon included on v1.5. The original version badges and peripheral artwork remain outside the editable rectangles. The history in `scripts/menus/windows.js` displays the eight v1 through v6 posters, including v1.5 and v2.5. `writeChangelog` displays the five v7 through v11 posters. The 1240 × 852 WebP80 review copies have SHA-256 `b3554fd2dceb4443bc7ef8f21f7e81d9a78a2b9abd29cf7ba1d936acabbb9e0a` and `40146d25b031fdb73236a20b09e0d8a717e4b3270f91954e525fb487137b1f17`. The registry records original raster coordinates, source hashes, and the pixel hash outside each editable region.
+
+All 13 one-channel edits inside the new rectangles built and verified byte for byte. The corresponding v2.5 edit outside its rectangle failed at the protected-pixel check before output. A pack with all 44 original images and the full text catalog verified as zero changed files.
 
 ## Combat controls and style cards
 
