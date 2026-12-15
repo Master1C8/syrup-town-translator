@@ -21,7 +21,8 @@ import { gatheringLineBindings, gatheringLineEdits, gatheringSource } from './ga
 import { dynamicSceneBindings, dynamicSceneEdits, dynamicSceneSources } from './dynamic-scene-lines.mjs';
 import { diggyRewardBindings, diggyRewardEdits, diggyRewardReplacement, diggySource } from './diggy-rewards.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
-import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
+import { duelistAmountBindings, duelistAmountReplacement, duelistText, generatedRuleBindings, generatedRuleEdits,
+  generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } from './honeycomb-statuses.mjs';
@@ -158,6 +159,8 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const duelistUi = [...duelistUiBindings(readSource(duelistStrings))];
+const effectSource = readSource(duelistText);
+const amountDisplay = duelistAmountBindings(effectSource);
 const knownFormats = new Set(duelistUi.filter(({ row }) => ['known.types', 'known.attributes'].includes(row.context.key))
   .map(({ row }) => `${row.start}:${row.end}`));
 const animationMessagesSource = animationMessageBindings(readSource(duelistAnimations));
@@ -183,6 +186,12 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
 });
 const browserDialogs = new Map(dialogSources.map(path => [path, browserDialogBindings(path, readSource(path))]));
 for (const { preserved } of browserDialogs.values()) protectedRows.push(...preserved);
+for (const { row, binding } of amountDisplay) {
+  for (const { start, end } of binding.staticSpans) protectedRows.push({
+    id: `${row.id}:canonical:${start}`, path: duelistText, start, end, raw: effectSource.slice(start, end),
+    role: 'preserve-exactly', reason: 'canonical-duelist-amount-operand',
+  });
+}
 const modNotices = modNoticeBindings(readSource(modDialogSource));
 protectedRows.push(...modNotices.preserved);
 browserDialogs.get(modDialogSource).entries.push(...modNotices.entries);
@@ -613,8 +622,7 @@ for (const path of sourceFiles.keys()) {
   duelistRuleSpans.set(path, spans);
 }
 const duelistEffectSpans = new Map();
-const effectSource = readSource(duelistText);
-for (const { row, binding } of [...generatedRuleBindings(effectSource), ...triggerRuleBindings(effectSource)]) {
+for (const { row, binding } of [...generatedRuleBindings(effectSource), ...triggerRuleBindings(effectSource), ...amountDisplay]) {
   if (supported.has(row.id)) throw new Error(`Duplicate Duelist effect binding: ${row.id}`);
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) duelistEffectSpans.set(`${start}:${end}`, row.id);
@@ -1096,6 +1104,7 @@ let localizedChoiceToast = false;
 let localizedLogOwner;
 const cardRules = [];
 const triggerRules = [];
+const duelistAmounts = [];
 let duelistOwnTurn;
 const duelistReminders = [];
 const duelistVocabularyLabels = [];
@@ -1155,6 +1164,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   const variants = localizedHoneycombVariants.get(id);
   if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !playerForms.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];
+  if (binding.mode === 'duelist-amount-display') {
+    validateTextParts(row, binding, translated);
+    const amount = duelistAmountReplacement(row, binding, translated[0]);
+    if (amount) duelistAmounts.push(amount);
+    continue;
+  }
   if (binding.mode === 'honeycomb-progression-display') {
     validateTextParts(row, binding, translated);
     const replacement = progressionDisplayReplacement(row, binding, translated);
@@ -1598,7 +1613,8 @@ if (cardRules.length || generatedDuelistDisplay) {
 }
 if (generatedDuelistDisplay) {
   addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource,
-    { passives: Boolean(generatedPassives), labels: generatedLabels, triggers: triggerRules, locale, ownTurn: duelistOwnTurn }));
+    { passives: Boolean(generatedPassives), labels: generatedLabels, triggers: triggerRules, locale,
+      ownTurn: duelistOwnTurn, amounts: duelistAmounts }));
 }
 if (generatedLabels) {
   // A partial pack still carries translated inner labels through original outer templates.

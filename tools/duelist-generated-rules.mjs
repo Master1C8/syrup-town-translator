@@ -3,6 +3,45 @@ import { alternatives, messageFor } from './honeycomb-display.mjs';
 import { parseScript } from './source-syntax.mjs';
 
 export const duelistText = 'scripts/misc/duelist/engine/js/engine/text.js';
+const amountUnits = ['mana', 'life'];
+
+export function duelistAmountBindings(source) {
+  const phrases = new Map();
+  let anchor;
+  fullAncestor(parseScript(source), node => {
+    if (node.type !== 'VariableDeclarator' || node.id.name !== 'AMOUNTS' || node.init?.type !== 'ObjectExpression') return;
+    anchor = node;
+    for (const field of node.init.properties) {
+      const { value, key } = field;
+      if (value.type !== 'Literal' || typeof value.value !== 'string') throw new Error('Unexpected Duelist amount operand');
+      const span = { start: value.start + 1, end: value.end - 1 };
+      const found = phrases.get(value.value);
+      if (found) found.binding.staticSpans.push(span);
+      else phrases.set(value.value, {
+        row: { id: `duelist-amount:${key.name ?? key.value}`, path: duelistText, ...span, line: value.loc.start.line,
+          reason: 'duelist-amount-phrase', context: { amount: key.name ?? key.value } },
+        binding: { mode: 'duelist-amount-display', key: JSON.stringify(['phrase', value.value]), pieces: [{ text: value.value }],
+          staticSpans: [span], placeholders: [] },
+      });
+    }
+  });
+  if (!anchor) throw new Error('Missing Duelist amount definitions');
+  const units = amountUnits.map(unit => ({
+    row: { id: `duelist-amount-unit:${unit}`, path: duelistText, start: anchor.start, end: anchor.start,
+      line: anchor.loc.start.line, reason: 'duelist-amount-unit', context: { unit } },
+    binding: { mode: 'duelist-amount-display', key: unit, pieces: [{ text: `{n} ${unit}` }], staticSpans: [], placeholders: ['{n}'] },
+  }));
+  return [...phrases.values(), ...units];
+}
+
+export function duelistAmountReplacement(row, binding, text) {
+  if (text === binding.pieces[0].text) return;
+  const placeholders = text.match(/\{n\}/g) ?? [];
+  if (placeholders.length !== binding.placeholders.length || /[{}<>]/u.test(text.replace(/\{n\}/g, ''))) {
+    throw new Error(`Changed Duelist amount placeholder: ${row.id}`);
+  }
+  return [binding.key, text.trim()];
+}
 
 export function triggerRuleBindings(source) {
   const labels = new Map();
@@ -53,12 +92,17 @@ export function generatedRuleBindings(source) {
   function add(node, id, context) {
     const message = messageFor(node, source, context.labelHelper === 'label');
     if (!message) return;
+    const amountKinds = message.operands.map(({ expression }) => {
+      if (/^AMOUNTS\[e\.amount\]$/u.test(expression)) return 'phrase';
+      return /^n\([^,]+, '(mana|life)'\)$/u.exec(expression)?.[1] ?? null;
+    });
     rows.push({
       row: { id, path: duelistText, start: node.start, end: node.end, line: node.loc.start.line,
         reason: 'duelist-effect-display-template', context },
       binding: { mode: 'duelist-effect-template', pieces: [{ text: message.text }],
         operands: message.operands, staticSpans: message.staticSpans,
-        placeholders: message.operands.map((_, i) => `{arg${i + 1}}`) },
+        placeholders: message.operands.map((_, i) => `{arg${i + 1}}`),
+        ...(amountKinds.some(Boolean) && { amountKinds }) },
     });
   }
   for (const property of definitions[0].properties) {
@@ -135,18 +179,20 @@ export function generatedRuleEdits(row, binding, translated, useSource = false) 
   const template = generatedRuleTemplate(row, binding, translated) ?? (useSource ? binding.pieces[0].text : undefined);
   if (template === undefined) return [];
   const text = JSON.stringify(template).replaceAll('<', '\\u003c');
+  const options = binding.amountKinds ? `, ${Boolean(row.context.labelHelper)}, ${JSON.stringify(binding.amountKinds)}` :
+    row.context.labelHelper ? ', true' : '';
   const insert = (start, value) => ({ start, end: start, value });
   return [
     insert(row.start, '(() => { const vnrValues = vnrRuleFrames ? [] : null; const vnrEnglish = ('),
     ...binding.operands.flatMap(({ start, end }, i) => [
       insert(start, `vnrRuleOperand(vnrValues, ${i}, (`), insert(end, '))'),
     ]),
-    insert(row.end, `); return vnrRuleCandidate(vnrEnglish, ${text}, vnrValues${row.context.labelHelper ? ', true' : ''}); })()`),
+    insert(row.end, `); return vnrRuleCandidate(vnrEnglish, ${text}, vnrValues${options}); })()`),
   ];
 }
 
 export function generatedRuleRuntimeEdits(source, {
-  passives = false, labels = false, triggers = [], locale = 'en', ownTurn = '{arg1} on your turn',
+  passives = false, labels = false, triggers = [], locale = 'en', ownTurn = '{arg1} on your turn', amounts = [],
 } = {}) {
   const edits = [];
   function insert(anchor, code, offset = 0) {
@@ -158,15 +204,25 @@ export function generatedRuleRuntimeEdits(source, {
   insert(start, `
   let vnrRuleFrames = null;
   const vnrRuleDisplays = new WeakMap();
+  const vnrAmountWords = new Map(${JSON.stringify(amounts).replaceAll('<', '\\u003c')});
   function vnrRuleOperand(values, index, value) {
     if (values) values[index] = value;
     return value;
   }
-  function vnrRuleCandidate(english, recipe, values, compose) {
+  function vnrAmountText(value, kind) {
+    if (typeof value !== 'string') return value;
+    if (kind === 'phrase') return vnrAmountWords.get(JSON.stringify([kind, value])) ?? value;
+    const recipe = vnrAmountWords.get(kind);
+    const parts = recipe && /^([+-]?\\d+(?:\\.\\d+)?) (mana|life)$/.exec(value);
+    return parts && parts[2] === kind ? recipe.replace('{n}', () => parts[1]) : value;
+  }
+  function vnrRuleCandidate(english, recipe, values, compose, amountKinds) {
     if (values && values.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
       const localized = recipe.replace(/\\{arg(\\d+)\\}/g, (_, index) => {
-        const value = values[Number(index) - 1];
-        return String(compose ? vnrMatchRule(value, vnrRuleFrames).localized : value);
+        const i = Number(index) - 1;
+        const value = values[i];
+        const authored = compose ? vnrMatchRule(value, vnrRuleFrames).localized : value;
+        return String(vnrAmountText(authored, amountKinds?.[i]));
       });
       vnrRuleFrames.push({ english, localized });
     }

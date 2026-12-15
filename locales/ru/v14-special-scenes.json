@@ -2257,6 +2257,42 @@
         {"id":"scripts/misc/duelist/nnn2026-days.js@123555:123589:scene-narration","text":[" — 70 % похоти (100 % органики)"]},
         {"id":"scripts/misc/duelist/nnn2026-days.js@119889:119918:javascript-display-data","text":["Столкновение! Синий Лёд против Жутких Глаз"]}
       ]
+    },
+    {
+      "id": "duelist-generated-resource-amounts",
+      "sourceFamily": "duelist-executable-card-english",
+      "scope": "The five distinct named amount phrases, Mana and Life quantities, and twenty generated effect or aura templates.",
+      "decision": "Use a dative calculation phrase after an equality and a fixed resource unit after numeric quantities. Keep source operands, signs, statistics and effect order exact.",
+      "checks": ["Compare the original compiled returns with the Russian display for equal-to amounts, damage, Mana, Life, attack modifiers and costs. Each operand keeps its original evaluation count."],
+      "entries": [
+        {"id":"duelist-amount:lostThisTurn","text":["числу жизней, потерянных тобой за этот ход"]},
+        {"id":"duelist-amount:clashAtk","text":["сумме атаки этой карты и противостоящего Монстра"]},
+        {"id":"duelist-amount:otherAtk","text":["показателю атаки нападающего Монстра"]},
+        {"id":"duelist-amount:destroyedCost","text":["её стоимости"]},
+        {"id":"duelist-amount:selfCost","text":["стоимости этой карты"]},
+        {"id":"duelist-amount-unit:mana","text":["{n} ед. маны"]},
+        {"id":"duelist-amount-unit:life","text":["{n} ед. жизни"]},
+        {"id":"duelist-effect:gainMana:1","text":["Получи ману в количестве, равном {arg1}."]},
+        {"id":"duelist-effect:gainMana:2","text":["Получи {arg1}."]},
+        {"id":"duelist-effect:gainLife:1","text":["Получи жизни в количестве, равном {arg1}."]},
+        {"id":"duelist-effect:gainLife:2","text":["Получи {arg1}."]},
+        {"id":"duelist-effect:loseLife:1","text":["Ты теряешь {arg1}."]},
+        {"id":"duelist-effect:damageOpponent:1","text":["Эта карта наносит сопернику урон, равный {arg1}."]},
+        {"id":"duelist-effect:damageOpponent:2","text":["Эта карта наносит сопернику {arg1} урона."]},
+        {"id":"duelist-effect:healOpponent:1","text":["Твой соперник получает {arg1}."]},
+        {"id":"duelist-effect:damageClosest:1","text":["Эта карта наносит ближайшему игроку {arg1} урона."]},
+        {"id":"duelist-effect:healClosest:1","text":["Ближайший игрок получает {arg1}."]},
+        {"id":"duelist-effect:damageEach:1","text":["Эта карта наносит каждому игроку {arg1} урона."]},
+        {"id":"duelist-effect:equipGrowth:1","text":["Монстр с этим снаряжением получает +{arg1} к атаке, а ты теряешь {arg2}."]},
+        {"id":"duelist-effect:banishFoodGainLife:1","text":["Изгони все прочие карты Еды со своего кладбища. Увеличь свой запас жизней на {arg1} и ещё на {arg2} за каждую изгнанную так карту."]},
+        {"id":"duelist-effect:upkeep:1","text":["Потрать {arg1} ед. маны или уничтожь эту карту."]},
+        {"id":"duelist-effect:siphonMana:1","text":["Забери у соперника {arg1}."]},
+        {"id":"duelist-effect:spellbindAround:1","text":["Скуй чарами все карты в области {arg1}×{arg2} вокруг этой карты. Длительность в ходах — {arg3}."]},
+        {"id":"duelist-effect:handReset:1","text":["Все игроки сбрасывают карты из рук и набирают новые, по {arg1} шт. каждый."]},
+        {"id":"duelist-effect:defDownAll:1","text":["Все открытые Монстры получают -{arg1} к защите. Монстры с защитой 0 уничтожаются."]},
+        {"id":"duelist-effect:costDownHand:1","text":["Стоимость самого дорогого Монстра в твоей руке снижается на {arg1}."]},
+        {"id":"duelist-passive:auraWords:8","text":["Стоимость первого Монстра, которого ты разыгрываешь за ход, снижена на {arg1}."]}
+      ]
     }
   ]
 }

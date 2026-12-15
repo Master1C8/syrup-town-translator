@@ -139,7 +139,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
           !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list', 'honeycomb-keyword-heading',
             'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'honeycomb-progression-display',
             'honeycomb-progression-message', 'duelist-card-rule',
-            'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier',
+            'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier', 'duelist-amount-display',
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',
             'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration', 'dynamic-scene',
             'diggy-reward-message', 'diggy-retire-scene', 'browser-dialog', 'mod-notice', 'diagnostic-display', 'egg-dialogue',
