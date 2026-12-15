@@ -41,10 +41,35 @@ test('target wording for the two sides has separate IDs and templates require ex
   const find = id => rows.find(({ row }) => row.id === id);
   assert.equal(find('honeycomb-group-target:front:ally').binding.original, 'the front enemy');
   assert.equal(find('honeycomb-group-target:front:enemy').binding.original, 'the front party member');
+  assert.equal(find('honeycomb-group-recipient:front:ally').binding.original, 'to the front enemy');
+  assert.equal(find('honeycomb-group-recipient:front:enemy').binding.original, 'to the front party member');
   assert.equal(find('honeycomb-group-status:positive'), undefined);
   const { row, binding } = find('honeycomb-grouped:damage-target');
   assert.throws(() => groupedReplacement(row, binding, '{list} {damage}'), /Changed Honeycomb grouped placeholders/);
   assert.deepEqual(groupedReplacement(row, binding, '{list} / {target} / {damage}'), ['damage-target', '{list} / {target} / {damage}']);
+});
+
+test('Russian grouped effects use authored recipient cases and preserve the stock result for an unknown wording', () => {
+  const locale = 'ru';
+  const group = {
+    recipe: new Map([['damage-target', 'Нанести {target} {damage} урона и наложить эффекты — {list}.'],
+      ['lust-part', '{amount} ед. похоти'], ['temporary-status-part', '{status} ×{amount} (временно)']]),
+    status: new Map([['honeycomb-group-status:poison', ['Poison', 'Яд']]]),
+    target: new Map(),
+    recipient: new Map([
+      ['honeycomb-group-recipient:front:ally', ['to the enemy in front', 'первому врагу в строю']],
+      ['honeycomb-group-recipient:front:enemy', ['to the party member in front', 'первому бойцу группы в строю']],
+    ]),
+  };
+  const parts = [{ damage: true, text: '⟨up:7⟩' }, { damage: false, text: '4 Lust' },
+    { damage: false, text: '2 Temporary Poison' }];
+  const entries = [{ index: 'damage' }, { index: 'lust' }, { index: 'applyStatus', status: 'poison', temporary: true }];
+  const format = (target, side) => vnrHcFormatGroup(group, locale, parts, entries, target, 'front', side, read);
+  assert.equal(format(' to the enemy in front', 'ally'),
+    'Нанести первому врагу в строю ⟨up:7⟩ урона и наложить эффекты — 4 ед. похоти и Яд ×2 (временно).');
+  assert.equal(format(' to the party member in front', 'enemy'),
+    'Нанести первому бойцу группы в строю ⟨up:7⟩ урона и наложить эффекты — 4 ед. похоти и Яд ×2 (временно).');
+  assert.equal(format(' to the enemy in front', 'enemy'), undefined);
 });
 
 test('grouped display shares a localized target clause when its own recipe is absent', () => {
