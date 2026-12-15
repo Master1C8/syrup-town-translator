@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { fullAncestor } from 'acorn-walk';
 import { parseScript } from './source-syntax.mjs';
 import { staticText } from './honeycomb-authored.mjs';
 
@@ -6,17 +7,25 @@ const inventory = 'scripts/items/inventory.js';
 const collectables = 'scripts/items/collectables.js';
 const digging = 'scripts/gameplay/diggy.js';
 const museum = 'scripts/characters/foxf.js';
+const cards = 'scripts/items/collection/cr-cards.js';
+const jiggies = 'scripts/items/collection/cr-jiggies.js';
 export const inventorySources = new Map([
   [inventory, ['initialItemsArray', 'initialClothesArray', 'initialVariantsArray', 'playerOutfitsArray', 'shopCategories']],
   [collectables, ['initialCollectablesArray']],
   [digging, ['diggingJunkArray']],
-  [museum, ['terrariumArray']],
+  [museum, ['terrariumArray', 'shopArray']],
+  [jiggies, ['GROUPS', 'MAGAZINES']],
+  [cards, ['cardBookNames']],
+  ...['nun', 'shopkeep', 'hyena', 'trap', 'carpenter', 'milf', 'mayor', 'wolf', 'tink',
+    'mommy', 'doe', 'mesu', 'deity', 'fashionista', 'sadogato', 'foxm']
+    .map(character => [`scripts/characters/${character}.js`, ['shopArray']]),
 ]);
 const tables = new Map([
   ['initialItemsArray', 'item'], ['initialCollectablesArray', 'item'],
   ['initialClothesArray', 'clothing'], ['initialVariantsArray', 'clothing'],
   ['playerOutfitsArray', 'outfit'], ['shopCategories', 'shop'], ['terrariumArray', 'museum'],
   ['diggingJunkArray', 'item'],
+  ['shopArray', 'sale'],
 ]);
 const fixedTokens = /(<br\s*\/?\s*>|<\/?[bi]>|\bSET\b|\b[a-z][\w]*[FL]\b|\{\w+\}|\r?\n)/g;
 const safeTag = /^<(?:br\s*\/?\s*|\/?[bi])>$/i;
@@ -28,7 +37,16 @@ const keyOf = p => p.type === 'Property' && !p.computed && p.kind === 'init' ? p
 const get = (entry, key) => entry?.type === 'ObjectExpression' ? entry.properties.findLast(p => keyOf(p) === key)?.value : undefined;
 
 export function inventoryBindings(path, source, fields, categorySpans = new Set()) {
-  const declarations = parseScript(source).body.flatMap(statement => statement.declarations ?? []);
+  const tree = parseScript(source);
+  const declarations = tree.body.flatMap(statement => statement.declarations ?? []);
+  const seller = fields.includes('shopArray')
+    ? staticText(get(declarations.find(node => node.id.name === 'character')?.init, 'index'))?.value : undefined;
+  if (fields.includes('shopArray') && typeof seller !== 'string') throw new Error(`Missing shop owner in ${path}`);
+  if (path === jiggies || path === cards) {
+    fullAncestor(tree, node => {
+      if (node.type === 'VariableDeclarator') declarations.push(node);
+    });
+  }
   const result = new Map();
   function add(message, scope, id, field, table, line) {
     if (!message?.value.trim() || message.value.replace(fixedTokens, '').includes('<')) return;
@@ -44,27 +62,52 @@ export function inventoryBindings(path, source, fields, categorySpans = new Set(
       row: {
         id: `inventory-display:${createHash('sha256').update(key).digest('hex').slice(0, 24)}`,
         path, start: message.spans[0].start, end: message.spans.at(-1).end, line,
-        reason: 'inventory-display-message', context: { scope, id, field, table },
+        reason: 'inventory-display-message', context: { scope, id, field, table, ...(scope === 'sale' && { seller }) },
       },
       binding: { mode: 'inventory-display', key, original: message.value, pieces, staticSpans: message.spans },
     });
   }
+  function setName(node, scope, table) {
+    const message = staticText(node);
+    if (message) add(message, scope, message.value, 'name', table, node.loc.start.line);
+  }
   for (const table of fields) {
+    if (table === 'cardBookNames') {
+      const names = declarations.filter(node => node.id.name === 'name' && node.init?.type === 'ConditionalExpression' &&
+        node.init.consequent?.value === 'Tarot' && node.init.alternate?.right?.value === 'Pocketmanz');
+      if (names.length !== 1) throw new Error(`Unexpected book heading definition in ${path}`);
+      setName(names[0].init.consequent, 'collection-set', table);
+      setName(names[0].init.alternate.right, 'collection-set', table);
+      continue;
+    }
     const declaration = declarations.filter(node => node.id.name === table);
     if (declaration.length !== 1 || declaration[0].init?.type !== 'ArrayExpression') {
       throw new Error(`Unexpected inventory table: ${path} ${table}`);
     }
     const scope = tables.get(table);
     for (const entry of declaration[0].init.elements) {
+      if (table === 'GROUPS' || table === 'MAGAZINES') {
+        if (entry?.type !== 'ArrayExpression' || entry.elements.length !== 2) {
+          throw new Error(`Unexpected collection group in ${path} ${table}`);
+        }
+        if (table === 'GROUPS') {
+          setName(entry.elements[0], 'collection-group', table);
+          for (const node of entry.elements[1].elements) setName(node, 'collection-set', table);
+        } else setName(entry.elements[1], 'collection-set', table);
+        continue;
+      }
       const category = staticText(get(entry, 'category'));
-      if (category && ['item', 'clothing', 'shop'].includes(scope) && table !== 'diggingJunkArray') {
+      if (category && ['item', 'clothing', 'shop', 'sale'].includes(scope) && table !== 'diggingJunkArray') {
         for (const { start, end } of category.spans) categorySpans.add(`${start}:${end}`);
       }
       const name = get(entry, 'name');
       const index = get(entry, 'index');
-      const id = scope === 'outfit' ? staticText(name)?.value :
+      const rawId = scope === 'outfit' ? staticText(name)?.value :
         staticText(scope === 'shop' ? get(entry, 'category') : index)?.value;
-      if (typeof id !== 'string' || id === '' && scope !== 'shop') continue;
+      if (typeof rawId !== 'string' || rawId === '' && scope !== 'shop') continue;
+      const id = scope === 'sale' ? JSON.stringify([seller, rawId]) : rawId;
+      const set = get(entry, 'set');
+      if (scope === 'item' && category?.value !== 'tarot' && set) setName(set, 'collection-set', table);
       if (table === 'diggingJunkArray') {
         const contentNode = get(entry, 'content');
         const content = staticText(contentNode);
@@ -108,6 +151,15 @@ export function inventoryDisplay(labels, scope, index, field, original, html = f
   return value === undefined ? original : html ? value.html : value.plain;
 }
 
+export function saleDisplay(labels, row, field) {
+  const original = row[field];
+  const sale = inventoryDisplay(labels, 'sale', JSON.stringify([row.character, row.index]), field, original, true);
+  if (sale !== original) return sale;
+  const item = inventoryDisplay(labels, 'item', row.index, field, original, true);
+  return item !== original || field !== 'name' ? item :
+    inventoryDisplay(labels, 'clothing', row.index, field, original, true);
+}
+
 export function inventoryRendererEdits(readSource, translations) {
   const output = new Map();
   function wrap(path, anchor, expression, prefix, expected = 1, suffix = ')') {
@@ -135,17 +187,18 @@ export function inventoryRendererEdits(readSource, translations) {
   const original = 'const initialShopArray = [';
   const dictionary = JSON.stringify(translations).replaceAll('<', '\\u003c');
   wrap(inventory, original, original,
-    `const vnrInventoryLabels = new Map(${dictionary});\n${inventoryDisplay.toString()}\n` +
+    `const vnrInventoryLabels = new Map(${dictionary});\n${inventoryDisplay.toString()}\n${saleDisplay.toString()}\n` +
     'function vnrInventoryText(scope, index, field, original, html) {\n' +
     '  return inventoryDisplay(vnrInventoryLabels, scope, index, field, original, html);\n}\n\n', 1, '');
   display(inventory, '<p class = "itemName">`+displayedItemsList[i].name+', 'displayedItemsList[i].name',
     'item', 'displayedItemsList[i].index');
   display(inventory, '<p class = "shopName">`+uniqueItemsListed[i].name+', 'uniqueItemsListed[i].name',
     'item', 'uniqueItemsListed[i].index');
-  display(inventory, '<p class = "shopName">`+globalShopArray[i].name+', 'globalShopArray[i].name',
-    'item', 'globalShopArray[i].index');
-  display(inventory, '<p class = "shopDesc">`+globalShopArray[i].desc+', 'globalShopArray[i].desc',
-    'item', 'globalShopArray[i].index', 'desc');
+  for (const [label, field] of [['Name', 'name'], ['Desc', 'desc']]) {
+    const property = `globalShopArray[i].${field}`;
+    const anchor = `<p class = "shop${label}">\`+${property}+`;
+    wrap(inventory, anchor, property, `saleDisplay(vnrInventoryLabels, globalShopArray[i], "${field}") ?? `, 1, '');
+  }
   display(inventory, '<p class = "shopCategoryName">`+categoriesToList[i].name+', 'categoriesToList[i].name',
     'shop', 'categoriesToList[i].category');
   display(inventory, 'return garment.name;', 'garment.name', 'clothing', 'garment.index');
@@ -161,6 +214,8 @@ export function inventoryRendererEdits(readSource, translations) {
     'outfit', 'playerOutfitsArray[outfitIndex].name');
   display(inventory, '">`+itemToAdd.name+`</p>', 'itemToAdd.name', 'item', 'itemToAdd.index', 'name', true, 2);
   display(inventory, '" - "+itemToAdd.name+", you can assemble', 'itemToAdd.name', 'item', 'itemToAdd.index');
+  display(inventory, '"You got a new jiggy, "+itemToAdd.set+" - "', 'itemToAdd.set',
+    'collection-set', 'itemToAdd.set');
   display(inventory, 'writeSpecial(itemToAdd.name+" obtained!")', 'itemToAdd.name', 'item', 'itemToAdd.index');
   display(collectables, '">`+card.name+`</p>', 'card.name', 'item', 'card.index', 'name', true, 2);
   display(museum, ';">`+globalItemsArray[i].name+`</p>', 'globalItemsArray[i].name', 'item', 'globalItemsArray[i].index');
@@ -179,12 +234,25 @@ export function inventoryRendererEdits(readSource, translations) {
   wrap(digging, row, row, '', 1, showItem);
   wrap(digging, jiggy, jiggy, '', 1,
     '\n\tcard = { ...card, name: vnrInventoryText("item", card.index, "name", card.name, true) };');
-  const cards = 'scripts/items/collection/cr-cards.js';
+  const jiggyItem = 'var item = card.item || {};';
+  wrap(digging, jiggyItem, jiggyItem, '', 1,
+    '\n\titem = { ...item, set: vnrInventoryText("collection-set", item.set, "name", item.set, true) };');
   display(cards, 'C.esc(c.name)', 'c.name', 'item', 'c.index', 'name', false);
-  const jiggies = 'scripts/items/collection/cr-jiggies.js';
+  display(cards, 'C.esc(book().name)', 'book().name', 'collection-set', 'book().name', 'name', false);
+  display(cards, 'C.esc(b.name)', 'b.name', 'collection-set', 'b.name', 'name', false);
   display(jiggies, 'C.esc(j.name)', 'j.name', 'item', 'j.index', 'name', false, 3);
   display(jiggies, 'b.title = j.name;', 'j.name', 'item', 'j.index', 'name', false);
   display(jiggies, 'String(j.desc || "").replace("SET", j.set)', 'j.desc || ""', 'item', 'j.index', 'desc', false);
+  wrap(jiggies, '.replace("SET", j.set)', 'j.set',
+    '() => vnrInventoryText("collection-set", j.set, "name", ');
+  display(jiggies, 'C.esc(current === "home" ? "All jiggies" : current)', 'current === "home" ? "All jiggies" : current',
+    'collection-set', 'current', 'name', false);
+  display(jiggies, '.textContent = (current === "home" ? "Home" : current)', 'current === "home" ? "Home" : current',
+    'collection-set', 'current', 'name', false);
+  display(jiggies, ', g[0], list, \'<span class="crArrow">\'', 'g[0]', 'collection-group', 'g[0]');
+  display(jiggies, ', C.esc(c), [c]);', 'c)', 'collection-set', 'c', 'name', false);
+  display(jiggies, 'title: cat + " Jiggies"', 'cat', 'collection-set', 'cat', 'name', false);
+  display(jiggies, 'C.esc(cat) + "</span></div>"', 'cat', 'collection-set', 'cat', 'name', false);
   const gallery = 'scripts/menus/gallery.js';
   display(gallery, 'getItemName(artifactArray[artifactCounter])', 'getItemName(artifactArray[artifactCounter])',
     'item', 'artifactArray[artifactCounter]', 'name', true, 2);

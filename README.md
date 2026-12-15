@@ -99,13 +99,15 @@ The inventory report enumerates patchable, protected and unresolved text by occu
 
 ### Stock items, wardrobe and collection
 
-Each edition has 579 `inventory-display:` entries for stock items and collectables, garments and named variants, preset outfits, shop categories and museum descriptions. A shared entry can cover matching definitions in several source files. Item names derived from Diggy's treasure text use the original name and item ID at lookup time.
+Each edition has 734 `inventory-display:` entries for stock items and collectables, garments and named variants, preset outfits, shop categories, seller copy, museum descriptions and collection headings. A shared entry can cover matching definitions in several source files. Item names derived from Diggy's treasure text use the original name and item ID at lookup time.
 
-The inventory, shop, wardrobe, collection and Diggy displays use aliases scoped to the original ID and exact value. The save data, item-use arguments, prices, filter keys, unlock conditions and Diggy template interpolations retain their original values. Wardrobe search accepts both the original and the localized name. Supported source tags and substitutions such as `SET` stay fixed. Translated text is escaped when inserted into HTML. Custom shop copy and collection set headings still need separate bindings.
+The inventory, shop, wardrobe, collection and Diggy displays use aliases scoped to the original ID and exact value. The save data, item-use arguments, prices, filter keys, unlock conditions and Diggy template interpolations retain their original values. Wardrobe search accepts both the original and the localized name. Supported source tags and substitutions such as `SET` stay fixed. Translated text is escaped when inserted into HTML.
 
-The inventory classifies 539 previously unresolved stock category fields on each edition as protected keys. These values drive the inventory and shop filters, collectible families and wardrobe slots. Display labels such as the shop category names have their own entries.
+The inventory classifies stock category fields as protected keys. These values drive the inventory and shop filters, collectible families and wardrobe slots. Display labels such as the shop category names have their own entries.
 
-Both editions verified a 579-entry inventory-only pack, a 4,926-entry combined pack and a full-catalog no-op. Stale packs and packs with injected item markup failed before output. In-game item use, wardrobe interactions and rendering remain unverified.
+Stock offer copy uses the seller ID, offer ID and exact wording. If a sale inherits its item text, the item or clothing translation supplies the display wording. Collection set and group headings are localized in the drawers, card binder, Diggy and tier lists. The renderer fills a jiggy description's `SET` placeholder with the localized heading. The original set names still control grouping, selection, completion checks and tier-list save keys.
+
+Both editions verified a 155-entry shop and collection pack, a 5,081-entry combined pack and a full-catalog no-op. Stale packs and packs with injected item markup failed before output. In-game purchases, collection selection and rendering remain unverified.
 
 ### Duelist display bindings
 
@@ -224,8 +226,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 18,703 | 5,530 | 47,800 |
-| Web v14 source snapshot | 18,715 | 5,532 | 47,763 |
+| Desktop v14 archive source snapshot | 18,858 | 5,530 | 47,532 |
+| Web v14 source snapshot | 18,870 | 5,532 | 47,495 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
