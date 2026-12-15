@@ -1,5 +1,7 @@
 # Syrup Town v14 renderer evidence
 
+Historical evidence for the retired static overlay at revision `05a6374`. The overlay commands below describe that revision.
+
 The bundled-font audit used the verified desktop source snapshot and Fontconfig 2.18.3 `fc-query --format='%{charset}'`. A passing sample means every listed scalar has a cmap entry. Browser rendering and in-game layout remain unverified.
 
 | Group | Sample | Stock faces covering the whole sample |
