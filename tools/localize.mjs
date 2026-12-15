@@ -9,6 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
+import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -109,6 +110,11 @@ for (const row of playerRows) {
   else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
 }
 const directCount = supported.size;
+const honeycombSpans = new Map();
+for (const { row, binding } of honeycombDescriptionBindings(readSource(honeycombEffects))) {
+  supported.set(row.id, { row, binding });
+  for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
+}
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
@@ -122,7 +128,15 @@ for (const row of uncertainRows) {
   const bindingId = uiSpans.get(`${row.start}:${row.end}`);
   if (bindingId) reconciledUncertain.set(row.id, bindingId);
 }
-const unresolved = manifest.counts.needsReview - reconciledUncertain.size;
+const textBindings = new Map(reconciledUncertain);
+for (const row of [...playerRows, ...uncertainRows]) {
+  if (row.path !== honeycombEffects) continue;
+  const id = honeycombSpans.get(`${row.start}:${row.end}`);
+  if (id) textBindings.set(row.id, id);
+}
+const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
+const excludedCount = playerRows.length - directCount -
+  playerRows.filter(row => !supported.has(row.id) && textBindings.has(row.id)).length;
 const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
 const header = { schemaVersion: 1, source };
 const jsonText = value => JSON.stringify(value, null, 2) + '\n';
@@ -130,14 +144,15 @@ if (action === 'catalog') {
   const entries = [...supported.values()].map(({ row, binding }) => ({
     id: row.id, path: row.path, line: row.line, reason: row.reason, context: row.context,
     pieces: binding.pieces, placeholders: binding.placeholders,
+    ...(binding.operands && { operandSources: binding.operands.map(({ expression }) => expression) }),
   }));
   writeFileSync(destination, jsonText({ ...header, excluded, unresolved, entries }), { flag: 'wx' });
-  console.log(`${edition}: ${entries.length} patchable occurrences; ${manifest.counts.playerText - directCount} excluded; ${unresolved} unresolved.`);
+  console.log(`${edition}: ${entries.length} patchable occurrences; ${excludedCount} excluded; ${unresolved} unresolved.`);
   process.exit(0);
 }
 
 if (action === 'inventory') {
-  const text = textInventory(playerRows, uncertainRows, protectedRows, supported, reconciledUncertain);
+  const text = textInventory(playerRows, uncertainRows, protectedRows, supported, textBindings);
   const assets = assetInventory(root, edition, sourceFiles);
   const media = loadMediaBindings(edition, assets);
   assets.mediaBindingsSha256 = media.sha256;
@@ -183,6 +198,7 @@ if (images.length) {
 const markers = new Map();
 const cardNames = new Map();
 const editsByPath = new Map();
+let honeycombDescriptions = 0;
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
@@ -191,7 +207,12 @@ for (const [id, { row, binding }] of supported) {
     if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
     continue;
   }
-  const edits = buildEdits(row, binding, translated, markers);
+  let edits;
+  if (binding.mode === 'honeycomb-effect-display') {
+    validateTextParts(row, binding, translated);
+    edits = descriptionEdits(row, binding, translated[0]);
+    if (edits.length) honeycombDescriptions++;
+  } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
   const changes = editsByPath.get(row.path) ?? [];
   for (const edit of edits) {
@@ -212,6 +233,11 @@ function addRendererEdits(path, edits) {
   editsByPath.set(path, changes.concat(edits));
 }
 if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
+if (honeycombDescriptions) {
+  const hooks = descriptionRendererEdits(readSource(honeycombEffects), readSource(honeycombCards));
+  addRendererEdits(honeycombEffects, hooks.effects);
+  addRendererEdits(honeycombCards, hooks.cards);
+}
 if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
@@ -259,6 +285,7 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
 }
 const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
+  ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({

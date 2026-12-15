@@ -105,6 +105,14 @@ A changed card label also enables whole-run measurement and drawing on the Canva
 
 Calendar choice labels use a plain-text replacement for the branch with an explicit `>` target. The host still parses and records the original block names in `duelistHost.picks`, then sends the label to a button that displays text through `textContent`. Options whose label also serves as the branch key are excluded.
 
+### Honeycomb generated card descriptions
+
+The catalog includes 167 complete message branches across 119 Honeycomb effect descriptors. These entries have `honeycomb-effect:<effect>:<branch>` IDs. Each entry accepts one complete authored string. The catalog lists `placeholders` and the corresponding `operandSources`. Use every placeholder exactly once. Values may be reordered, for example `{arg2}: {arg1}.`. The script obtains those values from the game's original arithmetic, conditional branches and formatting. A single message can cover several extracted literal fragments, so the inventory counts its source rows separately.
+
+The stock `cardShowsDigit` combat check and `cardKeywordArray` tooltip discovery read `honeycomb.cardText`. The adapter preserves that English result and applies localized phrases only inside `cardTextMarkup`, within the proven generated block and before the existing HTML-escaping step. It uses the same formatted operands, including live amount markers. Exact matches are required after the stock layout pass. Ambiguous, overlapping and transformed matches retain their original display text. The observed duplicate `gatherLust` registration follows the game's first-match definition lookup.
+
+Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. The remaining descriptions include grouped infliction, generated subject and keyword vocabulary, hand-authored card text, and other tooltip and ability consumers. Live number styling and keyword highlights still require in-game comparison.
+
 ### Desktop texture replacements
 
 The [media registry](docs/media-bindings.json) binds five v14 button assets to the verified desktop archive. The binding includes exact original file hashes, actual WebP format, dimensions, frame count, decoded alpha hashes, metadata hashes, and display consumers. These are static bindings. Lettering, artwork outside the intended edit, and in-game states still require review before delivery.
@@ -130,10 +138,10 @@ The static probe used a solid-color fixture with matching transparency, distinct
 
 The adapter currently handles native HTML text and approved display attributes, direct DOM text assignments, supported HTML fragments in direct DOM assignments, and selected scene narration, dialogue and choice labels. Scene substitutions are passed to the original parsers as neutral markers and expanded at the end of `replaceCodenames`. Commands, choice destinations and dynamic substitutions remain in their original positions. Each emitted file is reparsed, checked against every recorded protected span it contains, and reversed to the original source bytes. The overlay verifier rebuilds the expected files and compares their exact contents and path set.
 
-| Input | Patchable occurrences | Extracted display occurrences outside the adapter | Unresolved extraction rows |
+| Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 14,431 | 6,591 | 51,222 |
-| Web v14 source snapshot | 14,443 | 6,593 | 51,185 |
+| Desktop v14 archive source snapshot | 14,598 | 6,281 | 51,222 |
+| Web v14 source snapshot | 14,610 | 6,283 | 51,185 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 

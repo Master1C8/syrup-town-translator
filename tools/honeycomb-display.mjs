@@ -1,0 +1,249 @@
+import { fullAncestor } from 'acorn-walk';
+import { parseScript } from './source-syntax.mjs';
+
+const directory = 'scripts/misc/honeycomb';
+export const honeycombEffects = `${directory}/honeycomb-effects.js`;
+export const honeycombCards = `${directory}/honeycomb-content-cards.js`;
+
+const keyOf = property => property.type === 'Property' && !property.computed && property.kind === 'init'
+  ? property.key.name ?? property.key.value : undefined;
+const member = (node, object, property) => node?.type === 'MemberExpression' && !node.computed &&
+  node.object.name === object && node.property.name === property;
+const string = node => node.type === 'Literal' && typeof node.value === 'string';
+
+function* alternatives(node) {
+  if (node.type === 'ConditionalExpression') {
+    yield* alternatives(node.consequent);
+    yield* alternatives(node.alternate);
+  } else {
+    yield node;
+  }
+}
+
+function stringSpine(node) {
+  if (string(node)) return [node];
+  if (node.type !== 'BinaryExpression' || node.operator !== '+') return;
+  const left = stringSpine(node.left);
+  if (left) return [...left, node.right];
+  // Preserve any arithmetic before the first string conversion as one operand.
+  if (string(node.right)) return [node.left, node.right];
+}
+
+function messageFor(node, source) {
+  if (node.type !== 'TemplateLiteral' && !string(node) &&
+      !(node.type === 'BinaryExpression' && node.operator === '+')) return;
+  const staticSpans = [];
+  const operands = [];
+  const skeleton = [];
+  const staticText = [];
+  function addText(text, start, end) {
+    skeleton.push(text);
+    staticText.push(text);
+    staticSpans.push({ start, end });
+  }
+  function addOperand(expression) {
+    operands.push({
+      start: expression.start, end: expression.end, expression: source.slice(expression.start, expression.end),
+    });
+    skeleton.push(`{arg${operands.length}}`);
+  }
+  if (node.type === 'TemplateLiteral') {
+    node.quasis.forEach((quasi, index) => {
+      addText(quasi.value.cooked ?? quasi.value.raw, quasi.start, quasi.end);
+      if (node.expressions[index]) addOperand(node.expressions[index]);
+    });
+  } else {
+    const terms = stringSpine(node);
+    if (!terms) return;
+    for (const term of terms) {
+      if (string(term)) addText(term.value, term.start + 1, term.end - 1);
+      else addOperand(term);
+    }
+  }
+  const text = skeleton.join('');
+  const plain = staticText.join('');
+  // Keep standalone keyword lines and existing marker syntax on the source path.
+  if (!/\p{L}/u.test(plain) || /[{}⟨⟩\r\n]/u.test(plain) ||
+      /^\s*(?:Token|Instantly Triggers|Innate|Retain|Exhaust|Ephemeral|Overheat)\.\s*$/.test(plain)) return;
+  return { text, staticSpans, operands };
+}
+
+export function honeycombDescriptionBindings(source) {
+  if (/\bvnrHc/.test(source)) {
+    throw new Error('Honeycomb display helper names already exist');
+  }
+  const definitions = [];
+  fullAncestor(parseScript(source), node => {
+    if (node.type === 'AssignmentExpression' && node.operator === '=' && member(node.left, 'honeycomb', 'effectArray') &&
+        node.right.type === 'ArrayExpression') definitions.push(...node.right.elements);
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed &&
+        node.callee.property.name === 'push' && member(node.callee.object, 'honeycomb', 'effectArray')) {
+      definitions.push(...node.arguments);
+    }
+  });
+  const bindings = [];
+  const codes = new Set();
+  for (const definition of definitions) {
+    if (definition?.type !== 'ObjectExpression') continue;
+    const code = definition.properties.find(property => keyOf(property) === 'index')?.value;
+    const describe = definition.properties.find(property => keyOf(property) === 'describe')?.value;
+    if (!code || !string(code) || codes.has(code.value)) continue;
+    // findDefinition returns the first matching entry, even if it has no descriptor.
+    codes.add(code.value);
+    if (describe?.type !== 'FunctionExpression' || describe.async || describe.generator) continue;
+    const candidates = [];
+    fullAncestor(describe.body, (node, _, ancestors) => {
+      if (node.type === 'ReturnStatement' && node.argument &&
+          !ancestors.slice(0, -1).some(ancestor => ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'].includes(ancestor.type))) {
+        candidates.push(...alternatives(node.argument));
+      }
+    });
+    for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
+      const message = messageFor(node, source);
+      if (!message) continue;
+      const id = `honeycomb-effect:${code.value}:${ordinal + 1}`;
+      bindings.push({
+        row: {
+          id, path: honeycombEffects, start: node.start, end: node.end,
+          line: node.loc.start.line, reason: 'honeycomb-effect-display-message', context: { effect: code.value },
+        },
+        binding: {
+          mode: 'honeycomb-effect-display', pieces: [{ text: message.text }], staticSpans: message.staticSpans,
+          operands: message.operands, placeholders: message.operands.map((_, index) => `{arg${index + 1}}`),
+        },
+      });
+    }
+  }
+  return bindings;
+}
+
+// The original card text runs first. Replace only proven, nonoverlapping matches.
+// If English assembly changes or two branches produce indistinguishable English,
+// leave those ranges in their original form.
+export function vnrHcFinish(original, frames) {
+  const groups = new Map();
+  for (const frame of frames) {
+    if (!frame.english.trim()) continue;
+    const group = groups.get(frame.english);
+    if (group) {
+      group.count++;
+      if (group.localized !== frame.localized) group.ambiguous = true;
+    } else groups.set(frame.english, { localized: frame.localized, count: 1 });
+  }
+  const edits = [];
+  for (const [english, group] of groups) {
+    if (group.ambiguous || english === group.localized) continue;
+    const ranges = [];
+    let offset = 0;
+    let at;
+    while ((at = original.indexOf(english, offset)) !== -1) {
+      const end = at + english.length;
+      offset = end;
+      // The descriptor starts on a phrase boundary and ends before the next one.
+      if ((at === 0 || /\s/u.test(original[at - 1])) &&
+          (end === original.length || /\s/u.test(original[end]))) ranges.push({ start: at, end, value: group.localized });
+    }
+    if (ranges.length === group.count) edits.push(...ranges);
+  }
+  edits.sort((a, b) => a.start - b.start || a.end - b.end);
+  let output = '';
+  let cursor = 0;
+  let overlapEnd = -1;
+  for (let index = 0; index < edits.length; index++) {
+    const edit = edits[index];
+    const overlaps = edit.start < overlapEnd || (edits[index + 1]?.start ?? Infinity) < edit.end;
+    overlapEnd = Math.max(overlapEnd, edit.end);
+    if (overlaps) continue;
+    output += original.slice(cursor, edit.start) + edit.value;
+    cursor = edit.end;
+  }
+  return output + original.slice(cursor);
+}
+
+export function vnrHcCapture(values, index, value) {
+  if (values) values[index] = value;
+  return value;
+}
+
+export function vnrHcDescribe(recipe, english, values, frames) {
+  if (frames && values?.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
+    const localized = recipe.replace(/\{arg([0-9]+)\}/g, (_, index) => String(values[Number(index) - 1]));
+    frames.push({ english, localized });
+  }
+  return english;
+}
+
+export function descriptionEdits(row, binding, translated) {
+  if (translated === binding.pieces[0].text) return [];
+  const matches = translated.match(/\{arg[0-9]+\}/g) ?? [];
+  if (JSON.stringify([...matches].sort()) !== JSON.stringify([...binding.placeholders].sort()) ||
+      /[{}⟨⟩]/u.test(translated.replace(/\{arg[0-9]+\}/g, ''))) {
+    throw new Error(`Changed Honeycomb format placeholders or injected markup: ${row.id}`);
+  }
+  const expression = JSON.stringify(translated).replaceAll('<', '\\u003c');
+  const edits = [{ start: row.start, end: row.start, value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
+  for (const [index, { start, end }] of binding.operands.entries()) {
+    edits.push({ start, end: start, value: `vnrHcCapture(vnrHcValues, ${index}, (` });
+    edits.push({ start: end, end, value: '))' });
+  }
+  edits.push({ start: row.end, end: row.end,
+    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames); })()` });
+  return edits;
+}
+
+export function vnrHcGeneratedText(original, generated, frames, keywords) {
+  if (!generated || !frames.length) return original;
+  let start = 0;
+  if (!original.startsWith(generated)) {
+    const breakAt = original.indexOf('\n');
+    if (breakAt < 0) return original;
+    const leading = original.slice(0, breakAt).match(/[^.]+\./g) ?? [];
+    if (!leading.length || leading.join('').trim() !== original.slice(0, breakAt).trim() ||
+        leading.some(item => !keywords.includes(item.trim().slice(0, -1)))) return original;
+    start = breakAt + 1;
+  }
+  const end = start + generated.length;
+  if (!original.startsWith(generated, start) || (end < original.length && !/\s/u.test(original[end]))) return original;
+  return original.slice(0, start) + vnrHcFinish(generated, frames) + original.slice(end);
+}
+
+export function descriptionRendererEdits(effects, cards) {
+  const anchor = 'honeycomb.effectArray = [';
+  const start = effects.indexOf(anchor);
+  const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
+  const at = cards.indexOf(markup);
+  const printer = parseScript(cards).body.find(statement =>
+    statement.expression?.type === 'AssignmentExpression' && member(statement.expression.left, 'honeycomb', 'cardText'),
+  )?.expression.right;
+  const generated = printer?.body?.body?.find(statement =>
+    statement.type === 'VariableDeclaration' && statement.declarations.some(declaration =>
+      declaration.id.name === 'generated' && declaration.init?.type === 'CallExpression' &&
+      member(declaration.init.callee, 'honeycomb', 'describeEffectArray')),
+  );
+  if (!generated || start < 0 || start !== effects.lastIndexOf(anchor) || at < 0 || at !== cards.lastIndexOf(markup)) {
+    throw new Error('Unexpected Honeycomb generated card text renderer');
+  }
+  const call = 'honeycomb.cardText(resolved, live, true)';
+  const from = at + markup.indexOf(call);
+  return {
+    effects: [{ start, end: start, value: `
+let vnrHcFrames = null;
+${[vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcGeneratedText].map(fn => fn.toString()).join('\n\n')}
+honeycomb.vnrHcSetGenerated = function (text) {
+  if (vnrHcFrames) vnrHcFrames.generated = text;
+};
+honeycomb.vnrHcRead = function (read) {
+  const previous = vnrHcFrames;
+  const frames = [];
+  vnrHcFrames = frames;
+  try { return vnrHcGeneratedText(read(), frames.generated, frames, honeycomb.cardTextKeywordLineArray || []); }
+  finally { vnrHcFrames = previous; }
+};
+` }],
+    cards: [
+      { start: generated.end, end: generated.end, value: '\n  honeycomb.vnrHcSetGenerated(generated);' },
+      { start: from, end: from, value: 'honeycomb.vnrHcRead(() => ' },
+      { start: from + call.length, end: from + call.length, value: ')' },
+    ],
+  };
+}

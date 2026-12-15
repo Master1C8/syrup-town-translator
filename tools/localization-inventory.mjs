@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 const archiveManifestHash = '86838126b4885eb7442c42595702d3d0117ac71e9bbe27910db01ab0e541925c';
 
-export function textInventory(playerRows, uncertainRows, protectedRows, supported, reconciledUncertain) {
+export function textInventory(playerRows, uncertainRows, protectedRows, supported, textBindings) {
   const counts = {};
   const entries = [];
   const recordedBindings = new Set();
@@ -12,10 +12,12 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
   for (const row of [...playerRows, ...uncertainRows, ...protectedRows]) {
     if (ids.has(row.id)) throw new Error(`Duplicate source inventory ID: ${row.id}`);
     ids.add(row.id);
-    const bindingId = supported.has(row.id) ? row.id : reconciledUncertain.get(row.id);
+    const bindingId = supported.has(row.id) ? row.id : textBindings.get(row.id);
     const status = bindingId ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
     if (bindingId) {
-      if (recordedBindings.has(bindingId)) throw new Error(`Multiple source rows bound to ${bindingId}`);
+      if (recordedBindings.has(bindingId) && supported.get(bindingId)?.binding.mode !== 'honeycomb-effect-display') {
+        throw new Error(`Multiple source rows bound to ${bindingId}`);
+      }
       recordedBindings.add(bindingId);
     }
     counts[status] = (counts[status] ?? 0) + 1;
