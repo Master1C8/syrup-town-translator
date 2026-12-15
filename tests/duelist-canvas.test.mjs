@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawShapedText, measureShapedText, wrapShapedText } from '../tools/duelist-canvas.mjs';
+import { canvasRendererEdits, drawShapedText, measureShapedText, wrapShapedText } from '../tools/duelist-canvas.mjs';
 import { cardNameBindings } from '../tools/duelist-card-names.mjs';
 
 // This fake records the browser calls; it does not measure or shape actual glyphs.
@@ -56,6 +56,22 @@ test('wrap handles text without spaces and splits an overlong word only on graph
   const { context } = canvas();
   assert.deepEqual(wrapShapedText(context, { ls: 1 }, '漢字かな', 2, 'ja'), ['漢字', 'かな']);
   assert.deepEqual(wrapShapedText(context, { ls: 1 }, 'ééé🦄', 1, 'vi'), ['é', 'é', 'é', '🦄']);
+});
+
+test('Canvas case conversion uses the same locale for measurement and painting', () => {
+  const source = `DL.faces = (function () {
+    function letters(x, s, str) { return x.measureText(str.charAt(i)); }
+    function drawLetters(x, s, str) { x.fillText(str.charAt(i)); }
+    function text(x, P, s, str) { if (s.upper) str = str.toUpperCase(); }
+    function centred(x, P, s, str) { return letters(x, s, s.upper ? str.toUpperCase() : str); }
+    function paintPlaceholder() { ph.name.split(' ').forEach(draw); }
+  })();`;
+  const edits = canvasRendererEdits(source, 'tr');
+  const capitalization = edits.filter(edit => edit.value.includes('.toLocaleUpperCase'));
+  assert.equal(capitalization.length, 2);
+  assert.ok(capitalization.every(edit => source.slice(edit.start, edit.end) === 'str.toUpperCase()'));
+  assert.ok(capitalization.every(edit => edit.value === 'str.toLocaleUpperCase("tr")'));
+  assert.equal('istanbul'.toLocaleUpperCase('tr'), 'İSTANBUL');
 });
 
 test('card labels bind literal registrations by code and leave dynamic definitions unbound', () => {

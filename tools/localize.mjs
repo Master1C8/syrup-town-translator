@@ -21,6 +21,7 @@ import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, invent
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
 import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
+import { localeRenderingEdits } from './locale-rendering.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -495,10 +496,12 @@ if (groupedCount) {
 }
 if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
-  addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }
 const generatedLabels = Boolean(generatedTriggerForms.size || triggerRules.length || duelistOwnTurn !== undefined);
 const generatedDuelistDisplay = Boolean(generatedCardRules || generatedLabels);
+if (cardNames.size || cardRules.length || generatedDuelistDisplay) {
+  addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
+}
 if (cardRules.length || generatedDuelistDisplay) {
   const ruleOptions = { generated: generatedDuelistDisplay, triggers: triggerRules };
   addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, ruleOptions));
@@ -525,6 +528,9 @@ if (inventoryLabels.length) {
 }
 if (characterLabels.length) {
   for (const [path, edits] of characterRendererEdits(readSource, characterLabels)) addRendererEdits(path, edits);
+}
+if (editsByPath.size) {
+  for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
 
 function spliceSource(original, edits) {

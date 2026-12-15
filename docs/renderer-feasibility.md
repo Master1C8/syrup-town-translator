@@ -1,6 +1,6 @@
 # Syrup Town v14 renderer evidence
 
-This is a static audit of the verified desktop source snapshot. The tests used the original seven bundled font files and Fontconfig 2.18.3 `fc-query --format='%{charset}'`. A passing sample means every listed scalar has a cmap entry. Browser fallback, shaping, glyph quality and layout remain unverified.
+The bundled-font audit used the verified desktop source snapshot and Fontconfig 2.18.3 `fc-query --format='%{charset}'`. A passing sample means every listed scalar has a cmap entry. Browser rendering and in-game layout remain unverified.
 
 | Group | Sample | Stock faces covering the whole sample |
 | --- | --- | --- |
@@ -28,3 +28,41 @@ The main site's canonical locale catalog determines the target languages. Extend
 | Duelist HTML and Canvas card faces | Stock `ui/faces.js` splits tracked text with `charAt(i)`. A pack with a changed card label patches the Canvas painter to measure and draw whole runs. Its browser direction probe uses the label itself, and the placeholder wrapper uses `Intl.Segmenter` when available. The paired HTML card label uses automatic direction and permits emergency wrapping. | Compare Canvas and HTML with equivalent RTL, combining, supplementary, Thai and CJK samples and the same card scale and layout. Test a browser with and without native Canvas spacing and `Intl.Segmenter`. |
 
 Synthetic overlays for both editions were verified from exact source snapshots. Mock Canvas tests confirm the whole-run calls, tracking fallback, temporary state restoration, and boundaries used by the wrapping implementation. These tests supply no browser text metrics or screenshots. No game, engine, or installer was invoked for this audit. In-game progression and visual acceptance are pending.
+
+## Native fallback and shaping probe
+
+The [probe samples](renderer-probe-samples.json) cover all 30 target locales. The script compares their codes with the SiteForMods canonical catalog, excluding official English. It loads the verified bundled faces into CoreText by exact PostScript name, then reports font-file fingerprints, actual fallback runs, glyph IDs and positions, UTF-16 cluster indices, bidi run direction and wrapped line widths. The run used macOS 27.2.1 build 26B131 on arm64.
+
+```sh
+swift tools/probe-native-fonts.swift \
+  'inputs/desktop-v14/Syrup Town/scripts/fonts' \
+  docs/renderer-probe-samples.json \
+  /Users/antonkrutov/Desktop/SiteForMods/lib/language-data/site-locales.ts \
+  > extracted/coretext-renderer-probe.json
+```
+
+The 150 samples across five font roles produced zero missing glyph IDs or last-resort faces and zero line breaks inside Swift graphemes at the probe widths. Arabic, Persian and Hebrew produced right-to-left script runs alongside left-to-right runs containing Latin text and digits. Simplified and Traditional Chinese selected distinct PingFang faces. Japanese used Hiragino Sans, Korean used Apple SD Gothic Neo, Thai used Thonburi, and Devanagari used Kohinoor Devanagari. The report binds all eight system fallback files and the four bundled faces it observed. Its SHA-256 on this workstation was `75bf57a0de4620595cf34e6616cbb8dd22cd9ba59b9b54c248ecd9deb95d481f`. No system font files are included in an overlay.
+
+| Role | Probe size and width | Maximum lines in the probe |
+| --- | --- | ---: |
+| Dialogue, Railway | 18 pt, 280 pt | 2 |
+| Narration, Handmade | 18 pt, 280 pt | 2 |
+| Menu heading, Playtime | 22 pt, 220 pt | 3 |
+| Card heading, Norwester | 13 pt, 100 pt | 4 |
+| Card body, Railway | 12 pt, 130 pt | 3 |
+
+These are stress samples including mixed text, digits and punctuation. The widths constrain the native probe and leave the browser's actual box sizes and clipping unverified. For the untracked card-body sample, the stock Honeycomb width table estimates 335.8 pt for Arabic, 433.4 pt for Hindi and 551.8 pt for Thai. CoreText measures 171.1, 212.3 and 291.9 pt respectively at the same nominal size. The heading table estimates 244.8 pt for Simplified Chinese, while CoreText measures 286.5 pt. The stock table uses a constant advance for missing glyphs and its rules wrapper uses spaces. These comparisons identify both overestimation and underestimation, with real browser layout still needed to validate the impact.
+
+## Overlay locale behavior
+
+When a text pack changes source files, the overlay declares the pack language on the HTML document. Selected narration, dialogue, choices and Honeycomb card text use first-strong bidi handling without changing the navigation layout direction. Narrative blocks gain emergency wrapping. Duelist Canvas measurement and paint both use locale-aware uppercase when the card style requests uppercase, matching the document's language setting. Turkish casing has a static regression for dotted İ.
+
+Generate the five-surface sample packs from either edition's current catalog. They cover a Honeycomb title button, a story narration, a Honeycomb card rules line, and a Duelist card name and rules line.
+
+```sh
+node tools/make-renderer-probe-packs.mjs extracted/desktop-catalog.json extracted/renderer-packs
+npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/renderer-packs/tr.json extracted/renderer-tr
+npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/renderer-packs/tr.json extracted/renderer-tr
+```
+
+All 30 sample packs built and verified byte for byte on both editions. The read-back also checked the five payloads, locale declaration, both Canvas case conversions, and file hashes against the receipt. Full-catalog no-op packs emitted zero changed game files, and an image-only pack added only the replacement image. These static checks leave real browser shaping, narrow-screen wrapping, Honeycomb card fitting, progression and visual acceptance open.

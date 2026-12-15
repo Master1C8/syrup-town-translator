@@ -83,6 +83,15 @@ export function canvasRendererEdits(source, locale) {
   const measure = find('letters');
   const draw = find('drawLetters');
   const placeholder = find('paintPlaceholder');
+  const capitalization = ['text', 'centred'].map(name => {
+    const writer = find(name);
+    const original = 'str.toUpperCase()';
+    const start = writer && source.indexOf(original, writer.body.start);
+    if (start === undefined || start < 0 || start + original.length > writer.body.end) {
+      throw new Error(`Unexpected Duelist Canvas capitalization: ${name}`);
+    }
+    return { start, end: start + original.length, value: `str.toLocaleUpperCase(${JSON.stringify(locale)})` };
+  });
   const legacyWrap = placeholder?.body.body.find(node =>
     node.type === 'ExpressionStatement' && source.slice(node.start, node.end).startsWith("ph.name.split(' ').forEach("));
   if (!measure || !draw || !legacyWrap ||
@@ -93,6 +102,7 @@ export function canvasRendererEdits(source, locale) {
   const helpers = [canvasTextDirection, withShapedRun, measureShapedText, drawShapedText, wrapShapedText]
     .map(fn => fn.toString()).join('\n\n');
   return [
+    ...capitalization,
     { start: measure.start, end: measure.start, value: helpers + '\n\n  ' },
     { start: measure.body.start, end: measure.body.end, value: '{ return measureShapedText(x, s, str); }' },
     { start: draw.body.start, end: draw.body.end, value: '{ drawShapedText(x, s, str, x0, y); }' },
