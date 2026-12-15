@@ -20,6 +20,14 @@ export function localeRenderingEdits(readSource, locale) {
 :where(.rawText, .specialText, .centeredText, .textContent > p, .pictureButton, .textContentSyrup.switch) {
   overflow-wrap: anywhere;
 }
+.nnn-credits :is(.nnn-credits-heading, .nnn-credits-what, .nnn-credits-who, .nnn-credits-line) {
+  unicode-bidi: plaintext;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(html[lang="ar"], html[lang="fa"], html[lang="hi"], html[lang="th"]) .nnn-credits .nnn-credits-heading {
+  letter-spacing: normal;
+}
 ` }]],
   ]);
 }

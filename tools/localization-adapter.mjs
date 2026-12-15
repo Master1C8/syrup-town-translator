@@ -126,6 +126,9 @@ export function validateTextParts(row, binding, translated) {
 export function buildEdits(row, binding, translated, markers) {
   const editable = validateTextParts(row, binding, translated);
   if (translated.every((text, index) => text === editable[index].text)) return [];
+  if (row.reason === 'scene-credits' && translated.some(text => /[|]|^\s*#\s/u.test(text))) {
+    throw new Error(`Changed calendar credit delimiters: ${row.id}`);
+  }
 
   const [text] = translated;
   const { start, end } = row;

@@ -27,6 +27,7 @@ import { townNavigationBindings, townNavigationEdits, townNavigationReplacement 
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
+import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -151,9 +152,11 @@ for (const row of cheatControls) protectedRows.push(row);
 protectedRows.push(...legacyRelease.controls);
 const extractedPlayerRows = loadRows('player-text.jsonl');
 const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
+const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
+protectedRows.push(...calendarCredits.preserved);
 const playerRows = extractedPlayerRows.filter(row => {
-  if (speakerLabels.preservedRows.has(row.id)) return false;
+  if (speakerLabels.preservedRows.has(row.id) || calendarCredits.fixedRows.has(row.id)) return false;
   if (row.path !== cheatGuide || !legacyRelease.versionCalls.has(`${row.start}:${row.end}`)) return true;
   protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'release-history-version-key' });
   return false;
@@ -218,6 +221,13 @@ for (const { row } of speakerLabels.dialogueRows) {
   if (binding) supported.set(row.id, { row, binding });
 }
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
+for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
+const creditHint = calendarCreditHint(readSource(calendarHost));
+const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&
+  row.start === creditHint.start && row.end === creditHint.end);
+if (!creditHintRow) throw new Error('Missing calendar credits hint in the extraction');
+supported.set(creditHintRow.id, { row: creditHintRow,
+  binding: { mode: 'js-literal', pieces: [{ text: creditHintRow.raw }] } });
 const scrapbookMenuSpans = new Map();
 for (const { row, binding } of scrapbookMenuBindings(readSource)) {
   supported.set(row.id, { row, binding });
@@ -382,7 +392,7 @@ for (const { path, scope } of sourceFiles.values()) {
     supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
   }
 }
-const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
+const unresolved = uncertainRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id)).length;
 const excluded = {};
 const excludedRows = playerRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id));
 for (const { reason } of excludedRows) excluded[reason] = (excluded[reason] ?? 0) + 1;

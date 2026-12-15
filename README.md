@@ -139,6 +139,12 @@ Each edition exposes eight `speaker-label:` entries covering 23 active scene occ
 
 Both editions verified the nine new entries and a combined overlay with 7,260 text entries. The desktop pack also verified all 22 image replacements. Full-catalog no-op packs emitted zero changed files. Dialogue nameplates, including the Royalty layout, remain unverified in-game.
 
+### Advent Calendar credits
+
+The final credits expose 30 lines with editable wording and one scoped continue prompt. Twelve cast lines consist entirely of character substitutions and fixed attribution. The pack preserves contributor handles, character codes, the title year, inline emphasis and credit delimiters. Headings receive plain text, while the original role and free-text layouts retain their markup. The builder rejects new role or heading delimiters in translations.
+
+Both editions verified the 31 new entries and a combined pack with 7,291 text entries. The desktop pack also included all 22 image bindings. Full-catalog no-op packs emitted zero changed files. Localized overlays enable direction and wrapping rules for credits, including normal letter spacing for Arabic, Persian, Hindi and Thai headings. Native-size readability and the roll-to-continue sequence remain unverified.
+
 ### Mailbox and release notes
 
 Each edition exposes six `mailbox-subject:` entries from the active stock mailbox table. Saved read flags, eligibility checks and scene destinations use the original mail IDs. The overlay applies a display alias to the generated transition button, and the unread notification uses the regular scene-text binding.
@@ -299,8 +305,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,037 | 4,149 | 47,169 |
-| Web v14 source snapshot | 21,049 | 4,151 | 47,132 |
+| Desktop v14 archive source snapshot | 21,068 | 4,107 | 47,168 |
+| Web v14 source snapshot | 21,080 | 4,109 | 47,131 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
