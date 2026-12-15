@@ -51,7 +51,7 @@ export function generatedRuleBindings(source) {
   if (definitions.length !== 1) throw new Error('Unexpected Duelist generated effect table');
   const rows = [];
   function add(node, id, context) {
-    const message = messageFor(node, source);
+    const message = messageFor(node, source, context.labelHelper === 'label');
     if (!message) return;
     rows.push({
       row: { id, path: duelistText, start: node.start, end: node.end, line: node.loc.start.line,
@@ -75,6 +75,35 @@ export function generatedRuleBindings(source) {
       add(node, `duelist-effect:${key}:${index + 1}`, { verb: key });
     }
   }
+  for (const name of ['label', 'baseLabel', 'countWords']) {
+    const candidates = [];
+    const ownTurnSpans = [];
+    let ownTurnLine;
+    fullAncestor(tree, (node, _, parents) => {
+      if (!['AssignmentExpression', 'Literal', 'ReturnStatement', 'VariableDeclarator'].includes(node.type)) return;
+      const owner = parents.slice(0, -1).findLast(parent => /Function/.test(parent.type));
+      if (owner?.type !== 'FunctionDeclaration' || owner.id.name !== name) return;
+      if (name === 'label' && node.type === 'AssignmentExpression' && node.operator === '=' && node.left.name === 'lb') {
+        candidates.push(...alternatives(node.right));
+      } else if (name === 'baseLabel' && node.type === 'Literal' && node.value === ' on your turn') {
+        ownTurnSpans.push({ start: node.start + 1, end: node.end - 1 });
+        ownTurnLine ??= node.loc.start.line;
+      } else if (name === 'countWords' && node.type === 'VariableDeclarator' && node.id.name === 'mineWords') {
+        // Keep the return branch IDs stable and expose this assembled operand separately.
+        for (const expression of alternatives(node.init)) add(expression, 'duelist-trigger-form:mine-turns', { labelHelper: name });
+      } else if (name !== 'label' && node.type === 'ReturnStatement' && node.argument) {
+        candidates.push(...alternatives(node.argument));
+      }
+    });
+    candidates.sort((a, b) => a.start - b.start).forEach((expression, i) =>
+      add(expression, `duelist-trigger-form:${name}:${i + 1}`, { labelHelper: name }));
+    if (ownTurnSpans.length) rows.push({
+      row: { id: 'duelist-trigger-form:own-turn', path: duelistText, ...ownTurnSpans[0], line: ownTurnLine,
+        reason: 'duelist-trigger-display-template', context: { labelHelper: name } },
+      binding: { mode: 'duelist-turn-qualifier', pieces: [{ text: '{arg1} on your turn' }],
+        placeholders: ['{arg1}'], staticSpans: ownTurnSpans },
+    });
+  }
   fullAncestor(tree, node => {
     if (node.type !== 'FunctionDeclaration' || !['passiveWords', 'auraWords'].includes(node.id.name)) return;
     const candidates = [];
@@ -91,14 +120,20 @@ export function generatedRuleBindings(source) {
   return rows;
 }
 
-export function generatedRuleEdits(row, binding, translated) {
+export function generatedRuleTemplate(row, binding, translated) {
   const template = translated[0];
-  if (template === binding.pieces[0].text) return [];
+  if (template === binding.pieces[0].text) return;
   const tokens = template.match(/\{arg\d+\}/g) ?? [];
   if (tokens.sort().join(' ') !== [...binding.placeholders].sort().join(' ') ||
       /[{}]/u.test(template.replace(/\{arg\d+\}/g, ''))) {
     throw new Error(`Changed Duelist effect placeholders: ${row.id}`);
   }
+  return template;
+}
+
+export function generatedRuleEdits(row, binding, translated, useSource = false) {
+  const template = generatedRuleTemplate(row, binding, translated) ?? (useSource ? binding.pieces[0].text : undefined);
+  if (template === undefined) return [];
   const text = JSON.stringify(template).replaceAll('<', '\\u003c');
   const insert = (start, value) => ({ start, end: start, value });
   return [
@@ -106,11 +141,13 @@ export function generatedRuleEdits(row, binding, translated) {
     ...binding.operands.flatMap(({ start, end }, i) => [
       insert(start, `vnrRuleOperand(vnrValues, ${i}, (`), insert(end, '))'),
     ]),
-    insert(row.end, `); return vnrRuleCandidate(vnrEnglish, ${text}, vnrValues); })()`),
+    insert(row.end, `); return vnrRuleCandidate(vnrEnglish, ${text}, vnrValues${row.context.labelHelper ? ', true' : ''}); })()`),
   ];
 }
 
-export function generatedRuleRuntimeEdits(source, passives = false) {
+export function generatedRuleRuntimeEdits(source, {
+  passives = false, labels = false, triggers = [], locale = 'en', ownTurn = '{arg1} on your turn',
+} = {}) {
   const edits = [];
   function insert(anchor, code, offset = 0) {
     const at = source.indexOf(anchor);
@@ -125,9 +162,12 @@ export function generatedRuleRuntimeEdits(source, passives = false) {
     if (values) values[index] = value;
     return value;
   }
-  function vnrRuleCandidate(english, recipe, values) {
+  function vnrRuleCandidate(english, recipe, values, compose) {
     if (values && values.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
-      const localized = recipe.replace(/\\{arg(\\d+)\\}/g, (_, index) => String(values[Number(index) - 1]));
+      const localized = recipe.replace(/\\{arg(\\d+)\\}/g, (_, index) => {
+        const value = values[Number(index) - 1];
+        return String(compose ? vnrMatchRule(value, vnrRuleFrames).localized : value);
+      });
       vnrRuleFrames.push({ english, localized });
     }
     return english;
@@ -151,25 +191,83 @@ export function generatedRuleRuntimeEdits(source, passives = false) {
   function vnrRuleKey(part) {
     return JSON.stringify([part.key, part.label, part.body, part.options]);
   }
-  function vnrSaveRuleDisplay(definition, parts, candidates) {
+  function vnrSaveRuleDisplay(definition, parts, candidates, labels) {
     const display = new Map();
     for (const part of parts) {
       const candidate = candidates.get(part);
-      const localized = candidate?.english === part.body ? candidate.localized : part.body;
+      const label = labels?.get(part);
       const key = vnrRuleKey(part);
-      display.set(key, display.has(key) && display.get(key) !== localized ? part.body : localized);
+      const previous = display.get(key);
+      const body = candidate?.english === part.body ? candidate.localized : part.body;
+      const heading = label?.english === part.label ? label.localized : part.label;
+      display.set(key, {
+        body: previous && previous.body !== body ? part.body : body,
+        label: previous && previous.label !== heading ? part.label : heading,
+      });
     }
     vnrRuleDisplays.set(definition, display);
   }
   function vnrRuleDisplay(definition, part, original = part) {
-    if (!definition || part.body !== original.body ||
-        ((part.given || part.givenBy?.length) && part.vnrRuleSource !== definition)) return part;
-    const body = vnrRuleDisplays.get(definition)?.get(vnrRuleKey(original));
-    return body === undefined || body === part.body ? part : { ...part, body };
+    if (!definition || ((part.given || part.givenBy?.length) && part.vnrRuleSource !== definition)) return part;
+    const localized = vnrRuleDisplays.get(definition)?.get(vnrRuleKey(original));
+    if (!localized) return part;
+    const body = part.body === original.body ? localized.body : part.body;
+    const label = part.label === original.label ? localized.label : part.label;
+    return body === part.body && label === part.label ? part : { ...part, label, body };
   }
 `, start.length);
   const words = 'if (d.words) return d.words.map(wordsPart);';
   insert(words, '\n    const vnrPartBodies = new Map();', words.length);
+  if (labels) {
+    const triggerDictionary = JSON.stringify(triggers).replaceAll('<', '\\u003c');
+    insert(start, `
+  const vnrTriggerWords = new Map(${triggerDictionary});
+  let vnrTriggerList;
+  function vnrTriggerWord(key, english) {
+    return vnrTriggerWords.get(JSON.stringify([key, english])) ?? english;
+  }
+  function vnrBaseTrigger(english, key) {
+    if (vnrRuleFrames && english) vnrRuleFrames.push({ english, localized: vnrTriggerWord(key, english) });
+    return english;
+  }
+  function vnrJoinedTriggers(english, keys) {
+    if (!vnrRuleFrames || keys.length < 2 || typeof Intl.ListFormat !== 'function') return english;
+    const original = keys.map(key => TRIGGERS[key]);
+    if (original.some(word => typeof word !== 'string')) return english;
+    const localized = keys.map((key, i) => vnrTriggerWord(key, original[i]));
+    if (localized.some((word, i) => word !== original[i])) {
+      vnrTriggerList ??= new Intl.ListFormat(${JSON.stringify(locale)}, { type: 'disjunction' });
+      vnrRuleFrames.push({ english, localized: vnrTriggerList.format(localized) });
+    }
+    return english;
+  }
+  function vnrOwnTurn(english, base) {
+    if (vnrRuleFrames && english !== base) {
+      const label = vnrMatchRule(base, vnrRuleFrames).localized;
+      const localized = ${JSON.stringify(ownTurn).replaceAll('<', '\\u003c')}.replace('{arg1}', () => label);
+      vnrRuleFrames.push({ english, localized });
+    }
+    return english;
+  }
+`, start.length);
+    insert(words, '\n    const vnrPartLabels = new Map();', words.length);
+    const simple = 'var words = TRIGGERS[t] || null;';
+    insert(simple, 'vnrBaseTrigger(', 'var words = '.length);
+    insert(simple, ', t)', simple.length - 1);
+    const singleTurn = "words += ' on your turn';";
+    insert(singleTurn, '{ const vnrBase = words; ');
+    insert(singleTurn, ' vnrOwnTurn(words, vnrBase); }', singleTurn.length);
+    const joined = "if (Array.isArray(t)) return joinTriggers(t.map(function (k) { return TRIGGERS[k]; })) + (e.if && e.if.myTurn ? ' on your turn' : '');";
+    insert(joined, 'let vnrCombined;\n    ');
+    insert(joined, 'vnrOwnTurn((vnrCombined = vnrJoinedTriggers(', 'if (Array.isArray(t)) return '.length);
+    insert(joined, ', t))', joined.indexOf(' + '));
+    insert(joined, ', vnrCombined)', joined.length - 1);
+    const label = 'var lb = label(e);';
+    insert(label, 'let vnrLabel;\n      ');
+    // Use a single label calculation. The English value still determines grouping.
+    insert(label, '(vnrLabel = vnrRuleCapture(() => ', 'var lb = '.length);
+    insert(label, ')).english', label.length - 1);
+  }
   // Keep the original call and its English return. Only its display evidence goes into the side cache.
   const effect = 'var body = effectSentence(e, d);';
   insert(effect, 'let vnrBody;\n      ');
@@ -184,9 +282,14 @@ export function generatedRuleRuntimeEdits(source, passives = false) {
           localized: (previous?.english === prefix ? previous.localized : prefix) + ' ' +
             (vnrBody.english === body ? vnrBody.localized : body) });
 `, append.length);
+  if (labels) insert(append, `
+        const vnrPreviousLabel = vnrPartLabels.get(out[out.length - 1]);
+        if (vnrPreviousLabel?.localized !== vnrLabel.localized) vnrPartLabels.delete(out[out.length - 1]);
+`, append.length);
   const first = "else out.push({ label: lb, body: body, key: Array.isArray(e.on) ? e.on.join('+') : e.on === 'converted' ? 'converted:' + (e.conversion || '') : e.on, effects: [i] });";
   insert(first, '{ ', 'else '.length);
-  insert(first, '\n        vnrPartBodies.set(out[out.length - 1], vnrBody);\n      }', first.length);
+  insert(first, '\n        vnrPartBodies.set(out[out.length - 1], vnrBody);' +
+    (labels ? '\n        vnrPartLabels.set(out[out.length - 1], vnrLabel);' : '') + '\n      }', first.length);
   if (passives) {
     const passive = 'var always = d.passive ? [].concat(d.passive) : passiveWords(d).concat(auraWords(d));';
     insert(passive, 'let vnrPassive;\n    ');
@@ -196,7 +299,8 @@ export function generatedRuleRuntimeEdits(source, passives = false) {
     insert(push, ' if (vnrPassive) vnrPartBodies.set(out[out.length - 1], vnrMatchRule(w, vnrPassive.frames));',
       push.indexOf(' }); });') + ' });'.length);
   }
-  insert('return out;'+lineEnding(source)+'  }'+lineEnding(source)+lineEnding(source)+'  // One written line', 'vnrSaveRuleDisplay(d, out, vnrPartBodies);\n    ');
+  insert('return out;'+lineEnding(source)+'  }'+lineEnding(source)+lineEnding(source)+'  // One written line',
+    `vnrSaveRuleDisplay(d, out, vnrPartBodies${labels ? ', vnrPartLabels' : ''});\n    `);
   insert('return { card: card, parts: parts, lines: lines,', 'vnrRuleDisplay: vnrRuleDisplay, ', 'return { '.length);
   return edits;
 }

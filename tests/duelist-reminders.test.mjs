@@ -42,6 +42,11 @@ test('reminder projection keeps canonical words and Mechanics inserts while disp
   assert.deepEqual(reminderProjection({ name: 'When moved', trigger: 'Moves.', vnrSources: {
     trigger: { key: 'moved', kind: 'trigger' },
   } }, lookup, key => key === 'moved' ? 'On moving' : undefined), { vnrName: 'On moving', vnrText: 'Moves.' });
+  const qualified = { label: 'Once per turn: When moved', key: 'moved' };
+  assert.deepEqual(reminderProjection({ name: qualified.label, trigger: 'Moves.', vnrSources: {
+    trigger: { key: 'moved', kind: 'trigger', part: qualified },
+  } }, lookup, (_, name) => name, part => part === qualified ? 'On moving once per turn' : part.label),
+  { vnrName: 'On moving once per turn', vnrText: 'Moves.' });
   const mechanic = Object.freeze({ name: 'Shield', insert: 'Shield: ', text: 'When it loses Shield.' });
   const exact = new Map([[mechanic.text, ['trigger', 'shield']]]);
   assert.deepEqual(mechanicReminderProjection(mechanic, lookup, exact, {}),

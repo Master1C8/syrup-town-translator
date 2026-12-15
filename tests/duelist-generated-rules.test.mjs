@@ -24,13 +24,32 @@ DL.text = (function () {
     if (d.bonus) out.push(' gains ' + d.bonus + ' points.');
     return out;
   }
+  function joinTriggers(names) { return names.join(' or '); }
+  function countWords(k) {
+    var mineWords = k.turns === 1 ? null : k.turns + ' of your turns';
+    return mineWords ? 'After ' + mineWords : 'After your next turn';
+  }
+  function baseLabel(e) {
+    var t = e.on;
+    if (Array.isArray(t)) return joinTriggers(t.map(function (k) { return TRIGGERS[k]; })) + (e.if && e.if.myTurn ? ' on your turn' : '');
+    var words = TRIGGERS[t] || null;
+    if (words && e.if && e.if.myTurn && !/on your turn$/.test(words)) words += ' on your turn';
+    return words;
+  }
+  function label(e) {
+    var lb = baseLabel(e);
+    if (lb && e.once) lb = 'Once per duel: ' + lb;
+    if (lb && e.if && e.if.count) lb = countWords(e.if.count) + ': ' + lb;
+    return lb;
+  }
   function parts(d) {
     if (d.readParts) return d.readParts.parts.map(p => ({ ...p, effects: [9] }));
     if (d.words) return d.words.map(wordsPart);
     var out = [];
     var last = null;
     (d.effects || []).forEach(function (e, i) {
-      var lb = e.label;
+      var lb = label(e);
+      if (lb === null) return;
       var into = () => out[out.length - 1].effects.push(i);
       var body = effectSentence(e, d);
       if (lb === last) {
@@ -52,11 +71,26 @@ DL.text = (function () {
 })();
 `;
 
-function makeText() {
+function makeText(labels = false, qualifiedOnly = false) {
   const rows = generatedRuleBindings(fixture);
-  const target = ['{arg1} points added.', 'Pause.', '{arg1} points spent.', 'Guarded.', '{arg1} point gain.'];
-  const edits = rows.flatMap(({ row, binding }, index) => generatedRuleEdits(row, binding, [target[index]]));
-  edits.push(...generatedRuleRuntimeEdits(fixture, true));
+  const target = new Map([
+    ['Gain {arg1} points.', '{arg1} points added.'], ['Wait.', 'Pause.'], ['Pay {arg1} points.', '{arg1} points spent.'],
+    ['Protected.', 'Guarded.'], [' gains {arg1} points.', '{arg1} point gain.'],
+    ['Once per duel: {arg1}', 'Nur einmal: {arg1}'], ['{arg1}: {arg2}', '{arg2} nach {arg1}'],
+    ['After {arg1}', '{arg1} vorbei'], ['{arg1} of your turns', '{arg1} eigenen Zügen'],
+  ]);
+  const edits = rows.flatMap(({ row, binding }) => {
+    const replacement = qualifiedOnly && row.context.labelHelper ? undefined : target.get(binding.pieces[0].text);
+    if (labels && row.context.labelHelper && binding.mode === 'duelist-effect-template') {
+      return generatedRuleEdits(row, binding, [replacement ?? binding.pieces[0].text], true);
+    }
+    return replacement && !row.context.labelHelper ? generatedRuleEdits(row, binding, [replacement]) : [];
+  });
+  const triggers = [['played', 'When played', 'Beim Spielen'], ['moved', 'When moved', 'Beim Bewegen']]
+    .map(([key, english, localized]) => [JSON.stringify([key, english]), localized]);
+  edits.push(...generatedRuleRuntimeEdits(fixture, {
+    passives: true, labels, triggers: qualifiedOnly ? [] : triggers, locale: 'de', ownTurn: 'In deinem Zug: {arg1}',
+  }));
   const patched = edits.sort((a, b) => a.start - b.start).reverse().reduce((source, {start, value}) =>
     source.slice(0, start) + value + source.slice(start), fixture);
   const DL = {};
@@ -87,6 +121,14 @@ test('Duelist generated display retains a compiled part’s English, effect posi
   const granted = { ...compiled, givenBy: ['Another card'] };
   assert.equal(text.vnrRuleDisplay(card, granted), granted);
   assert.equal(text.effectSentence(card.effects[0], card), 'Gain 8 points.');
+});
+
+test('a partial trigger pack carries translated inner phrases through original outer templates', () => {
+  const text = makeText(true, true);
+  const definition = { effects: [{ do: 'add', amount: () => 1, on: 'played', once: true, if: { myTurn: true } }] };
+  const [part] = text.parts(definition);
+  assert.equal(part.label, 'Once per duel: When played on your turn');
+  assert.equal(text.vnrRuleDisplay(definition, part).label, 'Once per duel: In deinem Zug: When played');
 });
 
 test('temporary definitions localize granted rules without changing their attribution or canonical parts', () => {
@@ -121,6 +163,26 @@ test('trigger labels use the canonical key and exact text, and preserve authored
   assert.equal(displayTriggerLabel(labels, original, authored), authored);
   const otherKey = { ...original, key: 'played+moved' };
   assert.equal(displayTriggerLabel(labels, otherKey, otherKey), otherKey);
+});
+
+test('qualified and composite trigger translations compose without changing English labels or rule indexes', () => {
+  const text = makeText(true);
+  const definition = { effects: [{
+    do: 'add', amount: () => 5, on: ['played', 'moved'], once: true, if: { myTurn: true, count: { turns: 3 } },
+  }] };
+  const [part] = text.parts(definition);
+  assert.equal(part.label, 'After 3 of your turns: Once per duel: When played or When moved on your turn');
+  const shown = text.vnrRuleDisplay(definition, part);
+  assert.equal(shown.label, 'Nur einmal: In deinem Zug: Beim Spielen oder Beim Bewegen nach 3 eigenen Zügen vorbei');
+  assert.equal(shown.body, '5 points added.');
+  assert.deepEqual([...shown.effects], [0]);
+  assert.equal(shown.key, 'played+moved');
+  const authored = { ...part, label: 'Authored heading' };
+  assert.equal(text.vnrRuleDisplay(definition, authored, part).label, authored.label);
+  const single = { effects: [{ do: 'pay', amount: () => 1, on: 'played', if: { myTurn: true } }] };
+  const [singlePart] = text.parts(single);
+  assert.equal(singlePart.label, 'When played on your turn');
+  assert.equal(text.vnrRuleDisplay(single, singlePart).label, 'In deinem Zug: Beim Spielen');
 });
 
 test('Duelist generated recipes protect placeholder multiplicity and bypass nonprimitive operands', () => {

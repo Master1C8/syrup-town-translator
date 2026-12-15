@@ -54,7 +54,7 @@ export function reminderReplacement(row, binding, translated) {
   if (output !== binding.original) return [binding.key, output];
 }
 
-export function reminderProjection(reminder, lookup, triggerLabel = (_, name) => name) {
+export function reminderProjection(reminder, lookup, triggerLabel = (_, name) => name, renderTrigger = (_, name) => name) {
   const { vnrSources = {}, name } = reminder;
   const word = lookup(vnrSources.word?.kind, vnrSources.word?.key, reminder.word);
   const trigger = lookup('trigger', vnrSources.trigger?.key, reminder.trigger);
@@ -62,7 +62,8 @@ export function reminderProjection(reminder, lookup, triggerLabel = (_, name) =>
     ? lookup('word-name', vnrSources.word.key, name)
     : lookup('trigger-name', vnrSources.trigger?.key, name);
   return {
-    vnrName: heading === name && !vnrSources.word ? triggerLabel(vnrSources.trigger?.key, name) : heading,
+    vnrName: heading === name && !vnrSources.word
+      ? renderTrigger(vnrSources.trigger?.part, triggerLabel(vnrSources.trigger?.key, name)) : heading,
     vnrText: [word, trigger].filter(Boolean).join(' '),
   };
 }
@@ -130,10 +131,14 @@ export function reminderRendererEdits(cardView, creatorView, translations, entri
 `, module.length],
       [arg, ', vnrSource', 'var add = function (name, kind, text'.length],
       [assign, '\n      (byName[name].vnrSources ??= {})[kind] = vnrSource;', assign.length],
-      [trigger, ", { key: p.key, kind: 'trigger' }", trigger.length - 1],
+      [trigger, ", { key: p.key, kind: 'trigger', part: RM.triggerNames[p.key] ? null : p }", trigger.length - 1],
       [word, ", { key: w, kind: 'word' }", word.length - 1],
       [supertype, ", { key: k, kind: 'supertype' }", supertype.length - 1],
-      [projection, ', ...reminderProjection(r, vnrReminderLookup, vnrReminderTrigger)', projection.length],
+      [projection, `, ...reminderProjection(r, vnrReminderLookup, vnrReminderTrigger, function (part, heading) {
+        if (!part) return heading;
+        const rendered = DL.text.vnrRuleDisplay?.(part.vnrRuleSource ?? d, part);
+        return rendered && rendered.label !== part.label ? rendered.label : heading;
+      })`, projection.length],
       [heading, "line.dir = 'auto';\n      "],
       [heading, 'r.vnrName ?? ', "ui.el('b', '', line, ".length],
       [body, '(r.vnrText ?? ', 'var bits = '.length],

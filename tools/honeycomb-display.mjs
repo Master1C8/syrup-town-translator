@@ -29,7 +29,7 @@ function stringSpine(node) {
   if (string(node.right)) return [node.left, node.right];
 }
 
-export function messageFor(node, source) {
+export function messageFor(node, source, punctuation = false) {
   if (node.type !== 'TemplateLiteral' && !string(node) &&
       !(node.type === 'BinaryExpression' && node.operator === '+')) return;
   const staticSpans = [];
@@ -63,7 +63,7 @@ export function messageFor(node, source) {
   const text = skeleton.join('');
   const plain = staticText.join('');
   // Keep standalone keyword lines and existing marker syntax on the source path.
-  if (!/\p{L}/u.test(plain) || /[{}⟨⟩\r\n]/u.test(plain) ||
+  if ((!/\p{L}/u.test(plain) && !(punctuation && plain === ': ' && operands.length === 2)) || /[{}⟨⟩\r\n]/u.test(plain) ||
       /^\s*(?:Token|Instantly Triggers|Innate|Retain|Exhaust|Ephemeral|Overheat)\.\s*$/.test(plain)) return;
   return { text, staticSpans, operands };
 }

@@ -9,7 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
-import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, triggerRuleBindings } from './duelist-generated-rules.mjs';
+import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
@@ -261,9 +261,11 @@ const markers = new Map();
 const cardNames = new Map();
 const cardRules = [];
 const triggerRules = [];
+let duelistOwnTurn;
 const duelistReminders = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
+const generatedTriggerForms = new Set();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
@@ -287,6 +289,11 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'duelist-trigger-label') {
     const [{ text }] = validateTextParts(row, binding, translated);
     if (translated[0] !== text) triggerRules.push([JSON.stringify([row.context.key, text]), translated[0]]);
+    continue;
+  }
+  if (binding.mode === 'duelist-turn-qualifier') {
+    validateTextParts(row, binding, translated);
+    duelistOwnTurn = generatedRuleTemplate(row, binding, translated);
     continue;
   }
   if (binding.mode === 'duelist-reminder') {
@@ -323,6 +330,7 @@ for (const [id, { row, binding }] of supported) {
     if (edits.length) {
       generatedCardRules++;
       if (row.context.helper) generatedPassives++;
+      if (row.context.labelHelper) generatedTriggerForms.add(row.id);
     }
   } else if (binding.mode === 'honeycomb-effect-display') {
     validateTextParts(row, binding, translated);
@@ -368,12 +376,24 @@ if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }
-if (cardRules.length || generatedCardRules || triggerRules.length) {
-  const ruleOptions = { generated: Boolean(generatedCardRules), triggers: triggerRules };
+const generatedLabels = Boolean(generatedTriggerForms.size || triggerRules.length || duelistOwnTurn !== undefined);
+const generatedDuelistDisplay = Boolean(generatedCardRules || generatedLabels);
+if (cardRules.length || generatedDuelistDisplay) {
+  const ruleOptions = { generated: generatedDuelistDisplay, triggers: triggerRules };
   addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, ruleOptions));
 }
-if (generatedCardRules) addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource, Boolean(generatedPassives)));
-if (duelistReminders.length || triggerRules.length) {
+if (generatedDuelistDisplay) {
+  addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource,
+    { passives: Boolean(generatedPassives), labels: generatedLabels, triggers: triggerRules, locale, ownTurn: duelistOwnTurn }));
+}
+if (generatedLabels) {
+  // A partial pack still carries translated inner labels through original outer templates.
+  for (const { row, binding } of supported.values()) {
+    if (!row.context.labelHelper || binding.mode !== 'duelist-effect-template' || generatedTriggerForms.has(row.id)) continue;
+    addRendererEdits(duelistText, generatedRuleEdits(row, binding, [binding.pieces[0].text], true));
+  }
+}
+if (duelistReminders.length || generatedLabels) {
   const hooks = reminderRendererEdits(readSource(duelistCardView), readSource(duelistCreatorView),
     duelistReminders, duelistReminderBindings, triggerRules);
   addRendererEdits(duelistCardView, hooks.card);
@@ -430,6 +450,8 @@ const receipt = {
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
   ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),
   ...(triggerRules.length && { cardDisplayTriggers: triggerRules.length }),
+  ...((generatedTriggerForms.size || duelistOwnTurn !== undefined) &&
+    { cardDisplayTriggerForms: generatedTriggerForms.size + Number(duelistOwnTurn !== undefined) }),
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
