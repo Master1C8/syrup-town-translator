@@ -1937,6 +1937,30 @@
         {"id":"honeycomb-card-name:priestPreciousFlock:18fc5638ff1ad380a95b","text":["Драгоценная паства"]},
         {"id":"honeycomb-card-name:priestPreciousFlock:cad83d91b96f795f52f6","text":["Драгоценная паства"]}
       ]
+    },
+    {
+      "id": "scene-player-grammar-compounds",
+      "sourceFamily": "syrup-scene-language",
+      "scope": "Twelve original dialogue lines where a stock player substitution is joined to another word or suffix.",
+      "decision": "Keep the full original compound within a display grammar slot. Use paired Russian agreement for Sorbet’s forms of address, the excited run-on repetition, the reflexive phrases and Marlow’s forms of address. The achievement and date option have separate existing display bindings.",
+      "checks": [
+        "All compound source letters and markers remain in their original order. The game performs its original prefix replacement before display, and the Russian renderer selects the saved player form.",
+        "The rapid repetition remains a single protected span. The ordinary scene directions and the unnamed actor labels remain outside the replaced prose."
+      ],
+      "entries": [
+        {"id":"scripts/characters/fashionista.js@66015:66065:scene-dialogue","forms":{"masc":{"text":["Получается~!"," теряет контроль над","~!"],"grammar":["Он","собой"]},"fem":{"text":["Получается~!"," теряет контроль над","~!"],"grammar":["Она","собой"]}}},
+        {"id":"scripts/characters/foxf.js@89074:89122:scene-dialogue","forms":{"masc":{"text":[" уже~!"," уже"," уже","~"],"grammar":["Он","Он","он","онужеонужеонуже"]},"fem":{"text":[" уже~!"," уже"," уже","~"],"grammar":["Она","Она","она","онаужеонаужеонауже"]}}},
+        {"id":"scripts/characters/mesu.js@42481:42503:scene-dialogue","forms":{"masc":{"text":["СИЛЬНЕЕ,","~","!!!"],"grammar":["ПАПОЧКА-А-А"]},"fem":{"text":["СИЛЬНЕЕ,","~","!!!"],"grammar":["МАМОЧКА-А-А"]}}},
+        {"id":"scripts/characters/mesu.js@74008:74090:scene-dialogue","forms":{"masc":{"text":["Ну так что,",", чего ты хочешь от нас? Мы же"," твоей мечты."],"grammar":["парни"]},"fem":{"text":["Ну так что,",", чего ты хочешь от нас? Мы же"," твоей мечты."],"grammar":["девушки"]}}},
+        {"id":"scripts/characters/nun.js@42614:42894:scene-dialogue","forms":{"masc":{"text":["Хм, запах"," пота уже бы выветрился. А ещё я забыла сказать"," про лучший способ убрать пятна спермы. Я их просто слизываю. Так что"," вполне мог сам прибрать за",".","Но пыль в основном состоит из отмерших клеток человеческой кожи. Так что если"," тут"," хоть немного потрудился…"],"grammar":["его","ему","он","собой","он","сам"]},"fem":{"text":["Хм, запах"," пота уже бы выветрился. А ещё я забыла сказать"," про лучший способ убрать пятна спермы. Я их просто слизываю. Так что"," вполне могла сама прибрать за",".","Но пыль в основном состоит из отмерших клеток человеческой кожи. Так что если"," тут"," хоть немного потрудилась…"],"grammar":["её","ей","она","собой","она","сама"]}}},
+        {"id":"scripts/characters/wolf.js@7734:7786:scene-dialogue","forms":{"masc":{"text":["Ха-ха, как же это странно!","Слушай, хочешь быть моим","?"],"grammar":["парнем"]},"fem":{"text":["Ха-ха, как же это странно!","Слушай, хочешь быть моей","?"],"grammar":["девушкой"]}}},
+        {"id":"scripts/characters/wolf.js@8866:8896:scene-dialogue","forms":{"masc":{"text":["Конечно! Я буду твоим","."],"grammar":["парнем"]},"fem":{"text":["Конечно! Я буду твоей","."],"grammar":["девушкой"]}}},
+        {"id":"scripts/characters/wolf.js@9738:9920:scene-dialogue","forms":{"masc":{"text":["Скажи, что обычно делают девушки, чтобы радовать свою пару? А точнее, чем на свиданиях занимаются"," и девушка?"],"grammar":["парень"]},"fem":{"text":["Скажи, что обычно делают девушки, чтобы радовать свою пару? А точнее, чем на свиданиях занимаются"," и девушка?"],"grammar":["девушка"]}}},
+        {"id":"scripts/characters/wolf.js@15675:15860:scene-dialogue","forms":{"masc":{"text":["Прощаешь меня? Ох, какой ты хороший","! Дай мне загладить вину. Я купила у неё кое-какие приспособления, чтобы награда вышла, ну… по-настоящему приятной."],"grammar":["парень"]},"fem":{"text":["Прощаешь меня? Ох, какая ты хорошая","! Дай мне загладить вину. Я купила у неё кое-какие приспособления, чтобы награда вышла, ну… по-настоящему приятной."],"grammar":["девушка"]}}},
+        {"id":"scripts/characters/wolf.js@62841:62894:scene-dialogue","forms":{"masc":{"text":["Чистый вкус члена моего","~!"],"grammar":["парня-человека"]},"fem":{"text":["Чистый вкус члена моей","~!"],"grammar":["девушки-человека"]}}},
+        {"id":"scripts/characters/wolf.js@76865:76940:scene-dialogue","forms":{"masc":{"text":["Ни за что~!","Раз ты мой",", на романтику всегда надо находить время~!"],"grammar":["парень"]},"fem":{"text":["Ни за что~!","Раз ты моя",", на романтику всегда надо находить время~!"],"grammar":["девушка"]}}},
+        {"id":"scripts/characters/wolf.js@84715:84864:scene-dialogue","forms":{"masc":{"text":["«О-о, дорогой, я буду рада любому подарку от моего единственного","!","Но я бы","никогда"," не упустила возможности стать к тебе ближе~","»"],"grammar":["парня"]},"fem":{"text":["«О-о, дорогая, я буду рада любому подарку от моей единственной","!","Но я бы","никогда"," не упустила возможности стать к тебе ближе~","»"],"grammar":["девушки"]}}}
+      ]
     }
   ]
 }

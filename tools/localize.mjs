@@ -909,27 +909,50 @@ for (const row of [...playerRows, ...uncertainRows]) {
   ranges.push(protectedRow);
   protectedMarkup.set(row.path, ranges);
 }
-for (const [path, rows] of protectedMarkup) {
-  protectedByPath.set(path, mergedRanges([...(protectedByPath.get(path) ?? []), ...rows]));
-}
 const playerGrammar = new Set([...sceneCodenames(readSource(sceneRenderer))].filter(token => token.startsWith('*')));
+// The original renderer replaces these prefixes without requiring a word boundary.
+const compoundGrammar = new Map([
+  ['*boyfriend', '*boy'], ['*boys', '*boy'], ['*himself', '*him'], ['*heis*heis*heis', '*he'], ['*DADDYYYY', '*DADDY'],
+].filter(([, prefix]) => playerGrammar.has(prefix)));
+const compoundPattern = /(\*(?:boyfriend|boys|himself|heis\*heis\*heis|DADDYYYY)\b)/u;
+const compoundControls = new Set();
 for (const { row, binding } of supported.values()) {
   if (!sceneAllowsPlayerForms(row, binding)) continue;
   const original = readSource(row.path);
+  if (row.path !== duelistTutorialSource) {
+    binding.pieces = binding.pieces.flatMap(piece => {
+      if (piece.fixed !== undefined || !compoundPattern.test(piece.text)) return [piece];
+      return piece.text.split(compoundPattern).map(part => compoundGrammar.has(part) ? { fixed: part } : { text: part });
+    });
+  }
   const tokens = [];
   let start = row.start;
   for (const [piece, { fixed, text }] of binding.pieces.entries()) {
     const end = start + (fixed ?? text).length;
-    if (playerGrammar.has(fixed)) {
+    const compound = compoundGrammar.get(fixed);
+    if (playerGrammar.has(fixed) || compound) {
       const before = start > row.start ? original[start - 1] : '';
       const after = end < row.end ? original[end] : '';
-      const pronoun = row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is)$/u.test(fixed) && /[ .']/u.test(after) &&
+      const pronoun = row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is|imself)$/u.test(fixed) && /[ .']/u.test(after) &&
         (fixed.startsWith('*H') || before === ' ');
       tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
+      const id = `player-compound:${row.path}:${start}`;
+      if (compound && !compoundControls.has(id)) {
+        compoundControls.add(id);
+        const protectedRow = { id, path: row.path, start, end, raw: original.slice(start, end),
+          role: 'preserve-exactly', reason: 'stock-player-grammar-compound' };
+        protectedRows.push(protectedRow);
+        const ranges = protectedMarkup.get(row.path) ?? [];
+        ranges.push(protectedRow);
+        protectedMarkup.set(row.path, ranges);
+      }
     }
     start = end;
   }
   if (tokens.length) binding.playerFormTokens = tokens;
+}
+for (const [path, rows] of protectedMarkup) {
+  protectedByPath.set(path, mergedRanges([...(protectedByPath.get(path) ?? []), ...rows]));
 }
 const unresolved = uncertainRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id)).length;
 const excluded = {};
