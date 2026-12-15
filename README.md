@@ -348,6 +348,14 @@ The same 81 character and enemy entries supply battle stage and portrait labels,
 
 Both editions verified the 81-entry name pack and the 8,319-entry combined pack. The desktop combined pack again included 22 texture replacements. The catalog matched the previous revision exactly. A static comparison confirmed that the canonical entity lookup, bestiary ordering and gallery page records retained their original implementations. In-game display and progression checks remain pending.
 
+### Honeycomb enemy intent conditions
+
+The catalog adds 62 `honeycomb-intent-rule:` templates for common enemy intent conditions, including statuses, position, past moves, health and Lust thresholds, and selected turn and enemy counts. Name slots reuse the matching entity, status and card aliases. Quantities and joined clauses use the pack locale. A nested conjunction inside a disjunction, or vice versa, retains visible grouping.
+
+The game still checks which move can be used and supplies the original rule, first-turn classification and timing limits. The overlay supplies a localized clause inside the existing priority or conditional tooltip. That clause uses one template per supported branch and leaves the original English clause visible when the pack is missing a required entry or the condition has an unsupported shape. Tag and enemy-kind conditions, filtered counts and other comparisons remain under review.
+
+Both editions verified the 62-entry intent pack and an 8,382-entry combined pack. The desktop build included 24 texture replacements. Static comparison confirmed exact equality of enemy definitions, AI move selection and the five original intent-rule blocks. Full-catalog no-op packs emitted zero files. Packs with duplicated placeholders or stale catalogs failed before output. The bestiary and combat tooltip flows remain unverified in-game.
+
 ### Honeycomb grouped card effects
 
 The catalog contains seven grouped sentence and list-item templates, 66 target phrases scoped to the acting side, and 22 debuff names. Group templates expose named slots for the original damage, effects list and target. The game decides when consecutive effects share a target and keeps the original grouping count. The adapter formats the card display and the selected previews below using the original live amounts, temporary status flags and target wording. The original amount markers survive for the existing highlight renderer.
@@ -423,8 +431,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,064 | 3,753 | 46,491 |
-| Web v14 source snapshot | 22,076 | 3,755 | 46,454 |
+| Desktop v14 archive source snapshot | 22,126 | 3,753 | 46,491 |
+| Web v14 source snapshot | 22,138 | 3,755 | 46,454 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

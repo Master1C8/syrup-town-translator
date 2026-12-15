@@ -20,6 +20,7 @@ import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } from './honeycomb-statuses.mjs';
 import { forecastBindings, forecastDisplayEdits, forecastReplacement } from './honeycomb-forecast.mjs';
+import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleReplacement } from './honeycomb-intent-rules.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
@@ -141,6 +142,8 @@ const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuse
 protectedRows.push(honeycombStatusDisplay.preserved);
 const honeycombForecast = forecastBindings(readSource);
 protectedRows.push(...honeycombForecast.preserved);
+const honeycombIntent = intentRuleBindings(readSource(honeycombEnemyRules));
+protectedRows.push(...honeycombIntent.preserved);
 const honeycombTargetDisplay = targetDisplayBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombTargetDisplay.preserved);
 const honeycombAimDisplay = aimDisplayBindings(readSource(honeycombAim));
@@ -463,6 +466,7 @@ for (const { row, binding } of honeycombStatusDisplay.entries) {
   for (const { start, end } of binding.staticSpans) statusSpans.set(`${start}:${end}`, row.id);
 }
 honeycombTextSpans.set(honeycombStatuses, statusSpans);
+for (const { row, binding } of honeycombIntent.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of honeycombForecast.entries) {
   supported.set(row.id, { row, binding });
   const spans = honeycombTextSpans.get(row.path) ?? new Map();
@@ -721,9 +725,16 @@ const honeycombTargetPhrases = [];
 const honeycombAimMessages = [];
 const honeycombStatusMessages = [];
 const honeycombForecastLabels = [];
+const honeycombIntentLabels = [];
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'honeycomb-intent-rule') {
+    validateTextParts(row, binding, translated);
+    const replacement = intentRuleReplacement(row, binding, translated[0]);
+    if (replacement) honeycombIntentLabels.push(replacement);
+    continue;
+  }
   if (binding.mode === 'honeycomb-forecast') {
     validateTextParts(row, binding, translated);
     const replacement = forecastReplacement(row, binding, translated[0]);
@@ -1012,6 +1023,9 @@ if (localizedStatusNames) {
     addRendererEdits(path, edits);
   }
 }
+if (honeycombIntentLabels.length) {
+  addRendererEdits(honeycombEnemyRules, intentRuleEdits(readSource(honeycombEnemyRules), honeycombIntentLabels, locale));
+}
 if (localizedStatusNames || honeycombNames.length || honeycombForecastLabels.length ||
     previewKinds.has('entity-name') || previewKinds.has('ability-name')) {
   for (const [path, edits] of forecastDisplayEdits(readSource, honeycombForecastLabels)) addRendererEdits(path, edits);
@@ -1163,6 +1177,7 @@ const receipt = {
   ...(honeycombAimMessages.length && { honeycombAimMessages: honeycombAimMessages.length }),
   ...(honeycombStatusMessages.length && { honeycombStatusMessages: honeycombStatusMessages.length }),
   ...(honeycombForecastLabels.length && { honeycombForecastLabels: honeycombForecastLabels.length }),
+  ...(honeycombIntentLabels.length && { honeycombIntentLabels: honeycombIntentLabels.length }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
   ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),
