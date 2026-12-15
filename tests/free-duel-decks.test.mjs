@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { calendarSeries, freeDuelDeckBindings, freeDuelDeckEdits } from '../tools/free-duel-decks.mjs';
+import { calendarSeries, deckBrowserEdits, freeDuelDeckBindings, freeDuelDeckEdits } from '../tools/free-duel-decks.mjs';
+import { duelistDeckSaveSpans, duelistUiBindings } from '../tools/duelist-display.mjs';
 
 test('stock deck bindings follow source precedence and leave custom names and deck keys intact', () => {
   const sources = new Map([
@@ -46,4 +47,43 @@ test('stock deck bindings follow source precedence and leave custom names and de
   deck.name = 'Overridden name';
   assert.equal(output(deck).name, 'Overridden name');
   assert.equal(deck.blurb, 'Starter deck');
+});
+
+test('standalone deck browser aliases affect only the prebuilt display record', () => {
+  const source = `DL.ui.screens.decks = (function () {
+    return { find: function (ref) {
+      if (ref === 'mine:1') return {ref, name: 'My deck'};
+      var p = DL.decks.prebuilt().find(entry => entry.ref === ref);
+      return p ? { ref: ref, mine: false, name: p.name, cards: p.cards, blurb: p.blurb, pre: p } : null;
+    }};
+  })();`;
+  const labels = [
+    [JSON.stringify(['pre:wind', 'name', 'Wind']), 'ريح'],
+    [JSON.stringify(['pre:wind', 'blurb', 'Uses wind']), 'الوصف'],
+  ];
+  const edits = deckBrowserEdits(source, labels).toSorted((a, b) => b.start - a.start);
+  const patched = edits.reduce((code, { start, end, value }) => code.slice(0, start) + value + code.slice(end), source);
+  const deck = { ref: 'pre:wind', name: 'Wind', blurb: 'Uses wind', cards: { wind: 2 } };
+  const DL = { decks: { prebuilt: () => [deck] }, ui: { screens: {} } };
+  const browser = runInNewContext(patched + '\nDL.ui.screens.decks', { DL });
+  const view = browser.find('pre:wind');
+  assert.equal(view.name, 'ريح');
+  assert.equal(view.blurb, 'الوصف');
+  assert.equal(view.ref, deck.ref);
+  assert.equal(view.pre, deck);
+  assert.equal(view.cards, deck.cards);
+  assert.equal(deck.name, 'Wind');
+  assert.equal(browser.find('mine:1').name, 'My deck');
+  deck.mod = 'example';
+  assert.equal(browser.find('pre:wind').name, 'Wind');
+  delete deck.mod;
+  deck.name = 'Alternate wind';
+  assert.equal(browser.find('pre:wind').name, 'Alternate wind');
+});
+
+test('visible deck dictionary entries exclude saved default names', () => {
+  const source = `DL.S = {decks: {title: 'Decks', starter: 'Starter', folderName: 'Folder {n}', count: '{n} decks'}};`;
+  assert.deepEqual([...duelistUiBindings(source)].map(({ row }) => row.context.key), ['decks.title', 'decks.count']);
+  assert.deepEqual([...duelistDeckSaveSpans(source)].map(span => source.slice(...span.split(':').map(Number))),
+    ['Starter', 'Folder {n}']);
 });

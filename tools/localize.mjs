@@ -15,7 +15,7 @@ import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombSta
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
-import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
+import { duelistDeckSaveSpans, duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
@@ -29,7 +29,7 @@ import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } fro
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
 import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
-import { freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
+import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -108,6 +108,8 @@ for (const path of sourceFiles.keys()) {
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
 const freeDuelDecks = freeDuelDeckBindings(readSource);
+const browserDecks = deckBrowserBindings(readSource, freeDuelDecks);
+const deckSaveSpans = duelistDeckSaveSpans(readSource(duelistStrings));
 const freeDuelDeckSpans = new Map();
 for (const { row } of freeDuelDecks.entries) {
   const key = `${row.path}:${row.start}:${row.end}`;
@@ -115,6 +117,11 @@ for (const { row } of freeDuelDecks.entries) {
   freeDuelDeckSpans.set(key, row.id);
   protectedRows.push({ ...row, id: `${row.id}:canonical`, raw: readSource(row.path).slice(row.start, row.end),
     role: 'preserve-exactly', reason: 'canonical-free-duel-deck-copy' });
+}
+for (const { path, start, end, bindingId } of browserDecks.duplicateSpans) {
+  freeDuelDeckSpans.set(`${path}:${start}:${end}`, bindingId);
+  protectedRows.push({ path, start, end, id: `prebuilt-deck-copy:${path}:${start}`,
+    raw: readSource(path).slice(start, end), role: 'preserve-exactly', reason: 'canonical-browser-deck-copy' });
 }
 const freeDuelFormats = calendarMenuFormats(calendarHost, readSource(calendarHost));
 for (const span of freeDuelFormats.spans) {
@@ -195,6 +202,8 @@ for (const row of loadRows('needs-review.jsonl')) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-mailbox-table' });
   } else if (row.path === calendarHost && freeDuelFormats.spans.some(format => format.start <= row.start && row.end <= format.end)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-free-duel-format' });
+  } else if (row.path === duelistStrings && deckSaveSpans.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-save-template' });
   } else {
     uncertainRows.push(row);
   }
@@ -518,6 +527,7 @@ const markers = new Map();
 let localizedDeckDeletion = false;
 const localizedDeckFormats = [];
 const localizedDeckCopy = [];
+const localizedBrowserDeckCopy = [];
 const deckCards = new Map();
 for (const [key, code] of freeDuelDecks.inheritedCards) {
   const related = deckCards.get(code) ?? [];
@@ -559,6 +569,8 @@ for (const [id, { row, binding }] of supported) {
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) {
       localizedDeckCopy.push([JSON.stringify([binding.key, binding.field, original.text]), translated[0].trim()]);
+      const browserKey = browserDecks.links.get(row.id);
+      if (browserKey) localizedBrowserDeckCopy.push([browserKey, translated[0].trim()]);
     }
     continue;
   }
@@ -568,6 +580,9 @@ for (const [id, { row, binding }] of supported) {
       const label = translated[0].trim();
       cardNames.set(binding.code, label);
       for (const key of deckCards.get(binding.code) ?? []) localizedDeckCopy.push([JSON.stringify([key, 'name', original.text]), label]);
+      for (const [ref, code] of browserDecks.inheritedCards) {
+        if (code === binding.code) localizedBrowserDeckCopy.push([JSON.stringify([ref, 'name', original.text]), label]);
+      }
     }
     continue;
   }
@@ -759,6 +774,9 @@ if (localizedDeckFormats.length) {
 if (localizedDeckCopy.length) {
   addRendererEdits(calendarHost, freeDuelDeckEdits(readSource(calendarHost), localizedDeckCopy));
 }
+if (localizedBrowserDeckCopy.length) {
+  addRendererEdits(deckBrowser, deckBrowserEdits(readSource(deckBrowser), localizedBrowserDeckCopy));
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -826,6 +844,7 @@ const receipt = {
   ...(alternateSpeakerLabels.length && { speakerLabels: alternateSpeakerLabels.length }),
   ...(localizedDeckFormats.length && { freeDuelFormats: localizedDeckFormats.length }),
   ...(localizedDeckCopy.length && { freeDuelDeckLabels: localizedDeckCopy.length }),
+  ...(localizedBrowserDeckCopy.length && { browserDeckLabels: localizedBrowserDeckCopy.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

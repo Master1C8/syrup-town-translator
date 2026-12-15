@@ -4,7 +4,8 @@ export const duelistStrings = 'scripts/misc/duelist/engine/js/core/strings.js';
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
-const displayGroups = new Set(['log', 'facesCompare', 'helpPhone']);
+const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks']);
+const deckSaveStrings = new Set(['starter', 'creatorFolder', 'deckName', 'folderName', 'copyName']);
 const displayLabels = new Set([
   'loadScreen', 'handWarn', 'handFullWarn', 'yourTurn', 'enemyTurn', 'win', 'lose', 'draw',
   'originalStats', 'replayButton', 'replayLost', 'replayDone', 'replayBad', 'saveReplay',
@@ -13,7 +14,7 @@ const displayLabels = new Set([
 
 export const messageSlots = text => [...text.matchAll(/\{\w+\}/g)].map(match => match[0]).sort();
 
-export function* duelistUiBindings(source) {
+function uiDictionary(source) {
   const dictionaries = parseScript(source).body.map(statement => statement.expression).filter(expression =>
     expression?.type === 'AssignmentExpression' && expression.operator === '=' &&
     expression.left.type === 'MemberExpression' && !expression.left.computed &&
@@ -22,6 +23,16 @@ export function* duelistUiBindings(source) {
   if (dictionaries.length !== 1 || dictionaries[0].right.type !== 'ObjectExpression') {
     throw new Error('Unexpected Duelist UI dictionary');
   }
+  return dictionaries[0].right;
+}
+
+export function duelistDeckSaveSpans(source) {
+  const decks = uiDictionary(source).properties.find(property => (property.key?.name ?? property.key?.value) === 'decks');
+  return new Set(decks?.value.properties.filter(property => deckSaveStrings.has(property.key?.name ?? property.key?.value))
+    .map(property => `${property.value.start + 1}:${property.value.end - 1}`) ?? []);
+}
+
+export function* duelistUiBindings(source) {
   const ids = new Set();
   function* visit(object, path) {
     for (const property of object.properties) {
@@ -30,6 +41,7 @@ export function* duelistUiBindings(source) {
       const value = property.value;
       const parts = [...path, key];
       if (!path.length && !displayGroups.has(key) && !displayLabels.has(key)) continue;
+      if (path.length === 1 && path[0] === 'decks' && deckSaveStrings.has(key)) continue;
       if (value.type === 'ObjectExpression') yield* visit(value, parts);
       if (value.type !== 'Literal' || typeof value.value !== 'string' || !value.value.trim()) continue;
       const id = `duelist-ui:${parts.join('.')}`;
@@ -44,5 +56,5 @@ export function* duelistUiBindings(source) {
       };
     }
   }
-  yield* visit(dictionaries[0].right, []);
+  yield* visit(uiDictionary(source), []);
 }
