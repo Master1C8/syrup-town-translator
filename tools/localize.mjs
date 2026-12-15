@@ -30,6 +30,7 @@ import { honeycombVariantBindings, honeycombVariantReplacement } from './honeyco
 import { honeycombDescriptorControls } from './honeycomb-descriptor-controls.mjs';
 import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
 import { honeycombListBindings, honeycombListEdits, honeycombListReplacement } from './honeycomb-lists.mjs';
+import { honeycombKeywordEdits, honeycombKeywordLines, honeycombKeywordReplacement, keywordTooltip } from './honeycomb-keyword-lines.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -284,6 +285,13 @@ const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extracte
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
+const honeycombHeadings = honeycombKeywordLines(readSource(honeycombCards), readSource(honeycombEffects));
+for (const { row, binding } of honeycombHeadings) {
+  for (const { path, start, end } of binding.staticSpans) protectedRows.push({
+    id: `${row.id}:canonical:${path}:${start}`, path, start, end, raw: readSource(path).slice(start, end),
+    role: 'preserve-exactly', reason: 'canonical-honeycomb-keyword-heading',
+  });
+}
 const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
 const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
@@ -491,6 +499,14 @@ for (const { row, binding } of [...honeycombDescriptionBindings(readSource(honey
   for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
 }
 const honeycombTextSpans = new Map();
+for (const entry of honeycombHeadings) {
+  supported.set(entry.row.id, entry);
+  for (const { path, start, end } of entry.binding.staticSpans) {
+    const spans = path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(path) ?? new Map();
+    spans.set(`${start}:${end}`, entry.row.id);
+    if (path !== honeycombEffects) honeycombTextSpans.set(path, spans);
+  }
+}
 const compoundGrammarSpans = new Set(compoundHoneycomb.entries.filter(({ binding }) => binding.mode === 'honeycomb-condition-grammar')
   .map(({ row }) => `${row.start}:${row.end}`));
 for (const { row, binding } of [
@@ -527,7 +543,7 @@ for (const entry of [...supplementalHoneycomb, ...honeycombVariants.entries, ...
 }
 const authoredCodes = new Set();
 for (const path of authoredTables.keys()) {
-  const spans = new Map();
+  const spans = honeycombTextSpans.get(path) ?? new Map();
   for (const { row, binding } of authoredCardBindings(path, readSource(path), keywords, authoredCodes)) {
     if (supported.has(row.id)) throw new Error(`Duplicate Honeycomb card binding: ${row.id}`);
     supported.set(row.id, { row, binding });
@@ -809,6 +825,7 @@ let honeycombValues = 0;
 let honeycombSubjects = 0;
 let honeycombFragments = 0;
 const honeycombLists = [];
+const honeycombHeadingLabels = [];
 const honeycombUnits = [];
 let honeycombConditions = 0;
 const conditionWordOverrides = [];
@@ -842,6 +859,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   const variants = localizedHoneycombVariants.get(id);
   if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];
+  if (binding.mode === 'honeycomb-keyword-heading') {
+    validateTextParts(row, binding, translated);
+    const replacement = honeycombKeywordReplacement(row, binding, translated[0]);
+    if (replacement) honeycombHeadingLabels.push(replacement);
+    continue;
+  }
   if (binding.mode === 'honeycomb-description-list') {
     validateTextParts(row, binding, translated);
     const replacement = honeycombListReplacement(row, binding, translated[0]);
@@ -1143,6 +1166,11 @@ if (honeycombUnits.length || honeycombSubjects) {
   addRendererEdits(honeycombEffects, honeycombVocabularyEdits(readSource(honeycombEffects), honeycombUnits, honeycombSubjects));
 }
 if (honeycombLists.length) addRendererEdits(honeycombEffects, honeycombListEdits(readSource(honeycombEffects), honeycombLists, locale));
+if (honeycombHeadingLabels.length) {
+  const { cards, tooltip } = honeycombKeywordEdits(readSource(honeycombCards), readSource(keywordTooltip), honeycombHeadingLabels);
+  addRendererEdits(honeycombCards, cards);
+  addRendererEdits(keywordTooltip, tooltip);
+}
 if (localizedConditions) {
   for (const [path, edits] of conditionDisplayEdits(readSource, conditionWordOverrides)) addRendererEdits(path, edits);
   addRendererEdits(honeycombEffects, compoundConditionEdits(readSource(honeycombEffects), conditionListOverrides, conditionGrammarOverrides, locale));

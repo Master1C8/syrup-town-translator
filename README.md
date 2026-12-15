@@ -362,6 +362,10 @@ Another 26 entries cover mathematical ranges and fallbacks, temporary-health for
 
 Both editions verified the focused pack and the 8,722-entry combined overlay, including 24 desktop texture replacements. The focused audit preserved the whitespace cleanup calls and all 275 resolver and predicate functions byte for byte. Full-catalog no-op packs emitted zero game files. An unknown placeholder and a stale catalog were rejected before output. In-game formula layout remains unverified.
 
+The final three generated-description fragments map to the gold-only chest sentence, the overheated-card list, and the Exhaust keyword heading. The catalog adds seven `honeycomb-keyword-line:` labels. A card's first keyword line is localized after the stock formatter has sorted and highlighted the English terms. The tooltip heading uses the same label when both the keyword ID and original name match. The stock keyword names, card text, and keyword discovery logic remain intact.
+
+Both editions verified the nine-entry focused pack and the 8,731-entry combined overlay, including 24 desktop texture replacements. The generated-description category now has zero unresolved source rows. Full-catalog no-op packs emitted zero game files, and packs containing injected heading markup or a stale catalog were rejected before output. This closes that inventory category. The other text and asset categories and in-game rendering still require verification.
+
 ### Honeycomb value and target wording
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.

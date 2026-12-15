@@ -20,6 +20,7 @@ const embeddedVariants = new Map([
   ['honeycomb-effect:stealCard:1', [1, 'discard pile.', 'draw pile.', 'discard', 'draw']],
   ['honeycomb-effect:loseMaxHealth:1', [2, ' for the rest of the run.', '.', 'run', 'default']],
   ['honeycomb-effect:addRandomPoolCard:1', [2, '. It has Exhaust.', '.', 'exhaust', 'default']],
+  ['honeycomb-effect:takeChest:2', [2, '.', '" and " + relic.name + "."', 'gold-only', null]],
   ['honeycomb-value:eventTimesSeen:describe:1', [1, ' this run', '', 'run', 'default']],
   ['honeycomb-condition:atRank:describe:1', [2, 'back', 'front', 'back', 'front']],
   ['honeycomb-condition:atRank:describe:2', [3, 'back', 'front', 'back', 'front']],
@@ -37,13 +38,16 @@ export function honeycombVariantBindings(supported, source) {
     if (!operand) throw new Error('Missing Honeycomb variant descriptor: ' + parent);
     const { expression, start } = operand;
     const node = parse(expression, { ecmaVersion: 'latest' }).body[0]?.expression;
+    const actualAlternate = node?.alternate && (falseKey === null
+      ? expression.slice(node.alternate.start, node.alternate.end) : node.alternate.value);
     if (node?.type !== 'ConditionalExpression' || node.consequent.value !== consequent ||
-        node.alternate.value !== alternate || node.end !== expression.length) {
+        actualAlternate !== alternate || node.end !== expression.length) {
       throw new Error('Unexpected Honeycomb variant selector: ' + parent);
     }
     const token = '{arg' + slot + '}';
     const placeholders = descriptor.binding.placeholders.filter(key => key !== token);
     for (const [branch, key] of [[node.consequent, trueKey], [node.alternate, falseKey]]) {
+      if (key === null) continue;
       const span = { start: start + branch.start + 1, end: start + branch.end - 1 };
       const original = descriptor.binding.pieces[0].text.replace(token, () => branch.value);
       const row = { ...descriptor.row, ...span, id: parent + ':variant:' + key,

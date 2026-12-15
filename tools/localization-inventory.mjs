@@ -16,7 +16,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
     const status = bindingId ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
     if (bindingId) {
       if (recordedBindings.has(bindingId) &&
-          !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list',
+          !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list', 'honeycomb-keyword-heading',
             'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'duelist-card-rule',
             'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier',
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',

@@ -70,6 +70,20 @@ export function honeycombListBindings(source) {
     if (word === 'and') spans.push({ start: separatorAt + 1, end: separatorAt + 3 });
     entries.push(entry(word, 'summonEnemy', type, ' ' + word + ' ', node, spans, null, true));
   }
+  const overheat = [];
+  simple(descriptor(tables.get('conditionArray'), 'cardsOverheated'), {
+    CallExpression(part) {
+      if (source.slice(part.start, part.end) ===
+          'honeycomb.describeCardFilter({ cardIndexArray: condition.cardIndexArray }, 1).replace(/ or /g, ", ")') {
+        overheat.push(part);
+      }
+    },
+  });
+  if (overheat.length !== 1) throw new Error('Unexpected Honeycomb overheat list renderer');
+  const [call] = overheat;
+  const overheated = entry('cards', 'cardsOverheated', 'unit', ', ', call, [span(call.arguments[1])], call.callee.object);
+  overheated.binding.split = ' or ';
+  entries.push(overheated);
   return entries;
 }
 
@@ -133,12 +147,15 @@ export function honeycombListEdits(source, replacements, locale) {
       continue;
     }
     const { receiver } = binding;
+    const items = binding.split
+      ? 'typeof vnrHcListItems === "string" ? vnrHcListItems.split(' + JSON.stringify(binding.split) + ') : null'
+      : 'vnrHcListItems';
     edits.push({ start: row.start, end: row.start, order: 1,
       value: '(() => { let vnrHcListItems; const vnrHcListEnglish = ' },
     { start: receiver.start, end: receiver.start, order: 2, value: '(vnrHcListItems = ' },
     { start: receiver.end, end: receiver.end, order: -2, value: ')' },
     { start: row.end, end: row.end, order: -1,
-      value: '; return vnrHcList(vnrHcListEnglish, vnrHcListItems, ' + JSON.stringify(row.id) + '); })()' });
+      value: '; return vnrHcList(vnrHcListEnglish, ' + items + ', ' + JSON.stringify(row.id) + '); })()' });
   }
   if (grouped.length) {
     const [row] = grouped;
@@ -153,6 +170,7 @@ const vnrHcLists = new Map(${JSON.stringify(settings).replaceAll('<', '\\u003c')
 const vnrHcListFormatters = typeof Intl.ListFormat === 'function' ? {
   conjunction: new Intl.ListFormat(${JSON.stringify(locale)}, { type: 'conjunction' }),
   disjunction: new Intl.ListFormat(${JSON.stringify(locale)}, { type: 'disjunction' }),
+  unit: new Intl.ListFormat(${JSON.stringify(locale)}, { type: 'unit' }),
 } : {};
 function vnrHcList(original, items, key) {
   const settings = vnrHcLists.get(key);
