@@ -17,12 +17,17 @@ const promptLibraries = new Set([
   'cleaningDB.js', 'clothingKeywordDB.js', 'cullDB.js', 'defaultDB.js', 'modifierKeywordDB.js', 'negativeDB.js',
   'sceneDB.js', 'singletonKeywordDB.js',
 ].map(file => `scripts/webui/libraries/${file}`));
+const promptCategoryTables = new Set(['v2PartLadder', 'v2SuffixParts', 'v2SortOrder']);
 
 export function dataControlReason(row) {
   const { argument, called, field, functionName, key, layer, variable } = row.context;
   // The adjacent classic diggy.js script replaces these globals before any gameplay consumer reads them.
   if (row.path === 'scripts/misc/test.js' && replacedDiggyTables.has(variable)) return 'superseded-diggy-table';
   if (promptLibraries.has(row.path)) return 'canonical-image-prompt-library';
+  if (row.path === 'scripts/webui/webui.js' && functionName === 'cullBulkKeywords' ||
+      row.path === 'scripts/webui/webui2.js' && (promptCategoryTables.has(variable) || functionName === 'deriveCategoryAttributes')) {
+    return 'image-prompt-category-key';
+  }
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (row.path === 'scripts/misc/duelist/engine/js/data/wording.js') return 'duelist-english-wording-checker';
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';

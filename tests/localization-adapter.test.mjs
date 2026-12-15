@@ -255,6 +255,12 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 0 } }),
     'javascript-regular-expression-source');
   assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 1 } }), undefined);
+  const prompt = (file, context) => dataControlReason({ path: `scripts/webui/${file}`, context });
+  assert.equal(prompt('webui.js', { functionName: 'cullBulkKeywords' }), 'image-prompt-category-key');
+  assert.equal(prompt('webui2.js', { variable: 'v2SortOrder' }), 'image-prompt-category-key');
+  assert.equal(prompt('webui2.js', { functionName: 'deriveCategoryAttributes' }), 'image-prompt-category-key');
+  assert.equal(prompt('webui.js', { functionName: 'displayPrompt' }), undefined);
+  assert.equal(prompt('webui2.js', { variable: 'v2DisplayGroups' }), undefined);
   const context = { variable: 'digTreasureArray' };
   assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
   assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
