@@ -133,6 +133,12 @@ Another 66 entries cover literal `special` headings and notifications. They use 
 
 A static pack with all 248 new bindings verified for both editions. A combined pack with 6,922 text entries and all 20 desktop texture bindings passed desktop verification. Web verification covered the same number of text entries. Full-catalog no-op packs emitted zero files, and injected codenames and stale packs failed before output. In-game route selection and heading layout remain unverified.
 
+### Alternate speaker names
+
+Each edition exposes eight `speaker-label:` entries covering 23 active scene occurrences. Repeated labels share a binding when both the actor and original label match. The adapter applies the localized name after portrait resolution, preserving the actor ID, color, emotion and image references. Seven anonymous `???` labels and the editable Angelica name input are preserved as authored. A nested `emotion` and `altName` sequence now exposes its dialogue separately while retaining the original directives.
+
+Both editions verified the nine new entries and a combined overlay with 7,260 text entries. The desktop pack also verified all 22 image replacements. Full-catalog no-op packs emitted zero changed files. Dialogue nameplates, including the Royalty layout, remain unverified in-game.
+
 ### Mailbox and release notes
 
 Each edition exposes six `mailbox-subject:` entries from the active stock mailbox table. Saved read flags, eligibility checks and scene destinations use the original mail IDs. The overlay applies a display alias to the generated transition button, and the unread notification uses the regular scene-text binding.
@@ -293,8 +299,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,028 | 4,180 | 47,169 |
-| Web v14 source snapshot | 21,040 | 4,182 | 47,132 |
+| Desktop v14 archive source snapshot | 21,037 | 4,149 | 47,169 |
+| Web v14 source snapshot | 21,049 | 4,151 | 47,132 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

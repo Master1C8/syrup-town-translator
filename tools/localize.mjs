@@ -26,6 +26,7 @@ import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
+import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -148,7 +149,11 @@ for (const row of honeycombFilters.rows) protectedRows.push(row);
 for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRows.push(row);
 for (const row of cheatControls) protectedRows.push(row);
 protectedRows.push(...legacyRelease.controls);
-const playerRows = loadRows('player-text.jsonl').filter(row => {
+const extractedPlayerRows = loadRows('player-text.jsonl');
+const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
+protectedRows.push(...speakerLabels.preserved);
+const playerRows = extractedPlayerRows.filter(row => {
+  if (speakerLabels.preservedRows.has(row.id)) return false;
   if (row.path !== cheatGuide || !legacyRelease.versionCalls.has(`${row.start}:${row.end}`)) return true;
   protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'release-history-version-key' });
   return false;
@@ -208,6 +213,11 @@ for (const row of playerRows) {
   const binding = classify(row, original, scriptBindingsByPath.get(row.path), protectedByPath.get(row.path) ?? []);
   if (binding && binding.pieces.some(piece => piece.text?.trim())) supported.set(row.id, { row, binding });
 }
+for (const { row } of speakerLabels.dialogueRows) {
+  const binding = classify(row, readSource(row.path), scriptBindingsByPath.get(row.path), protectedByPath.get(row.path) ?? []);
+  if (binding) supported.set(row.id, { row, binding });
+}
+for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
 const scrapbookMenuSpans = new Map();
 for (const { row, binding } of scrapbookMenuBindings(readSource)) {
   supported.set(row.id, { row, binding });
@@ -309,6 +319,10 @@ for (const row of uncertainRows) {
   if (bindingId) reconciledUncertain.set(row.id, bindingId);
 }
 const textBindings = new Map(reconciledUncertain);
+for (const [occurrence, id] of speakerLabels.bindings) textBindings.set(occurrence, id);
+for (const { parent, row } of speakerLabels.dialogueRows) {
+  if (supported.has(row.id)) textBindings.set(parent, row.id);
+}
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
   const span = `${row.start}:${row.end}`;
@@ -463,6 +477,7 @@ const navigationLabels = [];
 const transitionLabels = [];
 const mailboxLabels = [];
 const changelogLabels = [];
+const alternateSpeakerLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -521,11 +536,12 @@ for (const [id, { row, binding }] of supported) {
     if (replacement) navigationLabels.push(replacement);
     continue;
   }
-  if (['scene-transition', 'mailbox-subject', 'changelog-line'].includes(binding.mode)) {
+  if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label'].includes(binding.mode)) {
     validateTextParts(row, binding, translated);
     const replacement = characterDisplayReplacement(row, binding, translated);
     const labels = binding.mode === 'scene-transition' ? transitionLabels :
-      binding.mode === 'mailbox-subject' ? mailboxLabels : changelogLabels;
+      binding.mode === 'mailbox-subject' ? mailboxLabels :
+      binding.mode === 'speaker-label' ? alternateSpeakerLabels : changelogLabels;
     if (replacement) labels.push(replacement);
     continue;
   }
@@ -655,6 +671,9 @@ if (transitionLabels.length || mailboxLabels.length) {
 if (changelogLabels.length) {
   addRendererEdits(sceneRenderer, changelogEdits(readSource(sceneRenderer), changelogLabels));
 }
+if (alternateSpeakerLabels.length) {
+  addRendererEdits(sceneRenderer, speakerLabelEdits(readSource(sceneRenderer), alternateSpeakerLabels));
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -719,6 +738,7 @@ const receipt = {
   ...(transitionLabels.length && { transitionLabels: transitionLabels.length }),
   ...(mailboxLabels.length && { mailboxLabels: mailboxLabels.length }),
   ...(changelogLabels.length && { changelogLabels: changelogLabels.length }),
+  ...(alternateSpeakerLabels.length && { speakerLabels: alternateSpeakerLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
