@@ -1,0 +1,45 @@
+# Syrup Town v14 desktop artwork
+
+The verified full WEBP archive contains 6,917 raster paths. SHA-256 groups them into 6,753 distinct files. The raster manifest records dimensions, color mode, frame count and actual format for each path, including six JPEGs, two PNGs and one ICO. All 6,917 paths passed Pillow's format check. Shard receipts bind the OCR results to the manifest and archive.
+
+Apple Vision revision 3 in fast English mode returned candidates for 1,175 distinct files, covering 1,191 archive paths. The remaining 5,726 paths produced no candidates. This is a lettering search index. For example, the system UI scan missed the Logbook and No Fur lettering and misread the stylized Continue button. Candidate bounds use normalized coordinates measured from the bottom-left of the oriented raster. Identical bytes share candidate evidence, while each path retains its own runtime references and review disposition.
+
+## Reviewed system UI
+
+Two sheets covered the 32 paths under `images-webp/system/ui/`. The original RGBA artwork was composited onto a neutral review background. Asset labels were placed outside each tile. The 1240 × 852 sheets were reviewed through WebP previews at quality 80. Their preview SHA-256 values are `6a2b4f5df21ac50b0ce80273b09a59146cc73ee6e14441d5e09cd8a99576eae5` and `22bfc5dd90cffdd33f93bcbd7186d1d7fdea4d3721f071bc9b5de2fcfa0fad68`.
+
+- The media registry now covers save, settings, inventory, logbook, trophy and scrapbook labels, the two title images and the three legacy controls. The scrapbook image has partially covered Logbook lettering. No Fur, Furry and the large Settings button are archive assets with no source consumer verified in this audit.
+- Thirteen unlettered controls and decorative assets or legacy SV marks are explicitly preserved by path and source hash. The two audio-symbol controls retain their existing replacement bindings.
+- The reduced sheets leave the fine detail in `titleEmpty.webp`, `titleLandscape.webp` and `titlePortrait.webp` under review. Other artwork directories also require review.
+
+The delivered mechanism permits an opaque RGB WebP replacement for `titleFull.webp`. The registry requires matching mode, dimensions, frame count and metadata for each replacement. RGBA assets also require the original decoded alpha mask. All 16 source images round-tripped as an empty overlay, and a pack with 16 synthetic replacements and one text entry verified byte for byte. These pack checks exercise format and reinsertion. In-game display and typography remain unverified.
+
+## Reproduce the scan
+
+Use the pinned desktop source snapshot and archive, Python with Pillow, a RAR5-capable `tar`, and macOS with Swift and Vision. Use a fresh directory.
+
+```sh
+set -e
+audit=extracted/desktop-raster-review
+mkdir "$audit"
+node tools/download.mjs verify
+node -e 'for (const file of require("./inputs/desktop-v14/archive-inventory.json").files) if (file.family === "image") console.log("Syrup Town/" + file.path)' > "$audit/paths.txt"
+tar --no-same-owner --no-same-permissions -xf 'inputs/Syrup Town v14 WEBP.rar' -C "$audit" -T "$audit/paths.txt"
+python3 -B tools/audit-raster-artwork.py inputs/desktop-v14/archive-inventory.json "$audit/Syrup Town" "$audit/raster-manifest.json"
+swiftc -O tools/scan-raster-lettering.swift -o "$audit/scan-raster-lettering"
+for shard in 0 1 2 3; do
+  "$audit/scan-raster-lettering" "$audit/raster-manifest.json" "$audit/Syrup Town" "shard:$shard/4" > "$audit/ocr-shard-$shard.jsonl"
+done
+node tools/verify-artwork-scan.mjs "$audit/raster-manifest.json" "$audit/ocr-summary.json" "$audit"/ocr-shard-*.jsonl
+```
+
+The raster manifest from Pillow 11.3.0 had SHA-256 `7ce75b1b9b1510f50556148f6855a70349d80ede85e2d27bacb60ece9dac3563`. The OCR summary from macOS 27.2.1 build 26B131 had SHA-256 `7043dd1428fc5e200d08b0de19e64f00b9238d69acdf177745ee6837fe9e3204`. The verifier rejects incomplete, repeated or stale shards and retains each candidate's original archive paths.
+
+To reproduce the first UI contact sheet:
+
+```sh
+python3 -B tools/make-artwork-contact-sheet.py "$audit/raster-manifest.json" "$audit/Syrup Town" images-webp/system/ui/ 1 "$audit/ui-review-1"
+python3 -B ~/.codex/tools/screenshot_preview.py "$audit/ui-review-1/contact-sheet.png" --output "$audit/ui-review-1/contact-sheet.webp"
+```
+
+The sheet's JSON records each original path, SHA-256 and tile bounds. Use page 2 for the remaining UI files. When the reduced sheet leaves lettering ambiguous, inspect a source-pixel crop before classifying it. Generated sheets, OCR results and replacement probes are local working files under `extracted/`.

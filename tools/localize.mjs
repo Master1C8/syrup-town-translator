@@ -345,9 +345,17 @@ if (action === 'inventory') {
   assets.mediaBindingsSha256 = media.sha256;
   assets.counts = {};
   for (const entry of assets.entries) {
-    if (media.bindings.has(entry.path)) {
+    const binding = media.bindings.get(entry.path);
+    const preserved = media.preserved.get(entry.path);
+    if (binding) {
       entry.status = 'patchable';
       entry.binding = 'static-replacement';
+      entry.sourceSha256 = binding.sourceSha256;
+      if (binding.sourceText) entry.sourceText = binding.sourceText;
+    } else if (preserved) {
+      entry.status = 'protected';
+      entry.reason = preserved.reason;
+      entry.sourceSha256 = preserved.sourceSha256;
     }
     assets.counts[entry.status] = (assets.counts[entry.status] ?? 0) + 1;
   }

@@ -3,6 +3,34 @@
   "archiveSha256": "1dff491f14cd13dde9807927e169302c1f46f518e3a3fe6b5944316f4b2e2bc8",
   "bindings": [
     {
+      "path": "images-webp/system/ui/button-fleshy.webp",
+      "sourceSha256": "771b12c8f3a58426c5dcfd5a1a423a3a9d10b4557a7ecd0a79d56023752ca447",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": null,
+      "sourceText": "No Fur"
+    },
+    {
+      "path": "images-webp/system/ui/button-furry.webp",
+      "sourceSha256": "2255ae329ab359cf81492842a479a312779698813d486214286e363f83ad974b",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": null,
+      "sourceText": "Furry"
+    },
+    {
       "path": "images-webp/system/ui/button-mods.webp",
       "sourceSha256": "6eda20e2b0656ba2378ce051846175ed17a2eb095cf55df7c94cc9cb47db72c2",
       "format": "WEBP",
@@ -13,7 +41,8 @@
       "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
       "exifSha256": null,
       "iccSha256": null,
-      "consumer": "scripts/gameplay/title.js"
+      "consumer": "scripts/gameplay/title.js",
+      "sourceText": "Mods"
     },
     {
       "path": "images-webp/system/ui/buttonContinue.webp",
@@ -26,7 +55,8 @@
       "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
       "exifSha256": null,
       "iccSha256": null,
-      "consumer": "scripts/gameplay/title.js"
+      "consumer": "scripts/gameplay/title.js",
+      "sourceText": "Continue"
     },
     {
       "path": "images-webp/system/ui/buttonHush.webp",
@@ -52,7 +82,22 @@
       "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
       "exifSha256": null,
       "iccSha256": null,
-      "consumer": "scripts/gameplay/title.js"
+      "consumer": "scripts/gameplay/title.js",
+      "sourceText": "New Game"
+    },
+    {
+      "path": "images-webp/system/ui/buttonSettings.webp",
+      "sourceSha256": "d33941213f2cc98baf63584fcb8a8ab02d9ff7d2f2675232c91f62fdf1fb9398",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": null,
+      "sourceText": "Settings"
     },
     {
       "path": "images-webp/system/ui/buttonSound.webp",
@@ -66,6 +111,185 @@
       "exifSha256": null,
       "iccSha256": null,
       "consumer": "scripts/gameplay/title.js"
+    },
+    {
+      "path": "images-webp/system/ui/inventory.webp",
+      "sourceSha256": "f48b8a35056753ca572701fb5ba6311f2d584580e41956384282813dda07903a",
+      "format": "WEBP",
+      "width": 138,
+      "height": 158,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "eb087501300e2d89529f4fac2d4c8749b2e6a93904a80e9ac0cacdf3f7960e9d",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "index.html",
+      "sourceText": "Inventory"
+    },
+    {
+      "path": "images-webp/system/ui/logbook.webp",
+      "sourceSha256": "468aa72293d2804c6bfd7f5ba08dde9863e516ebcd17bc391abe2822fa4c5a9f",
+      "format": "WEBP",
+      "width": 138,
+      "height": 158,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "eb087501300e2d89529f4fac2d4c8749b2e6a93904a80e9ac0cacdf3f7960e9d",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "index.html",
+      "sourceText": "Logbook"
+    },
+    {
+      "path": "images-webp/system/ui/saveButton.webp",
+      "sourceSha256": "2bc7d4bc667ed38d79f0a8cad013b2968474a6646acdf69e33606f87e5735992",
+      "format": "WEBP",
+      "width": 128,
+      "height": 51,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "7ce3fe6f1ef6b55f8784637412bd07c3d0f5181a0278798d95b6a34397d95da3",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "index.html",
+      "sourceText": "Save"
+    },
+    {
+      "path": "images-webp/system/ui/scrapbook.webp",
+      "sourceSha256": "94f3235503813bffc0e1dfb600895ac9ea8c530e611d04ffe446c528bff2fa29",
+      "format": "WEBP",
+      "width": 138,
+      "height": 158,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b0476c3986776bcef7db8ddd45ba8a03fb111e556f74e702d23f86e383e7fe55",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/logbook.js",
+      "sourceText": "Logbook"
+    },
+    {
+      "path": "images-webp/system/ui/settingsButton.webp",
+      "sourceSha256": "f48c7c2b1a4a47fa28ec5c27fee35d90bceaf586590de87501ada981543a50b6",
+      "format": "WEBP",
+      "width": 128,
+      "height": 51,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "7ce3fe6f1ef6b55f8784637412bd07c3d0f5181a0278798d95b6a34397d95da3",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "index.html",
+      "sourceText": "Settings"
+    },
+    {
+      "path": "images-webp/system/ui/title.webp",
+      "sourceSha256": "a62062fc0efba9d70d8ac651646c18756c477ba1d7e5b2c956c2dc1b0c0c2406",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 1024,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "6310e8756cf0ce218d4139895f3c98bb39723ab400a46f1b7e8a494ecfe79cd1",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup Town"
+    },
+    {
+      "path": "images-webp/system/ui/titleFull.webp",
+      "sourceSha256": "5a39a6ec0bba2b763d7a483d41dd078925cdd0e60aa2ff8581639bea543a71e3",
+      "format": "WEBP",
+      "width": 1200,
+      "height": 800,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/encounters.js",
+      "sourceText": "Syrup Town"
+    },
+    {
+      "path": "images-webp/system/ui/trophies.webp",
+      "sourceSha256": "77a5f1557268d90a956e332d93d21b995db7b34673edab74e6636ae5ebc6c311",
+      "format": "WEBP",
+      "width": 138,
+      "height": 158,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "eb087501300e2d89529f4fac2d4c8749b2e6a93904a80e9ac0cacdf3f7960e9d",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "index.html",
+      "sourceText": "Trophies"
+    }
+  ],
+  "preserved": [
+    {
+      "path": "images-webp/system/ui/buttonBackboard.webp",
+      "sourceSha256": "5ed4fc96153153b4d7510a8ec7801cc744e595f00f25b924ee7062f0c251fc6a",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/buttonMinus.webp",
+      "sourceSha256": "d14aeb82bb178aa8c557d0e2c9a2110790be2bddceca500213fc25a61addc919",
+      "reason": "interface-symbol"
+    },
+    {
+      "path": "images-webp/system/ui/buttonPlus.webp",
+      "sourceSha256": "273e9f4cf2c4df351d061da1143fdc0aecc0e2bbcf008a98121ac2b3da095cf4",
+      "reason": "interface-symbol"
+    },
+    {
+      "path": "images-webp/system/ui/dialogueSeparator.webp",
+      "sourceSha256": "f9e5dfe871af6bac7c55c4ad609b7116a9248848883cc4d7d65b60741feb9d46",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/icon.ico",
+      "sourceSha256": "1ba4cabb917d0587203552f4d255ed1c7cb8277c95ca7f8d405a47b2aeacdfb0",
+      "reason": "legacy-brand-mark"
+    },
+    {
+      "path": "images-webp/system/ui/icon.webp",
+      "sourceSha256": "ca982e2e8558439d2d2f26568416b461a86bb5554426014437e8503f7b50ab7c",
+      "reason": "legacy-brand-mark"
+    },
+    {
+      "path": "images-webp/system/ui/inventoryBlank.webp",
+      "sourceSha256": "6d9f669aac68444429cab3f21e00f7d23e67851e0fab691d2e8b942be7673c69",
+      "reason": "interface-symbol"
+    },
+    {
+      "path": "images-webp/system/ui/none.webp",
+      "sourceSha256": "71509ac5386e7b98f99bb77a6c4ac5c998db3e13ed656e832a04347e99fff848",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/notepad.webp",
+      "sourceSha256": "a7794bb56cba7c03d37ebe003aabfb863573a5423fdcc7869c54767bcd173eb7",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/stop.webp",
+      "sourceSha256": "951621ca0b03057598a7b1e0d688301afbc83752ebdd216134be0e94e576f770",
+      "reason": "interface-symbol"
+    },
+    {
+      "path": "images-webp/system/ui/titleBackboard.webp",
+      "sourceSha256": "f12cb589975194e58e701c299fdd9a386c2d71e0f22644ddc24baa9b34566bbe",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/titleMobile.webp",
+      "sourceSha256": "7113e7b51dedf573eb2a447e0a632afc4c2942b88de849b52da48217b8dfaec4",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/system/ui/trophiesBlank.webp",
+      "sourceSha256": "fee80e88b8871e8d6f9718c5c83863cc67780f1b732b87731c34ca72f88716c1",
+      "reason": "interface-symbol"
     }
   ]
 }

@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Five texture paths use static replacement bindings. The desktop inventory preserves 5,353 image sidecars and three music editing notes. The remaining 7,149 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Sixteen texture paths have replacement bindings. The desktop inventory preserves 13 reviewed UI assets, 5,353 image sidecars and three music editing notes. The 7,125 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Stock items, wardrobe and collection
 
@@ -240,7 +240,7 @@ The combined synthetic probe selected 2,397 Honeycomb entries on each edition. T
 
 ### Desktop texture replacements
 
-The [media registry](docs/media-bindings.json) binds five v14 button assets to the verified desktop archive. The binding includes exact original file hashes, actual WebP format, dimensions, frame count, decoded alpha hashes, metadata hashes, and display consumers. These are static bindings. Lettering, artwork outside the intended edit, and in-game states still require review before delivery.
+The [media registry](docs/media-bindings.json) binds 16 v14 UI images to the verified desktop archive, including menu labels, title art and the legacy mode buttons. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes, and known display consumers. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
@@ -255,9 +255,9 @@ Desktop packs can add two optional fields, with replacement files stored relativ
 }
 ```
 
-Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry and alpha, and emits the replacement at the game's original path. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
+Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
 
-The static probe used a solid-color fixture with matching transparency, distinct from playable localized artwork. The generated overlay combined one image with text edits and passed byte-for-byte verification. Separate inputs with a wrong format, size, alpha channel or declared hash failed before any overlay was created.
+The static probes used solid-color fixtures with source-matched transparency where applicable. The current desktop probe combined 16 images with one text entry and passed byte-for-byte verification. Copies of all 16 original images produced an empty overlay. The builder rejected an RGBA replacement for the opaque title, a preserved icon target and a stale media fingerprint before output. Earlier probes also checked wrong format, size, alpha and declared hashes.
 
 ### Static feasibility record
 

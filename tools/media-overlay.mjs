@@ -12,19 +12,30 @@ const fingerprint = /^[0-9a-f]{64}$/;
 export function loadMediaBindings(edition, inventory) {
   const bytes = readFileSync(registryFile);
   const registry = JSON.parse(bytes);
-  if (edition !== registry.edition) return { bindings: new Map() };
+  if (edition !== registry.edition) return { bindings: new Map(), preserved: new Map() };
   if (inventory.archiveSha256 !== registry.archiveSha256) throw new Error('Media bindings do not match the source archive');
   const assets = new Map(inventory.entries.map(entry => [entry.path, entry]));
   const bindings = new Map();
   for (const binding of registry.bindings) {
-    if (assets.get(binding.path)?.family !== 'image' || bindings.has(binding.path) ||
+    const alphaIsValid = binding.mode === 'RGBA' ? fingerprint.test(binding.alphaSha256) :
+      binding.mode === 'RGB' && binding.alphaSha256 === null;
+    if (assets.get(binding.path)?.family !== 'image' || bindings.has(binding.path) || !alphaIsValid ||
         !fingerprint.test(binding.sourceSha256) || binding.format !== 'WEBP' ||
-        binding.frames !== 1 || !fingerprint.test(binding.alphaSha256)) {
+        binding.frames !== 1 || [binding.width, binding.height].some(size => !Number.isSafeInteger(size) || size < 1) ||
+        [binding.exifSha256, binding.iccSha256].some(value => value !== null && !fingerprint.test(value))) {
       throw new Error(`Invalid or duplicate media binding: ${binding.path}`);
     }
     bindings.set(binding.path, binding);
   }
-  return { bindings, sha256: hash(bytes) };
+  const preserved = new Map();
+  for (const entry of registry.preserved) {
+    if (assets.get(entry.path)?.family !== 'image' || bindings.has(entry.path) || preserved.has(entry.path) ||
+        !fingerprint.test(entry.sourceSha256) || !['interface-symbol', 'legacy-brand-mark', 'interface-art'].includes(entry.reason)) {
+      throw new Error(`Invalid or duplicate preserved media path: ${entry.path}`);
+    }
+    preserved.set(entry.path, entry);
+  }
+  return { bindings, preserved, sha256: hash(bytes) };
 }
 
 export function buildMedia(packPath, images, bindings) {
