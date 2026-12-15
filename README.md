@@ -308,6 +308,10 @@ The card reader, its `rulesWords` lookups and the original card definitions use 
 
 On both editions, the combined static probe exercised all 872 entries alongside the 654 Duelist card names and 2,397 Honeycomb entries. The overlay preserved the reader and card data files, reproduced byte for byte, and left the full-catalog no-op pack with zero game-file changes. Injected quote tokens and stale packs were rejected before output. In-game rule display and progression are unverified.
 
+### Duelist submitted card titles
+
+Both editions expose 189 bundled card titles as `duelist-submitted-card:<deck>:<cardId>:name`. The card renderer and duel messages match the generated card code and the original title before displaying a translation. The host uses the original names for cover selection, and the rule reader uses them to identify cards that reference each other. The entire `player-decks.js` table stays byte-identical, including the 189 picture keys and 186 nonempty creator art notes. The stock duel loads the pictures and keeps the creator notes outside the registered card. The submitted rules remain open in the inventory because the creator's fixer can rewrite or split their lines before the card display sees them.
+
 ### Duelist generated effect sentences
 
 Each edition has 149 `duelist-effect:` entries across 123 effect verbs. Translate each complete template and retain every listed `{argN}` exactly once. The catalog lists the original operand expressions. A translation can reorder the resulting values, including quantities and source-formatted phrases.

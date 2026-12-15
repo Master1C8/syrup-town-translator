@@ -8,6 +8,7 @@ import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHea
 import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
+import { duelistSubmittedDecks, submittedCardBindings } from './duelist-submitted-cards.mjs';
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
 import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
@@ -284,6 +285,12 @@ for (const row of cheatControls) protectedRows.push(row);
 protectedRows.push(...legacyRelease.controls);
 const extractedPlayerRows = loadRows('player-text.jsonl');
 const extractedUncertainRows = loadRows('needs-review.jsonl');
+const submittedSource = readSource(duelistSubmittedDecks);
+const submittedCards = submittedCardBindings(submittedSource);
+protectedRows.push({
+  id: 'duelist-submitted-cards:canonical', path: duelistSubmittedDecks, start: 0, end: submittedSource.length,
+  raw: submittedSource, role: 'preserve-exactly', reason: 'canonical-duelist-submission-table',
+});
 const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extractedUncertainRows], readSource);
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
@@ -347,7 +354,8 @@ for (const row of extractedUncertainRows) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-scripted-choice-generator' });
     continue;
   }
-  const reason = targetControlReason(row) ?? progressionControlReason(row);
+  const reason = targetControlReason(row) ?? progressionControlReason(row) ??
+    (row.path === duelistSubmittedDecks ? submittedCards.preserved.get(span) : undefined);
   if (reason) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason });
   } else if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(span)) {
@@ -382,6 +390,7 @@ for (const row of protectedRows) {
   protectedByPath.set(row.path, ranges);
 }
 const supported = new Map();
+for (const entry of submittedCards.entries) supported.set(entry.row.id, entry);
 for (const entry of grotto.entries) supported.set(entry.row.id, entry);
 for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
@@ -675,7 +684,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
-    freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id;
+    freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id ??
+    (row.path === duelistSubmittedDecks ? submittedCards.names.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();
@@ -1041,7 +1051,7 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) {
       const label = translated[0].trim();
-      cardNames.set(binding.code, label);
+      cardNames.set(binding.code, [original.text, label]);
       logCardNames.push([JSON.stringify([binding.code, original.text]), label]);
       for (const key of deckCards.get(binding.code) ?? []) localizedDeckCopy.push([JSON.stringify([key, 'name', original.text]), label]);
       for (const [ref, code] of browserDecks.inheritedCards) {

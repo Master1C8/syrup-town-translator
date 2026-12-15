@@ -44,7 +44,8 @@ export function cardNameRendererEdits(source, names) {
   append('DL.cardview = (function () {', `
   const vnrCardNames = ${dictionary};
   function displayCardName(code, original) {
-    return typeof code === 'string' && Object.prototype.hasOwnProperty.call(vnrCardNames, code) ? vnrCardNames[code] : original;
+    const match = typeof code === 'string' && Object.prototype.hasOwnProperty.call(vnrCardNames, code) && vnrCardNames[code];
+    return match && match[0] === original ? match[1] : original;
   }`);
   replace('else L.ph = placeholderLook(d, frames);', 'd, frames', 'd, frames, c.entry ? null : c.code');
   replace('placeholderArt(placeholderLook(d, DL.settings.frames));', 'd, DL.settings.frames',
