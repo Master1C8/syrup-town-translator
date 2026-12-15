@@ -330,9 +330,17 @@ Both editions verified the 246-entry target and aiming pack and a combined pack 
 
 The catalog adds 124 status names and retains the existing IDs for all 146 status descriptions. The other 22 names reuse their existing `honeycomb-group-status:` entries, which also supply ordinary card descriptions and status displays. Keep the exact number placeholders, such as `{damagePerStack}`. The localized description uses the original status formatter, including numeric overrides supplied by equipped items.
 
-Status aliases appear in generated card text, status and keyword panels, party status rows, battle logs and the compendium's starting-status list. Card highlights use the translated name where present. The original status registry, status IDs, hooks, numeric fields and keyword discovery remain intact. Forecast cause labels and diagnostic replay names retain their original text.
+Status aliases appear in generated card text, status and keyword panels, party status rows, battle logs, forecast tooltips and the compendium's starting-status list. Card highlights use the translated name where present. The original status registry, status IDs, hooks, numeric fields and keyword discovery remain intact.
 
 Both editions verified a 292-entry status pack and an 8,200-entry combined pack. The desktop combined pack also replaced 22 textures. Static comparison confirmed byte-for-byte equality of the original status registry and number formatter. No-op packs emitted no game files. Invalid names, changed description placeholders, a stale catalog and a protected registry ID were rejected before output. Status rendering in the game remains unverified.
+
+### Honeycomb forecast causes
+
+The catalog adds 32 ability names, seven character names, 74 enemy names including the four tutorial enemies, and six fallback cause labels. Forecast tooltips reuse the card and status translations and select the remaining aliases by definition ID and original wording. Ability names also appear in the combat menu, tooltips, battle log and team builder. Entity aliases also appear on the combat medallion. Other entity displays still need reconciliation.
+
+Repeated causes fold using their original names and chance flags. The tooltip displays the alias for the first cause in each folded group. Separate original names stay on separate lines even if a pack translates them identically. Amounts, sorting, damage keys and forecast computation keep their original values. The title screen opens the Quality Lab through `debugActionArray`, and the lab's replay records the source labels through `qualityScreen.noteBeat`. The content warning report uses the source terms and prints to the developer console from `warnings.runOnce`.
+
+Both editions verified a 119-entry forecast pack and an 8,319-entry combined pack, with 22 texture replacements in the desktop build. Full-catalog no-op packs emitted zero game files. Markup in a fallback label and a stale catalog were rejected before output. The forecast tooltips still need in-game verification.
 
 ### Honeycomb grouped card effects
 
@@ -354,7 +362,7 @@ On each edition, a combined synthetic pack selected all 659 authored messages an
 
 Each edition has 841 `honeycomb-card-name:` entries for the authored player, enemy, and tutorial card names, including explicit upgrade names. The display lookup uses the card ID and exact original name. It supplies card headings, art alternative text, and selected combat log, deck review and tooltip labels. The original name fields stay available to rules and filters. Six names keep the exact visible `Flurry` substring used by a draw-pile condition. Explicit upgrade `+` suffixes stay fixed.
 
-Translated headings use the game's one-line scale range and its configured wrapped size. Their mounted fit checks use the same observer lifecycle as translated card rules. The measured title hook is separate from source strings that assemble names into rules, forecast summaries, and developer views. Those routes still need reconciliation. Both editions passed an 841-entry name-only check and a 6,481-entry combined check. Name-only overlays contain no game card definition files.
+Translated headings use the game's one-line scale range and its configured wrapped size. Their mounted fit checks use the same observer lifecycle as translated card rules. Forecast tooltips also use the card aliases. Other rules that assemble card names still need reconciliation. Both editions passed an 841-entry name-only check and a 6,481-entry combined check. Name-only overlays contain no game card definition files.
 
 ### Honeycomb abilities, events and dialogue
 
@@ -405,8 +413,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,944 | 3,862 | 46,497 |
-| Web v14 source snapshot | 21,956 | 3,864 | 46,460 |
+| Desktop v14 archive source snapshot | 22,063 | 3,753 | 46,492 |
+| Web v14 source snapshot | 22,075 | 3,755 | 46,455 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto';
 import { parseScript } from './source-syntax.mjs';
 import { staticText } from './honeycomb-authored.mjs';
+import { definitions } from './honeycomb-grouped.mjs';
 
 const directory = 'scripts/misc/honeycomb';
 export const previewSources = [
   [`${directory}/honeycomb-content-abilities.js`, ['abilityArray']],
+  [`${directory}/honeycomb-content-enemies.js`, ['enemyArray']],
   [`${directory}/honeycomb-content-map.js`, ['eventArray', 'restOptionArray']],
-  [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray']],
+  [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray', 'enemyArray']],
   [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray']],
   [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
   [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
-  [`${directory}/honeycomb-content-characters.js`, ['mechanicArray', 'relicArray', 'equipmentArray']],
+  [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray']],
   [`${directory}/honeycomb-content-cards.js`, ['keywordArray']],
 ];
 
@@ -124,12 +126,19 @@ export function previewBindings(path, source, tables) {
       addRestResult(ending, 'exit');
       continue;
     }
-    for (const entry of entriesOf(tree, table)) {
+    const isEntity = table === 'enemyArray' || table === 'characterArray';
+    const entries = isEntity ? definitions(tree, table).values() : entriesOf(tree, table);
+    for (const entry of entries) {
       const index = get(entry, 'index')?.value;
       if (typeof index !== 'string') continue;
       if (table === 'abilityArray') {
+        add(get(entry, 'name'), ['ability-name', index], { ability: index, form: 'base', field: 'name' });
+        add(get(get(entry, 'brokenForm'), 'name'), ['ability-name', index], { ability: index, form: 'broken', field: 'name' });
         add(get(entry, 'text'), ['ability', index], { ability: index, form: 'base' });
         add(get(get(entry, 'brokenForm'), 'text'), ['ability', index], { ability: index, form: 'broken' });
+      } else if (isEntity) {
+        const kind = table === 'enemyArray' ? 'enemy' : 'character';
+        add(get(entry, 'name'), ['entity-name', kind, index], { kind, key: index, field: 'name' });
       } else if (table === 'restOptionArray') {
         for (const field of choiceFields) add(get(entry, field), ['rest', index, field], { restOption: index, field });
         addRestResult(entry, index);
@@ -222,6 +231,19 @@ export function previewRendererEdits(readSource, kinds, generated) {
   }
   if (kinds.has('ability')) wrap(runtimeFiles.ability, 'return definition.text;', 'definition.text',
     'honeycomb.vnrHcPreviewText(["ability", definition.index], ');
+  if (kinds.has('ability-name')) {
+    for (const [path, anchor, object] of [
+      [runtimeFiles.tooltip, 'honeycomb.tooltip.heading(definition.name, honeycomb.tuning.ui.tooltipColor.item, chargeText)', 'definition'],
+      [runtimeFiles.team, "honeycomb.escapeText(ability.name)", 'ability'],
+      [runtimeFiles.reward, 'say.strong(ability == null ? line.ability : ability.name)', 'ability'],
+      [runtimeFiles.reward, 'say.strong(ability.name)', 'ability'],
+      [runtimeFiles.combat, 'honeycomb.escapeText(ability.definition.name)', 'ability.definition'],
+    ]) wrap(path, anchor, `${object}.name`, `honeycomb.vnrHcPreviewText(["ability-name", ${object}.index], `);
+  }
+  if (kinds.has('entity-name')) {
+    wrap(runtimeFiles.ui, 'definition.name + (definition.className == null', 'definition.name',
+      'honeycomb.vnrHcPreviewText(["entity-name", found.kind, definition.index], ');
+  }
   function speech(value, prefix, expected = 1) {
     wrap(runtimeFiles.map, `honeycomb.eventOverlay.say(${value})`, value, prefix, expected);
   }
