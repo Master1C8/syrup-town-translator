@@ -63,7 +63,7 @@ import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBinding
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
-import { modEditorLabels } from './mod-editor-display.mjs';
+import { modEditorLabels, modEditorSource, modEditorTooltips } from './mod-editor-display.mjs';
 import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource } from './diagnostic-display.mjs';
 import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
 import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
@@ -169,6 +169,8 @@ for (const { preserved } of browserDialogs.values()) protectedRows.push(...prese
 const modNotices = modNoticeBindings(readSource(modDialogSource));
 protectedRows.push(...modNotices.preserved);
 browserDialogs.get(modDialogSource).entries.push(...modNotices.entries);
+const editorTooltips = modEditorTooltips(readSource(modEditorSource));
+protectedRows.push(...editorTooltips.preserved);
 const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombVocabulary.preserved);
 const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuses));
@@ -432,6 +434,7 @@ for (const { entries } of browserDialogs.values()) {
 for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
 for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
+for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
   if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
@@ -666,15 +669,21 @@ for (const { row, binding } of honeycombAimDisplay.entries) {
 }
 honeycombTextSpans.set(honeycombAim, aimSpans);
 const outfitTerms = outfitTermDefinitions(readSource);
+const previewMarkupSpans = new Map();
 for (const [path, tables] of previewSources) {
   const spans = honeycombTextSpans.get(path) ?? new Map();
+  const markup = [];
   for (const { row, binding } of previewBindings(path, readSource(path), tables, outfitTerms)) {
     const existing = supported.get(row.id);
     if (existing && existing.binding.key !== binding.key) throw new Error(`Duplicate Honeycomb preview binding: ${row.id}`);
     if (!existing) supported.set(row.id, { row, binding });
-    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+    for (const { start, end } of binding.staticSpans) {
+      spans.set(`${start}:${end}`, row.id);
+      if (binding.rich && binding.pieces.some(piece => piece.fixed?.startsWith('<'))) markup.push({ start, end, id: row.id });
+    }
   }
   honeycombTextSpans.set(path, spans);
+  if (markup.length) previewMarkupSpans.set(path, markup);
 }
 const progressionDisplaySpans = honeycombTextSpans.get(progressionContent) ?? new Map();
 for (const entry of progressionDisplay.entries) {
@@ -745,16 +754,20 @@ for (const row of [...playerRows, ...uncertainRows]) {
   // HTML extraction can report separate visible fragments inside a bound inventory field.
   const inventoryMarkup = row.reason === 'html-text' && inventoryMarkupSpans.get(row.path)?.find(({ start, end }) =>
     start <= row.start && row.end <= end);
+  const previewMarkup = row.reason === 'html-text' && previewMarkupSpans.get(row.path)?.find(({ start, end }) =>
+    start <= row.start && row.end <= end);
   const eggLine = row.path === eggDialogueSource && row.context.variable === 'eggyLines' ?
     eggDialogue.entries.find(({ row: line }) => line.start <= row.start && row.end <= line.end) : undefined;
+  const editorTooltip = row.path === modEditorSource ? editorTooltips.entries.find(({ row: tooltip }) =>
+    tooltip.start <= row.start && row.end <= tooltip.end) : undefined;
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
-    inventoryMarkup?.id ??
+    inventoryMarkup?.id ?? previewMarkup?.id ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
-    eggLine?.row.id ??
+    eggLine?.row.id ?? editorTooltip?.row.id ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? displayDialog ?? browserDialog?.row.id ?? scrapbookUi ??
@@ -774,6 +787,7 @@ for (const { row, binding } of supported.values()) {
 const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-display-attribute'].includes(row.reason))
   .map(row => [`${row.path}:${row.start}:${row.end}:${row.reason}`, row]));
 const generatedSyntax = new Map();
+const generatedLabelSpans = new Map();
 for (const { path, scope } of sourceFiles.values()) {
   if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
   const original = readSource(path);
@@ -816,6 +830,9 @@ for (const { path, scope } of sourceFiles.values()) {
     };
     const mode = pieces ? 'html-text-fixed' : writer ? 'scene-writer-fragment' : name ? 'html-attribute' : 'html-text';
     supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
+    const labels = generatedLabelSpans.get(path) ?? [];
+    labels.push({ start, end, id: row.id });
+    generatedLabelSpans.set(path, labels);
     const reserved = reservedHtmlSpans.get(path) ?? [];
     reserved.push({ start, end });
     reservedHtmlSpans.set(path, reserved);
@@ -823,10 +840,19 @@ for (const { path, scope } of sourceFiles.values()) {
 }
 const provenSyntax = new Set();
 const protectedMarkup = new Map();
+const htmlCoverage = new Map([...generatedSyntax].map(([path, syntax]) =>
+  [path, mergedRanges([...syntax, ...(generatedLabelSpans.get(path) ?? [])])]));
+const htmlFallbackReasons = new Set(['html-text', 'html-display-attribute', 'javascript-display', 'javascript-html-template', 'javascript-html-fragment']);
 for (const row of [...playerRows, ...uncertainRows]) {
-  if (supported.has(row.id) || textBindings.has(row.id) || !['html-text', 'javascript-display'].includes(row.reason)) continue;
-  if (!generatedSyntax.get(row.path)?.some(span => span.start <= row.start && row.end <= span.end) ||
-      reservedHtmlSpans.get(row.path)?.some(span => span.start < row.end && row.start < span.end)) continue;
+  if (supported.has(row.id) || textBindings.has(row.id) || !htmlFallbackReasons.has(row.reason) ||
+      !htmlCoverage.get(row.path)?.some(span => span.start <= row.start && row.end <= span.end)) continue;
+  // A fallback fragment can be the tail of an attribute plus visible labels and closing tags.
+  const labels = generatedLabelSpans.get(row.path)?.filter(span => span.start < row.end && row.start < span.end) ?? [];
+  if (labels.length) {
+    textBindings.set(row.id, labels.length === 1 ? labels[0].id : labels.map(label => label.id));
+    continue;
+  }
+  if (reservedHtmlSpans.get(row.path)?.some(span => span.start < row.end && row.start < span.end)) continue;
   const protectedRow = { ...row, role: 'preserve-exactly', reason: 'generated-html-syntax' };
   protectedRows.push(protectedRow);
   provenSyntax.add(row.id);

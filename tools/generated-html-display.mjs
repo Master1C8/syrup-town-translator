@@ -189,7 +189,19 @@ function sourceOffset(range, offset) {
   return range.start + (range.offsets?.[offset - range.from] ?? offset - range.from);
 }
 
-function tagSyntax(markup, location) {
+function attributeSpan(markup, attribute, location) {
+  const span = location?.attrs?.[attribute.name];
+  if (!span || markup.slice(span.startOffset, span.endOffset).toLowerCase() !== attribute.name) return span;
+  // parse5 can stop an attribute's location at its name when the next attribute has no separating space.
+  const quoted = /^\s*=\s*(?:"[^"]*"|'[^']*')/u.exec(markup.slice(span.endOffset, location.startTag?.endOffset ?? span.endOffset));
+  if (!quoted) return span;
+  const endOffset = span.endOffset + quoted[0].length;
+  const decoded = parseFragment('<div ' + markup.slice(span.startOffset, endOffset) + '></div>').childNodes[0]?.attrs;
+  return decoded?.length === 1 && decoded[0].name === attribute.name && decoded[0].value === attribute.value
+    ? { ...span, endOffset } : span;
+}
+
+function tagSyntax(markup, location, attributes = []) {
   const tokens = [];
   if (location?.endTag) {
     const { startOffset, endOffset } = location.endTag;
@@ -202,7 +214,9 @@ function tagSyntax(markup, location) {
   let cursor = startOffset + head[0].length;
   let from = startOffset;
   const tag = [];
-  for (const [name, attr] of Object.entries(location.attrs ?? {}).sort((a, b) => a[1].startOffset - b[1].startOffset)) {
+  const ordered = attributes.map(attribute => [attribute.name, attributeSpan(markup, attribute, location)])
+    .filter(([, attr]) => attr).sort((a, b) => a[1].startOffset - b[1].startOffset);
+  for (const [name, attr] of ordered) {
     if (cursor > attr.startOffset || attr.endOffset > endOffset || /\S/u.test(markup.slice(cursor, attr.startOffset))) return tokens;
     if (!syntaxAttributes.has(name) && !/^on[a-z]+$/u.test(name)) {
       tag.push([from, attr.startOffset]);
@@ -243,7 +257,7 @@ function displaySpans(parts, syntax) {
     const location = node.sourceCodeLocation;
     if (node.tagName?.includes(hole)) return;
     if (syntax) {
-      for (const [from, to] of tagSyntax(markup, location)) keepSyntax(from, to);
+      for (const [from, to] of tagSyntax(markup, location, node.attrs)) keepSyntax(from, to);
       if (node.nodeName === '#text' && location && !/\S/u.test(node.value)) keepSyntax(location.startOffset, location.endOffset);
     }
     if (privateContent.has(node.tagName)) return;
@@ -262,7 +276,7 @@ function displaySpans(parts, syntax) {
       }
     }
     for (const attr of node.attrs ?? []) {
-      const span = location?.attrs?.[attr.name];
+      const span = attributeSpan(markup, attr, location);
       if (span && displayAttributes.has(attr.name) && !node.tagName?.includes(hole)) {
         add(span.startOffset, span.endOffset, attr.value, attr.name);
       }

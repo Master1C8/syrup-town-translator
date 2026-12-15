@@ -48,7 +48,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
     const bindingIds = Array.isArray(target) ? target : target ? [target] : [];
     const status = bindingIds.length ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
     for (const bindingId of bindingIds) {
-      if (recordedBindings.has(bindingId) &&
+      if (recordedBindings.has(bindingId) && !supported.get(bindingId)?.row.context?.generatedHtml &&
           !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list', 'honeycomb-keyword-heading',
             'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'honeycomb-progression-display',
             'honeycomb-progression-message', 'duelist-card-rule',
@@ -56,7 +56,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',
             'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration', 'dynamic-scene',
             'diggy-reward-message', 'diggy-retire-scene', 'browser-dialog', 'mod-notice', 'diagnostic-display', 'egg-dialogue',
-            'honeycomb-condition-list', 'honeycomb-condition-grammar',
+            'mod-editor-tooltip', 'honeycomb-condition-list', 'honeycomb-condition-grammar',
             'honeycomb-aim-message'].includes(supported.get(bindingId)?.binding.mode)) {
         throw new Error(`Multiple source rows bound to ${bindingId}`);
       }

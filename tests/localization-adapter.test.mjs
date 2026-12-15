@@ -9,7 +9,7 @@ import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdit
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
 import { dataControlReason } from '../tools/localization-inventory.mjs';
-import { modEditorLabels } from '../tools/mod-editor-display.mjs';
+import { modEditorLabels, modEditorTooltips } from '../tools/mod-editor-display.mjs';
 import { sceneCodenames } from '../tools/scene-codenames.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
@@ -164,6 +164,31 @@ test('mod editor labels exclude saved values, keys, defaults and mixed display f
   const patched = replace(source, buildEdits(row, binding, ['Сцена'], new Map()));
   assert.match(patched, /options: \["Сцена", 'item'\], values: \['scene', 'item'\], default: 'scene'/u);
   assert.throws(() => buildEdits(row, binding, ['<b>Сцена</b>'], new Map()), /Unexpected markup/u);
+});
+
+test('mod editor tooltips preserve command examples, flags and markup', () => {
+  const source = `const tooltipArray = [{index: 'hint', text: \`Type ?location xxx;<br>Call raiseTrust here.\`}];
+    const tabConfig = { travel: {card: {editor: [{key: 'loc', tooltip: "The 'Wall' index"}]}} };
+    element.dataset.tooltip = 'Use true/false.';
+    element.dataset.tooltip = customText;`;
+  const { entries, preserved } = modEditorTooltips(source);
+  assert.equal(entries.length, 3);
+  assert.deepEqual(preserved.map(row => row.raw), ['?location xxx;', '<br>', 'raiseTrust', "'Wall'", 'true/false']);
+  const [hint] = entries;
+  const patched = replace(source, buildEdits(hint.row, hint.binding, ['Введите', 'Вызовите', 'здесь & сейчас.'], new Map()));
+  assert.match(patched, /Введите \?location xxx;<br>Вызовите raiseTrust здесь &amp; сейчас\./u);
+  assert.match(patched, /element\.dataset\.tooltip = customText/u);
+  parseScript(patched);
+});
+
+test('generated HTML separates an adjacent attribute from its label', () => {
+  const source = 'box.innerHTML = `<button onclick="choose(1)"style="` + buttonStyle + `">Option</button>`;';
+  const syntax = [];
+  const [label] = generatedHtmlSpans('screen.js', source, syntax);
+  assert.equal(label.text, 'Option');
+  assert.ok(syntax.some(span => span.start <= source.indexOf('onclick') &&
+    span.end >= source.indexOf('style="') + 'style="'.length));
+  assert.ok(syntax.some(span => span.start === source.indexOf('\">Option') && span.end === label.start));
 });
 
 test('dual speech keeps speaker, portrait, color and emotion directives and expands its source heart separately', () => {
