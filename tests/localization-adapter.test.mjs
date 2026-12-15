@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import { full } from 'acorn-walk';
 import { buildEdits, classify, overlaps, rendererEdits, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
-import { duelistUiBindings } from '../tools/duelist-display.mjs';
+import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistTextSizeSpans,
+  duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
 
@@ -158,6 +160,54 @@ test('Duelist display overrides keep interpolation counts, dictionary keys and s
   assert.equal(dictionary.properties[0].value.properties[0].value.value, ' {n} < {who} ');
   assert.equal(dictionary.properties[1].value.properties[0].value.value, 'Starter');
   assert.equal(dictionary.properties[2].value.elements[0].value, 'normal');
+});
+
+test('Duelist help pages retain tuning placeholders and text-size preference keys', () => {
+  const source = "DL.S = {help: [{title: 'Basics', lines: ['Start with {life}.', 'Draw {n}.']}], textSizes: ['normal', 'large']};";
+  const entries = [...duelistUiBindings(source)];
+  assert.deepEqual(entries.map(({ row }) => row.context.key), ['help.0.title', 'help.0.lines.0', 'help.0.lines.1']);
+  const { row: line, binding } = entries[1];
+  assert.throws(() => buildEdits(line, binding, ['Start'], new Map()), /Changed format placeholders/);
+  assert.throws(() => buildEdits(line, binding, ['<b>{life}</b>'], new Map()), /Unexpected markup/);
+  assert.deepEqual([...duelistTextSizeSpans(source)].map(span => source.slice(...span.split(':').map(Number))), ['normal', 'large']);
+  const patched = replace(source, buildEdits(line, binding, ['{life} حياة'], new Map()));
+  assert(patched.includes("textSizes: ['normal', 'large']"));
+  assert(patched.includes('"{life} حياة"'));
+});
+
+test('Duelist menu bindings select text arguments and leave action and style keys alone', () => {
+  const source = "DL.ui.screens.title = {show() {ui.button('New game', root, () => DL.ui.show('hub'), 'big'); " +
+    "if (window.confirm('Replace save?')) DL.save.reset(); ui.el('div', 'hint', root, 'Click here');}};";
+  assert.deepEqual(duelistMenuLiterals(duelistTitle, source).map(row => row.text), ['New game', 'Replace save?', 'Click here']);
+  const dom = "DL.ui = {help() {ui.button('Close', root, close);}, another() {ui.button('Outside', root, close);}};";
+  assert.deepEqual(duelistMenuLiterals(duelistDom, dom).map(row => row.text), ['Close']);
+});
+
+test('phone help localizes touch instructions independently of desktop text', () => {
+  const source = "DL.S = {phoneWords: [['Click', 'Tap']], help: [{title: 'Basics', lines: ['Click for {n}.', 'Other.']}]};";
+  const { entries, wordSpans } = duelistPhoneHelp(source);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].binding.pieces[0].text, 'Tap for {n}.');
+  assert.deepEqual(entries[0].binding.placeholders, ['{n}']);
+  assert.equal(wordSpans.size, 2);
+  const fixture = `DL.ui = {help: function () {
+    const i = 0, page = [], fill = {n: 4}, ui = DL.ui;
+    DL.S.help[i].lines.forEach(function (line) {
+      ui.el('p', '', page, ui.phoneWords(line.replace(/\\{(\\w+)\\}/g, function (match, key) { return fill[key]; })));
+    });
+    if (ui.phone()) ui.el('p', '', page, 'Touch notes.');
+    return page;
+  }};`;
+  const edits = duelistPhoneHelpEdits(fixture, [['0:0', 'المس {n}.']]);
+  const patched = replace(fixture, edits);
+  const DL = { S: { help: [{ lines: ['انقر {n}.', 'Other.'] }] } };
+  const ui = runInNewContext(patched + '\nDL.ui', { DL });
+  ui.el = (tag, cls, values, text) => values.push(text);
+  ui.phoneWords = line => line;
+  ui.phone = () => false;
+  assert.deepEqual(Array.from(ui.help()), ['انقر 4.', 'Other.']);
+  ui.phone = () => true;
+  assert.deepEqual(Array.from(ui.help()), ['المس 4.', 'Other.', 'Touch notes.']);
 });
 
 test('exact source copies accept original whitespace while changed parts reject control characters', () => {

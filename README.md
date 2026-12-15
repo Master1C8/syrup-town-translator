@@ -159,6 +159,12 @@ The browser exposes 78 display messages and reuses the Free Duel and card bindin
 
 Both editions verified the 101-entry browser probe and a combined pack with 7,449 text entries. The desktop pack included all 22 texture bindings. Full-catalog no-op packs emitted zero files. A missing count placeholder and a stale catalog were rejected before writing output. In-game browsing, copy behavior and native-size rendering remain unverified.
 
+### Duelist menus and How to Play
+
+The catalog adds 111 entries for the title screen, options, Mods, volume controls, card-picking prompts and How to Play. The five help paragraphs adapted for touch have separate `.phone` entries. A desktop-only translation retains the original touch wording on phones until the phone entry is supplied. Help values such as `{life}` and `{mana}` still come from the original tuning tables. Text-size preference keys and the English phone word table are protected.
+
+Both editions verified a combined pack with 7,560 text entries, plus all 22 texture replacements on desktop. Full no-op packs emitted zero changed files. Injected markup, changed placeholders and stale packs were rejected before output. The synthetic help fixture exercised desktop and phone text selection. Readability and interactions on real desktop and phone stages remain unverified.
+
 Twenty-six `calendar-format:` entries cover five generated Free Duel display expressions. Win counts and deck availability use the pack locale’s plural rules. Deck availability selects the plural form from the total number of decks. Translated formats use locale-aware number formatting and accept the listed placeholders exactly once in any order. If the locale’s category is absent, the renderer uses the translated `other` form when supplied and otherwise displays the stock text. The opponent name is supplied by the existing lookup. Both editions verified all 26 formats in a combined pack with 7,340 text entries, including all 22 texture bindings on desktop. Duplicate placeholders and stale packs failed before output.
 
 The three Day 7 starter labels remain editable. Four Calendar labels that consist entirely of character-name substitutions are explicitly protected, together with the existing branch targets. They continue to resolve through the original character-name lookup.
@@ -325,8 +331,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,225 | 4,103 | 47,019 |
-| Web v14 source snapshot | 21,237 | 4,105 | 46,982 |
+| Desktop v14 archive source snapshot | 21,336 | 4,101 | 46,898 |
+| Web v14 source snapshot | 21,348 | 4,103 | 46,861 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

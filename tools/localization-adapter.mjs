@@ -160,6 +160,7 @@ export function buildEdits(row, binding, translated, markers) {
     return [{ start, end, value: encodeHtmlFragment(`${binding.name}="${escapeAttribute(text)}"`, binding.quote) }];
   }
   if (binding.mode === 'js-message') {
+    if (binding.plain && /[<>]/u.test(text)) throw new Error(`Unexpected markup in Duelist UI message: ${row.id}`);
     if (JSON.stringify(messageSlots(text)) !== JSON.stringify(binding.placeholders)) {
       throw new Error(`Changed format placeholders for ${row.id}`);
     }

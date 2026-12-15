@@ -15,7 +15,8 @@ import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombSta
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
-import { duelistDeckSaveSpans, duelistStrings, duelistUiBindings } from './duelist-display.mjs';
+import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits,
+  duelistStrings, duelistTextSizeSpans, duelistTitle, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
@@ -110,6 +111,8 @@ const protectedRows = loadRows('preserve-exactly.jsonl');
 const freeDuelDecks = freeDuelDeckBindings(readSource);
 const browserDecks = deckBrowserBindings(readSource, freeDuelDecks);
 const deckSaveSpans = duelistDeckSaveSpans(readSource(duelistStrings));
+const textSizeSpans = duelistTextSizeSpans(readSource(duelistStrings));
+const phoneHelp = duelistPhoneHelp(readSource(duelistStrings));
 const freeDuelDeckSpans = new Map();
 for (const { row } of freeDuelDecks.entries) {
   const key = `${row.path}:${row.start}:${row.end}`;
@@ -204,6 +207,10 @@ for (const row of loadRows('needs-review.jsonl')) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-free-duel-format' });
   } else if (row.path === duelistStrings && deckSaveSpans.has(span)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-save-template' });
+  } else if (row.path === duelistStrings && textSizeSpans.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-text-size' });
+  } else if (row.path === duelistStrings && phoneHelp.wordSpans.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-phone-wording' });
   } else {
     uncertainRows.push(row);
   }
@@ -257,6 +264,17 @@ for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { ro
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
+for (const path of [duelistTitle, duelistDom]) {
+  const menuRows = new Map([...playerRows, ...uncertainRows].filter(row => row.path === path)
+    .map(row => [`${row.start}:${row.end}`, row]));
+  for (const { start, end, text } of duelistMenuLiterals(path, readSource(path))) {
+    const row = menuRows.get(`${start}:${end}`);
+    if (!row || overlaps(protectedByPath.get(path) ?? [], start - 1, end + 1)) {
+      throw new Error(`Unexpected Duelist menu text: ${path}:${start}`);
+    }
+    supported.set(row.id, { row, binding: { mode: 'js-literal', pieces: [{ text }] } });
+  }
+}
 const creditHint = calendarCreditHint(readSource(calendarHost));
 const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&
   row.start === creditHint.start && row.end === creditHint.end);
@@ -359,6 +377,7 @@ for (const [path, tables] of previewSources) {
 }
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
+for (const { row, binding } of phoneHelp.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
   if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
   supported.set(row.id, { row, binding });
@@ -524,6 +543,8 @@ if (images.length) {
 }
 
 const markers = new Map();
+const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
+const phoneHelpOverrides = new Map();
 let localizedDeckDeletion = false;
 const localizedDeckFormats = [];
 const localizedDeckCopy = [];
@@ -559,6 +580,17 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'duelist-phone-help') {
+    const [original] = validateTextParts(row, binding, translated);
+    if (translated[0] !== original.text) {
+      if (/[<>]/u.test(translated[0])) throw new Error(`Unexpected markup in Duelist UI message: ${row.id}`);
+      if (JSON.stringify(messageSlots(translated[0])) !== JSON.stringify(binding.placeholders)) {
+        throw new Error(`Changed format placeholders for ${row.id}`);
+      }
+      phoneHelpOverrides.set(`${row.context.page}:${row.context.paragraph}`, translated[0].trim());
+    }
+    continue;
+  }
   if (binding.mode === 'calendar-format') {
     validateTextParts(row, binding, translated);
     const replacement = calendarFormatReplacement(row, binding, translated[0]);
@@ -677,6 +709,11 @@ for (const [id, { row, binding }] of supported) {
     if (edits.length) honeycombDescriptions++;
   } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
+  const phone = phoneHelpByDesktopId.get(id);
+  if (phone) {
+    const key = `${phone.row.context.page}:${phone.row.context.paragraph}`;
+    if (!phoneHelpOverrides.has(key)) phoneHelpOverrides.set(key, phone.binding.pieces[0].text);
+  }
   if (calendarDeleteIds.has(row.id)) localizedDeckDeletion = true;
   const changes = editsByPath.get(row.path) ?? [];
   for (const edit of edits) {
@@ -776,6 +813,9 @@ if (localizedDeckCopy.length) {
 }
 if (localizedBrowserDeckCopy.length) {
   addRendererEdits(deckBrowser, deckBrowserEdits(readSource(deckBrowser), localizedBrowserDeckCopy));
+}
+if (phoneHelpOverrides.size) {
+  addRendererEdits(duelistDom, duelistPhoneHelpEdits(readSource(duelistDom), [...phoneHelpOverrides]));
 }
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
