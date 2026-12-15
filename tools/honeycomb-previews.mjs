@@ -11,7 +11,7 @@ export const previewSources = [
   [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
   [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
-  [`${directory}/honeycomb-content-characters.js`, ['mechanicArray']],
+  [`${directory}/honeycomb-content-characters.js`, ['mechanicArray', 'relicArray', 'equipmentArray']],
   [`${directory}/honeycomb-content-cards.js`, ['keywordArray']],
 ];
 
@@ -24,6 +24,7 @@ const keyTokens = text => (text.match(/\{\w+\}/g) ?? []).sort();
 const hasMarkup = text => /[{}⟨⟩]|<\/?[a-z]/iu.test(text.replace(/\{\w+\}/g, ''));
 const richTags = /<\/?[bi]>|<br\s*\/?>/g;
 const choiceFields = ['text', 'previewText', 'unmetText'];
+const itemTables = new Set(['relicArray', 'equipmentArray']);
 const descriptionKinds = new Map([
   ['statusArray', 'status-description'],
   ['mechanicArray', 'mechanic-description'],
@@ -55,6 +56,7 @@ function restEnding(tree) {
 export function previewBindings(path, source, tables) {
   const tree = parseScript(source);
   const result = new Map();
+  const itemKeys = new Set();
   function add(node, scope, context, rich = false) {
     const message = staticText(node);
     if (!message || !message.value.trim() || hasMarkup(rich ? message.value.replace(richTags, '') : message.value)) return;
@@ -65,19 +67,21 @@ export function previewBindings(path, source, tables) {
     if (existing) {
       if (existing.binding.key !== key) throw new Error(`Duplicate Honeycomb preview ID: ${id}`);
       existing.binding.staticSpans.push(...message.spans);
-      return;
+      return existing;
     }
     const pieces = original.split(rich ? /(\n|<\/?[bi]>|<br\s*\/?>)/g : /(\n)/g)
       .map((part, index) => index % 2 === 0 && part.trim() ? { text: part } : { fixed: part });
     if (!pieces.some(piece => piece.text)) return;
-    result.set(id, {
+    const record = {
       row: {
         id, path, start: message.spans[0].start, end: message.spans.at(-1).end,
         line: node.loc.start.line, reason: 'honeycomb-preview-message', context,
       },
       binding: { mode: 'honeycomb-preview', kind: scope[0], key, original, pieces,
         placeholders: keyTokens(original), staticSpans: message.spans, ...(rich && { rich }) },
-    });
+    };
+    result.set(id, record);
+    return record;
   }
   function addLines(parent, field, scope, context) {
     for (const [offset, line] of elements(get(parent, field)).entries()) {
@@ -134,6 +138,20 @@ export function previewBindings(path, source, tables) {
       } else if (descriptionKinds.has(table)) {
         const kind = descriptionKinds.get(table);
         add(get(entry, 'description'), [kind, index], { kind, key: index, field: 'description' });
+      } else if (itemTables.has(table)) {
+        if (itemKeys.has(index)) throw new Error(`Duplicate Honeycomb item index: ${index}`);
+        itemKeys.add(index);
+        const itemField = field => add(get(entry, field), ['item', index, field], { item: index, table, field });
+        itemField('name');
+        const description = itemField('description');
+        const drawback = staticText(get(entry, 'drawback'));
+        if (description && drawback?.value.trim() && description.binding.original.includes(drawback.value)) {
+          // The reward renderer shows the separate field only if the original description omits it.
+          description.row.context.includesDrawback = true;
+          description.binding.staticSpans.push(...drawback.spans);
+        } else {
+          itemField('drawback');
+        }
       } else {
         addEvent(entry, index);
         for (const variant of elements(get(entry, 'brokenVariantArray'))) addEvent(variant, index);
@@ -155,6 +173,17 @@ export function previewReplacement(row, binding, translated) {
   return text === binding.original ? undefined : [binding.key, text];
 }
 
+export function itemChoiceText(entry, item, lookup) {
+  if (item == null || item.iconPath !== entry.iconPath || item.description !== entry.description ||
+      typeof item.name !== 'string' || typeof entry.name !== 'string' || !entry.name.startsWith(item.name)) return entry;
+  const priceSuffix = entry.name.slice(item.name.length);
+  if (priceSuffix !== '' && !/^ -- [0-9]+$/.test(priceSuffix)) return entry;
+  return {
+    name: lookup(['item', item.index, 'name'], item.name) + priceSuffix,
+    description: lookup(['item', item.index, 'description'], item.description),
+  };
+}
+
 const runtimeFiles = {
   ability: `${directory}/honeycomb-abilities.js`,
   map: `${directory}/honeycomb-overlays-map.js`,
@@ -162,6 +191,12 @@ const runtimeFiles = {
   entities: `${directory}/honeycomb-entities.js`,
   status: `${directory}/honeycomb-content-statuses.js`,
   choices: `${directory}/honeycomb-choices.js`,
+  ui: `${directory}/honeycomb-ui.js`,
+  reward: `${directory}/honeycomb-overlays-combat.js`,
+  party: `${directory}/honeycomb-overlays-partymenu.js`,
+  team: `${directory}/honeycomb-scene-teambuilding.js`,
+  review: `${directory}/honeycomb-scene-title.js`,
+  combat: `${directory}/honeycomb-scene-combat.js`,
 };
 
 export function previewRendererEdits(readSource, kinds, generated) {
@@ -181,7 +216,7 @@ export function previewRendererEdits(readSource, kinds, generated) {
     for (const start of hits) {
       const end = start + expression.length;
       if (prefix) edits.push({ start, end: start, value: prefix });
-      edits.push({ start: end, end, value: suffix });
+      if (suffix) edits.push({ start: end, end, value: suffix });
     }
     output.set(path, edits);
   }
@@ -239,6 +274,7 @@ export function previewRendererEdits(readSource, kinds, generated) {
     wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description == null ? "" : keyword.description)',
       'keyword.description == null ? "" : keyword.description', keyword);
   }
+  if (kinds.has('item')) addItemEdits(wrap);
   if (generated) {
     const prefix = 'honeycomb.vnrHcReadPreview(() => ';
     const ability = 'honeycomb.describeEffectArray(definition.effectArray, { targetMode: definition.targetMode })';
@@ -251,4 +287,53 @@ export function previewRendererEdits(readSource, kinds, generated) {
       'honeycomb.describeEffectArray(entry.effectArray)', prefix);
   }
   return output;
+}
+
+function addItemEdits(wrap) {
+  const { tooltip, ui, reward, map, party, team, review, combat, choices } = runtimeFiles;
+  function item(path, anchor, field, expected = 1) {
+    const split = field.lastIndexOf('.');
+    const object = field.slice(0, split);
+    const property = field.slice(split + 1);
+    wrap(path, anchor, field, `honeycomb.vnrHcPreviewText(["item", ${object}.index, "${property}"], `, expected);
+  }
+  function escaped(path, field, expected = 1) {
+    item(path, `honeycomb.escapeText(${field})`, field, expected);
+  }
+  item(tooltip, 'honeycomb.tooltip.heading(definition.name, rarity == null ?', 'definition.name', 2);
+  item(tooltip, `'<div class="hcTooltipBody">' + honeycomb.escapeText(definition.description) + "</div>" +`, 'definition.description');
+  item(tooltip, `markup += '<div class="hcTooltipBody">' + honeycomb.escapeText(definition.description) + "</div>";`, 'definition.description');
+  for (const object of ['relic', 'equipment', 'piece']) {
+    escaped(ui, `${object}.name`, object === 'piece' ? 2 : 1);
+    escaped(ui, `${object}.description`);
+  }
+  wrap(ui, 'honeycomb.escapeText(piece.description == null ? "" : piece.description)',
+    'piece.description == null ? "" : piece.description', 'honeycomb.vnrHcPreviewText(["item", piece.index, "description"], ');
+  item(reward, 'label: item.name, detail:', 'item.name');
+  item(reward, 'detail: item.description', 'item.description');
+  item(reward, 'honeycomb.tooltip.text("victory.relicRow", { name: single.name })', 'single.name');
+  item(reward, `'<div class="hcRewardValue hcGold">' + honeycomb.escapeText(definition.name)`, 'definition.name');
+  item(reward, `'<div class="hcTiny hcMuted">' + honeycomb.escapeText(definition.description)`, 'definition.description');
+  escaped(reward, 'definition.drawback');
+  item(reward, 'say.strong(relic == null ? line.relic : relic.name)', 'relic.name');
+  item(map, 'honeycomb.escapeText(relic == null ? "Nothing left to find" : relic.name)', 'relic.name');
+  item(map, 'honeycomb.escapeText(note == null ? relic.description : note)', 'relic.description');
+  item(map, `'<div class="hcGrow"><div>' + honeycomb.escapeText(definition.name)`, 'definition.name');
+  item(map, `'<div class="hcTiny hcMuted">' + honeycomb.escapeText(definition.description)`, 'definition.description');
+  for (const field of ['relic.name', 'piece.name', 'worn.definition.name']) escaped(party, field);
+  escaped(team, 'equipment.name');
+  item(team, 'honeycomb.escapeText(unlocked ? equipment.name : "???")', 'equipment.name');
+  item(team, 'active ? equipment.description : honeycomb.tooltip.text', 'equipment.description');
+  item(team, 'honeycomb.tooltip.text("equipment.overCapacity") : equipment.description))', 'equipment.description');
+  item(review, 'honeycomb.escapeText(known ? definition.name : "???")', 'definition.name');
+  item(review, `'<div class="hcReviewPlateName">' + honeycomb.escapeText(definition.name)`, 'definition.name');
+  item(review, `'<div class="hcReviewPlateText">' + honeycomb.escapeText(definition.description)`, 'definition.description', 2);
+  item(combat, 'relic == null ? entry.relic : relic.name) + " acquired."', 'relic.name');
+
+  // These choices copy item text into a request. Match the stock fields and retain the quoted price.
+  const option = `markup += '<div class="hcChoiceOption">';`;
+  wrap(choices, option, option,
+    `const displayItem = (${itemChoiceText.toString()})(entry, honeycomb.itemDefinition(entry.index), honeycomb.vnrHcPreviewText);\n\t\t`, 1, '');
+  wrap(choices, 'honeycomb.escapeText(entry.name)', 'entry.name', 'displayItem.name ?? ', 1, '');
+  wrap(choices, 'honeycomb.escapeText(entry.description)', 'entry.description', 'displayItem.description ?? ', 1, '');
 }

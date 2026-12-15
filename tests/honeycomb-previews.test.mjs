@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { descriptionRendererEdits } from '../tools/honeycomb-display.mjs';
-import { previewBindings, previewRendererEdits, previewReplacement } from '../tools/honeycomb-previews.mjs';
+import { itemChoiceText, previewBindings, previewRendererEdits, previewReplacement } from '../tools/honeycomb-previews.mjs';
 
 test('Honeycomb preview bindings preserve source variants, interpolation multiplicity and line breaks', () => {
   const content = `
@@ -178,4 +178,38 @@ honeycomb.statusDescription = function (definition) {
   assert.equal(honeycomb.keywordOptional({ index: 'charge' }), '');
   templates['relic.ruined'] = 'An override.';
   assert.equal(honeycomb.tooltip.text('relic.ruined'), 'An override.');
+});
+
+test('item choices preserve price and request data while using the exact stock item text', () => {
+  const item = Object.freeze({ index: 'lantern', name: 'Lantern', description: 'Draw a card.', iconPath: 'icons/fire' });
+  const lookup = ([kind, key, field], original) => {
+    assert.equal(kind, 'item');
+    assert.equal(key, item.index);
+    assert.equal(original, item[field]);
+    return { name: 'Light', description: 'Take a card.' }[field];
+  };
+  const offer = Object.freeze({ ...item, name: 'Lantern -- 120' });
+  assert.deepEqual(itemChoiceText(offer, item, lookup), { name: 'Light -- 120', description: 'Take a card.' });
+  assert.deepEqual(itemChoiceText(item, item, lookup), { name: 'Light', description: 'Take a card.' });
+  assert.equal(offer.name, 'Lantern -- 120');
+  for (const entry of [
+    { ...offer, name: 'Lantern -- bundled' },
+    { ...offer, description: 'A different item.' },
+    { ...offer, iconPath: 'icons/shield' },
+  ]) assert.equal(itemChoiceText(entry, item, lookup), entry);
+});
+
+test('an embedded drawback uses the description entry while a separate drawback gets its own entry', () => {
+  const content = `
+honeycomb.relicArray = [
+  { index: "satchel", name: "Satchel", description: "Draw. Hand size 7.", drawback: "Hand size 7." },
+  { index: "charm", name: "Charm", description: "Draw.", drawback: "Spend 1." }
+];`;
+  const rows = previewBindings('relics.js', content, ['relicArray']);
+  const satchel = rows.filter(({ row }) => row.context.item === 'satchel');
+  assert.deepEqual(satchel.map(({ row }) => row.context.field), ['name', 'description']);
+  assert.equal(satchel[1].row.context.includesDrawback, true);
+  assert.equal(satchel[1].binding.staticSpans.length, 2);
+  assert.equal(rows.find(({ row }) => row.context.item === 'charm' && row.context.field === 'drawback').binding.original,
+    'Spend 1.');
 });

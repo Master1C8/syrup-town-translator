@@ -141,7 +141,15 @@ Synthetic fixtures checked display output alongside the original choice records 
 
 The same adapter covers all 278 dictionary messages and 180 descriptions from the status, mechanic and keyword tables on each edition. The dictionary keeps its original keys, fallback lookups and singular or plural selection. The display formatter looks up localized wording before filling the original values, so a translation can reorder its placeholders. Status and mechanic descriptions still use the game's current numeric fields and modifiers. The relic defeat message uses the localized text in the overlay and the original text in combat state.
 
-The combined synthetic probe selected 2,160 Honeycomb entries on each edition. Static verification covered protected source equality, deterministic rebuilds, full-catalog no-op packs and rejection of a stale catalog or a missing status placeholder before output. In-game progression, rendering and fonts remain unverified.
+Static verification covered protected source equality, deterministic rebuilds, full-catalog no-op packs and rejection of a stale catalog or a missing status placeholder before output.
+
+### Honeycomb artifacts and equipment
+
+Each edition has 237 entries for the names and descriptions of 93 relics and 24 pieces of equipment, including three standalone drawbacks. Five additional drawbacks already appear in their relic descriptions and share that entry. Keep that wording in the translated description when the catalog context has `includesDrawback`.
+
+Inventory, party, equipment, shop, reward, item choice, compendium and tooltip screens look up item text at their display calls. The original item index, unlock state, icon, price, sort order and drawback suppression still drive the game. A priced choice retains the original numeric suffix. Other embedded references, such as an item name used as an argument in an effect description, may still show the original name.
+
+The combined synthetic probe selected 2,397 Honeycomb entries on each edition. The verifier rebuilt the same overlay bytes, and full-catalog no-op packs emitted zero game files. Stale packs and injected item markup failed before overlay creation. In-game progression, rendering and fonts remain unverified.
 
 ### Desktop texture replacements
 
@@ -170,8 +178,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 16,591 | 6,063 | 49,417 |
-| Web v14 source snapshot | 16,603 | 6,065 | 49,380 |
+| Desktop v14 archive source snapshot | 16,828 | 5,829 | 49,409 |
+| Web v14 source snapshot | 16,840 | 5,831 | 49,372 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
