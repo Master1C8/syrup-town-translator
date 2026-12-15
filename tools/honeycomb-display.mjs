@@ -63,12 +63,14 @@ export function messageFor(node, source, punctuation = false) {
   const text = skeleton.join('');
   const plain = staticText.join('');
   // Keep standalone keyword lines and existing marker syntax on the source path.
-  if ((!/\p{L}/u.test(plain) && !(punctuation && plain === ': ' && operands.length === 2)) || /[{}⟨⟩\r\n]/u.test(plain) ||
+  const separator = punctuation === 'spaces' ? /^ +$/u.test(plain) && operands.length >= 2 :
+    punctuation && plain === ': ' && operands.length === 2;
+  if ((!/\p{L}/u.test(plain) && !separator) || /[{}⟨⟩\r\n]/u.test(plain) ||
       /^\s*(?:Token|Instantly Triggers|Innate|Retain|Exhaust|Ephemeral|Overheat)\.\s*$/.test(plain)) return;
   return { text, staticSpans, operands };
 }
 
-function descriptorBindings(source, table, fields, namespace) {
+function descriptorBindings(source, table, fields, namespace, path = honeycombEffects) {
   if (/\bvnrHc/.test(source)) {
     throw new Error('Honeycomb display helper names already exist');
   }
@@ -102,13 +104,13 @@ function descriptorBindings(source, table, fields, namespace) {
       for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
         const message = messageFor(node, source);
         if (!message) continue;
-        const value = table === 'valueArray';
-        const id = `${namespace}:${code.value}:${value ? `${field}:` : ''}${ordinal + 1}`;
+        const kind = table === 'valueArray' ? 'value' : table === 'conditionArray' ? 'condition' : 'effect';
+        const id = `${namespace}:${code.value}:${kind !== 'effect' ? `${field}:` : ''}${ordinal + 1}`;
         bindings.push({
           row: {
-            id, path: honeycombEffects, start: node.start, end: node.end,
-            line: node.loc.start.line, reason: value ? 'honeycomb-value-display-message' : 'honeycomb-effect-display-message',
-            context: value ? { value: code.value, field } : { effect: code.value },
+            id, path, start: node.start, end: node.end,
+            line: node.loc.start.line, reason: `honeycomb-${kind}-display-message`,
+            context: kind === 'effect' ? { effect: code.value } : { [kind]: code.value, field },
           },
           binding: {
             mode: 'honeycomb-effect-display', pieces: [{ text: message.text }], staticSpans: message.staticSpans,
@@ -127,6 +129,10 @@ export function honeycombDescriptionBindings(source) {
 
 export function honeycombValueBindings(source) {
   return descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value');
+}
+
+export function honeycombConditionBindings(path, source) {
+  return descriptorBindings(source, 'conditionArray', ['describe', 'unmet'], 'honeycomb-condition', path);
 }
 
 // The original card text runs first. Replace only proven, nonoverlapping matches.
