@@ -115,7 +115,7 @@ export function inventoryBindings(path, source, fields, categorySpans = new Set(
         const contentNode = get(entry, 'content');
         const content = staticText(contentNode);
         if (!get(entry, 'desc') || content?.spans.length !== 1) continue;
-        const value = content.value.split('treasure: ')[1]?.split('\n')[0].trim();
+        const value = content.value.split('treasure: ')[1]?.split('player')[0].trim();
         const span = content.spans[0];
         const raw = source.slice(span.start, span.end);
         const offset = raw.indexOf('treasure: ') + 'treasure: '.length;
@@ -233,16 +233,13 @@ export function inventoryRendererEdits(readSource, translations) {
     '\t});\n\t', 1, '');
   const row = 'cards.forEach(card => {';
   const jiggy = 'function diggyJiggyCard(card) {';
-  const showItem = '\n\t\t\tcard = { ...card, name: vnrInventoryText("item", card.items[0], "name", card.name, true) };';
+  const showItem = '\n\t\t\tcard = { ...card, name: vnrInventoryText("item", card.index, "name", card.name, true) };';
   wrap(digging, row, row, '', 1, showItem);
   wrap(digging, jiggy, jiggy, '', 1,
     '\n\tcard = { ...card, name: vnrInventoryText("item", card.index, "name", card.name, true) };');
   const jiggyItem = 'var item = card.item || {};';
   wrap(digging, jiggyItem, jiggyItem, '', 1,
     '\n\titem = { ...item, set: vnrInventoryText("collection-set", item.set, "name", item.set, true) };');
-  // The original description decides whether the reward card shows a caption.
-  wrap(digging, 'replaceCodenames(desc) : "";', 'desc',
-    'vnrInventoryText("item", item.index, "desc", item.desc, true)?.split("<br>")[0] ?? ', 1, '');
   display(cards, 'C.esc(c.name)', 'c.name', 'item', 'c.index', 'name', false);
   display(cards, 'C.esc(book().name)', 'book().name', 'collection-set', 'book().name', 'name', false);
   display(cards, 'C.esc(b.name)', 'b.name', 'collection-set', 'b.name', 'name', false);

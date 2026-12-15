@@ -80,7 +80,6 @@ export function groupedBindings(effects, statuses) {
       if (/[{}⟨⟩\r\n]/u.test(original)) continue;
       const key = `${mode}:${side}`;
       result.push(term(honeycombEffects, object, `honeycomb-group-target:${key}`, original, 'target', { mode, side }));
-      result.push(term(honeycombEffects, object, `honeycomb-group-recipient:${key}`, `to ${original}`, 'recipient', { mode, side }));
     }
   }
   for (const [status, definition] of definitions(parseScript(statuses), 'statusArray')) {
@@ -96,7 +95,7 @@ export function groupedReplacement(row, binding, translated) {
   if (translated === binding.original) return;
   const matches = placeholders(translated);
   if (JSON.stringify(matches.sort()) !== JSON.stringify(binding.placeholders.slice().sort()) ||
-      /[{}⟨⟩<>]/u.test(translated.replace(/\{[a-z]+\}/g, ''))) {
+      /[{}⟨⟩]/u.test(translated.replace(/\{[a-z]+\}/g, ''))) {
     throw new Error(`Changed Honeycomb grouped placeholders or injected markup: ${row.id}`);
   }
   return binding.kind === 'recipe' ? [binding.key, translated] : [binding.key, [binding.original, translated]];
@@ -142,13 +141,7 @@ export function vnrHcFormatGroup(config, locale, partArray, entryArray, target, 
   }
   const mode = typeof targetMode === 'string' ? targetMode : targetMode?.index;
   const sourceTarget = target ? target.slice(4) : '';
-  const targetKey = mode + ':' + (side ?? 'ally');
-  let targetText = target ? readTerm(config.target, 'honeycomb-group-target:' + targetKey, sourceTarget) : '';
-  if (target && recipe && config.recipient?.size) {
-    const recipient = config.recipient.get('honeycomb-group-recipient:' + targetKey);
-    if (recipient?.[0] !== target.slice(1)) return;
-    targetText = recipient[1];
-  }
+  const targetText = target ? readTerm(config.target, 'honeycomb-group-target:' + mode + ':' + side, sourceTarget) : '';
   const targetClause = target && !recipe ? read.targetClause?.(sourceTarget, targetMode, side) : undefined;
   if (!changed && targetText === sourceTarget && (targetClause === undefined || targetClause === 'to ' + sourceTarget)) return;
   let listText = list[0];

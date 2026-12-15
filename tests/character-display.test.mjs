@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from '../tools/character-display.mjs';
-import { textInventory } from '../tools/localization-inventory.mjs';
 
 const source = `
 var character = { index: 'mayor' };
@@ -39,22 +38,6 @@ test('character extraction retains the original command source and binds the eff
     ['mayorF', '<br>', '*boyfriend']);
   assert.throws(() => characterDisplayReplacement(desc.row, desc.binding, ['Meet *master', '.', 'Talk to ', '.']),
     /substitutions/);
-});
-
-test('a mixed Logbook source row records both displayed fields without adding another translated entry', () => {
-  const path = 'scripts/characters/mayor.js';
-  const { entries, logbookSegments } = characterDisplayBindings(path, source);
-  const original = 'im mayor/b; title First; ?flag mayor alternate; Ask mayorF.';
-  const start = source.indexOf(original);
-  const end = start + original.length;
-  assert.ok(logbookSegments.some(s => s.start === start && s.end === end));
-  const linked = entries.filter(({ binding }) => binding.staticSpans.some(s => start <= s.start && s.end <= end));
-  assert.deepEqual(linked.map(({ row }) => row.context.field), ['title', 'body']);
-  const bindingIds = linked.map(({ row }) => row.id);
-  const rawRow = { id: 'mixed', path, start, end, reason: 'html-text' };
-  const supported = new Map(linked.map(entry => [entry.row.id, entry]));
-  const inventory = textInventory([rawRow], [], [], supported, new Map([[rawRow.id, bindingIds]]));
-  assert.deepEqual(inventory.entries, [{ ...rawRow, status: 'patchable', bindingIds }]);
 });
 
 test('renderer aliases use source fields while leaving trophy requirements and logbook commands untouched', () => {

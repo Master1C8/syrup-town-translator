@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { displayTriggerLabel, duelistAmountBindings, duelistAmountReplacement, generatedRuleBindings, generatedRuleEdits,
-  generatedRuleRuntimeEdits, triggerRuleBindings } from '../tools/duelist-generated-rules.mjs';
+import { displayTriggerLabel, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, triggerRuleBindings } from '../tools/duelist-generated-rules.mjs';
 
 const fixture = `
 DL.text = (function () {
@@ -122,36 +121,6 @@ test('Duelist generated display retains a compiled part’s English, effect posi
   const granted = { ...compiled, givenBy: ['Another card'] };
   assert.equal(text.vnrRuleDisplay(card, granted), granted);
   assert.equal(text.effectSentence(card.effects[0], card), 'Gain 8 points.');
-});
-
-test('Duelist localizes a named amount and resource units while the rule engine keeps the original values', () => {
-  const source = fixture.replace('  var VERBS = {', `  var AMOUNTS = { selfCost: "this card's cost", lost: 'its cost', discarded: 'its cost' };
-  function n(value, unit) { return value + ' ' + unit; }
-  var VERBS = {
-    amount: function (e) { return 'Gain life equal to ' + AMOUNTS[e.amount] + '.'; },
-    mana: function (e) { return 'Gain ' + n(e.amount(), 'mana') + '.'; },`);
-  const names = duelistAmountBindings(source);
-  const dictionaries = new Map([['duelist-amount:selfCost', 'стоимости этой карты'], ['duelist-amount-unit:mana', '{n} ед. маны']]);
-  assert.equal(names.find(({ row }) => row.id === 'duelist-amount:lost').binding.staticSpans.length, 2);
-  assert.throws(() => duelistAmountReplacement(names.at(-2).row, names.at(-2).binding, 'ед. маны'), /placeholder/);
-  const amounts = names.flatMap(({ row, binding }) => dictionaries.has(row.id) ?
-    [duelistAmountReplacement(row, binding, dictionaries.get(row.id))] : []);
-  const recipes = { amount: 'Получи жизни в количестве, равном {arg1}.', mana: 'Получи {arg1}.' };
-  const edits = generatedRuleBindings(source).flatMap(({ row, binding }) => recipes[row.context.verb] ?
-    generatedRuleEdits(row, binding, [recipes[row.context.verb]]) : []);
-  edits.push(...generatedRuleRuntimeEdits(source, { amounts, locale: 'ru' }));
-  const patched = edits.sort((a, b) => b.start - a.start).reduce((text, { start, value }) =>
-    text.slice(0, start) + value + text.slice(start), source);
-  const DL = {};
-  runInNewContext(patched, { DL });
-  let reads = 0;
-  const card = { effects: [{ on: 'played', do: 'amount', amount: 'selfCost' },
-    { on: 'played', do: 'mana', amount: () => { reads++; return 3; } }] };
-  const [part] = DL.text.parts(card);
-  assert.equal(reads, 1);
-  assert.equal(part.body, "Gain life equal to this card's cost. Gain 3 mana.");
-  assert.equal(DL.text.vnrRuleDisplay(card, part).body, 'Получи жизни в количестве, равном стоимости этой карты. Получи 3 ед. маны.');
-  assert.deepEqual(Array.from(part.effects), [0, 1]);
 });
 
 test('a partial trigger pack carries translated inner phrases through original outer templates', () => {

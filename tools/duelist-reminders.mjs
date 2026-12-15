@@ -58,8 +58,9 @@ export function reminderProjection(reminder, lookup, triggerLabel = (_, name) =>
   const { vnrSources = {}, name } = reminder;
   const word = lookup(vnrSources.word?.kind, vnrSources.word?.key, reminder.word);
   const trigger = lookup('trigger', vnrSources.trigger?.key, reminder.trigger);
-  const { kind, key } = vnrSources.word ?? {};
-  const heading = kind ? lookup(kind + '-name', key, name) : lookup('trigger-name', vnrSources.trigger?.key, name);
+  const heading = vnrSources.word?.kind === 'word'
+    ? lookup('word-name', vnrSources.word.key, name)
+    : lookup('trigger-name', vnrSources.trigger?.key, name);
   return {
     vnrName: heading === name && !vnrSources.word
       ? renderTrigger(vnrSources.trigger?.part, triggerLabel(vnrSources.trigger?.key, name)) : heading,
@@ -117,11 +118,7 @@ export function reminderRendererEdits(cardView, creatorView, translations, entri
   const vnrReminderSources = new Map(${json(uniqueReminderTexts(entries))});
   const vnrReminderTriggers = new Map(${json(triggers)});
   function vnrReminderLookup(kind, key, original) {
-    if (kind === 'supertype-name') return DL.vnrVocabulary?.(DL.SUPERTYPES[key], 'name', original) ?? original;
-    const target = vnrReminders.get(JSON.stringify([kind, key, original]));
-    if (target === undefined) return original;
-    const names = DL.cardview.displayRuleNames?.(target) ?? target;
-    return names.replace(/"Destroyed(:?)"/g, (_, colon) => '"' + vnrReminderTrigger('destroyed', 'Destroyed') + colon + '"');
+    return vnrReminders.get(JSON.stringify([kind, key, original])) ?? original;
   }
   function vnrReminderTrigger(key, original) {
     return vnrReminderTriggers.get(JSON.stringify([key, original])) ?? original;

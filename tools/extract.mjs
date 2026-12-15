@@ -82,12 +82,6 @@ const visibleArguments = new Map(Object.entries({
   createTextNode: [0], insertAdjacentHTML: [1], insertAdjacentText: [1],
 }));
 const protectedCalls = new Set(('writeScene writeEvent changeLocation checkRequirements addFlag removeFlag toggleFlag checkFlag cleanupImage loadSound playSound setItem getItem removeItem querySelector querySelectorAll getElementById addEventListener includes startsWith endsWith indexOf lastIndexOf match split require importScripts createElement getAttribute').split(' '));
-// The three reward arrays reach writeHTML through scene eval directives. The shop talk array is passed directly.
-const reviewedSceneArrays = new Map([
-  ['scripts/characters/shopkeep.js', new Set(['shopEventCheat', 'shopSmallArray'])],
-  ['scripts/characters/mayor.js', new Set(['mayorEventCheat'])],
-  ['scripts/characters/carpenter.js', new Set(['carpEventCheat'])],
-]);
 const plainCommands = new Set(('define outfit bg im trans mtrans cancel event finish raisetrust addtrust settrust addflag removeflag toggleflag eval passtime deck duel play dogpile credits card screen fade show left leave sit stand - ...').split(' '));
 const technicalCss = /^(?:#[a-f0-9]{3,8}|[\w-]+\/(?:[\w. -]+\/)*[\w. -]+|[a-z][a-z\d+.-]*:\/\/\S+|[.]{0,2}\/\S+)$/i;
 const markup = /<\/?(?:[a-z][\w-]*)(?:\s[^<>]*|\/?)>/i;
@@ -173,11 +167,7 @@ function sceneRows(start, end, isCalendar, context, comparisonText = source.slic
     const semicolon = text.indexOf(';', rest);
     if (command === '-' && isCalendar) block = text.slice(rest, right);
     else if (credits.has(block)) emit(startOfCommand, right, 'scene-credits');
-    else if (command === 't' || command === 'special') {
-      // Diggy splits these original headings to obtain the item name before rendering them.
-      if (file !== 'scripts/gameplay/diggy.js' || context.variable !== 'diggingJunkArray' ||
-          !/^(?:Small|Medium|Huge) treasure: /u.test(text.slice(rest, right))) emit(rest, right, 'scene-narration');
-    }
+    else if (command === 't' || command === 'special') emit(rest, right, 'scene-narration');
     else if (command === 'button') emit(rest, semicolon < 0 ? right : semicolon, 'scene-choice');
     else if (command === 'func' && semicolon >= 0) {
       const endOfLabel = text.indexOf(';', semicolon + 1);
@@ -319,22 +309,6 @@ function roleFor(ancestors, node, value, context) {
   return ['preserve-exactly', 'javascript-punctuation-or-empty'];
 }
 
-function reviewedSceneData(ancestors, node, context) {
-  const parent = ancestors.at(-2);
-  const owner = ancestors.at(-3);
-  if (parent?.type === 'ArrayExpression' && owner?.type === 'VariableDeclarator' && owner.init === parent &&
-      reviewedSceneArrays.get(file)?.has(owner.id.name)) return true;
-  if (file !== 'scripts/gameplay/diggy.js') return false;
-  // diggyTalk and the treasure and rescue prompts pass these authored values to writeHTML.
-  if (context.functionName === 'diggySnackLine' && parent?.type === 'LogicalExpression' &&
-      parent.operator === '||' && parent.right === node) return true;
-  if (parent?.type !== 'Property' || parent.value !== node || owner?.type !== 'ObjectExpression') return false;
-  if (context.variable === 'diggySnackLines') return ancestors.at(-4)?.init === owner;
-  const array = ancestors.at(-4);
-  return context.key === 'content' && ['digTreasureArray', 'diggyRescueArray', 'diggingJunkArray'].includes(context.variable) &&
-    array?.type === 'ArrayExpression' && ancestors.at(-5)?.init === array;
-}
-
 function scriptRows(code, base = 0) {
   const tree = parseScript(code);
   fullAncestor(tree, (node, _state, ancestors) => {
@@ -347,7 +321,6 @@ function scriptRows(code, base = 0) {
       context.called === 'writeHTML' && context.argument === 0
       || context.called === 'nnn2026Day' && context.argument === 2
       || context.key === 'content' && /\/(?:characters\/|gameplay\/encounters|gameplay\/locations)/.test(file)
-      || reviewedSceneData(ancestors, node, context)
     );
     const isCalendar = context.called === 'nnn2026Day';
     const value = isTemplate

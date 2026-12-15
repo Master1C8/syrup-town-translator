@@ -10,20 +10,8 @@ const encounters = 'scripts/gameplay/encounters.js';
 const sceneWriter = 'scripts/gameplay/scenewriting.js';
 const story = 'scripts/gameplay/data.story.js';
 const hyena = 'scripts/characters/hyena.js';
-const windows = 'scripts/menus/windows.js';
-const saves = 'scripts/gameplay/savedata.js';
-const title = 'scripts/gameplay/title.js';
 const shortcutPrefix = 'Go straight back to ';
 const separator = ' - ';
-const clockStock = '"Day "+data.player.day+" - "+data.player.time';
-const clockFormat = 'Day {day} - {period}';
-const progressStock = '"<br>" + countAllScenes()[0] + " of " + countAllScenes()[1] + " scenes"';
-const progressFormat = '{found} of {total} scenes';
-const tasteStock = '`<p class = "centeredText">`+disabledCount+` of `+characterTotal+` characters have been disabled, and will not appear!</p>`';
-const tasteFormat = '{disabled} of {total} characters have been disabled, and will not appear!';
-const timeSlots = new Set(['Morning', 'Evening', 'Night']);
-const formatSlots = { shortcut: ['location'], map: ['location', 'encounter'], clock: ['day', 'period'],
-  'save-progress': ['found', 'total'], 'taste-filter': ['disabled', 'total'] };
 const controls = /(<br\s*\/?\s*>|<\/?[bi]>|\b[a-z][\w]*[FL]\b|\bSCENE\b|\*\w+|\{\w+\}|\r?\n)/g;
 const get = (node, name) => node?.properties?.findLast(property =>
   property.type === 'Property' && !property.computed && (property.key.name ?? property.key.value) === name)?.value;
@@ -48,7 +36,7 @@ export function townNavigationBindings(readSource, characterPaths, additionalPla
   const unbound = [];
   function add(path, scope, key, field, node, original = staticText(node)) {
     if (!original?.value.trim() || !original.spans.length || original.value.replace(controls, '').includes('<')) return;
-    const rule = scope === 'format' ? formatSlots[key] : [];
+    const rule = scope === 'format' ? key === 'shortcut' ? ['location'] : ['location', 'encounter'] : [];
     const pieces = (rule.length ? [{ text: original.value }] : displayTextPieces(original.value, controls))
       .filter(piece => piece.text || piece.fixed);
     if (!pieces.some(piece => piece.text)) return;
@@ -65,34 +53,6 @@ export function townNavigationBindings(readSource, characterPaths, additionalPla
       binding: { mode: 'town-navigation', key: lookup, original: original.value, placeholders: rule, pieces, staticSpans: spans },
     });
   }
-  for (const [path, key, stock, format, fragments, count = 1] of [
-    [windows, 'clock', clockStock, clockFormat, ['"Day ']],
-    [saves, 'save-progress', progressStock, progressFormat, ['" of ', '" scenes']],
-    [title, 'taste-filter', tasteStock, tasteFormat, ['` of ', '` characters have been disabled, and will not appear!'], 2],
-  ]) {
-    const source = readSource(path);
-    let occurrences = 0;
-    for (let start = source.indexOf(stock); start >= 0; start = source.indexOf(stock, start + stock.length)) {
-      const line = source.slice(0, start).split('\n').length;
-      const spans = fragments.map(fragment => {
-        const from = start + stock.indexOf(fragment);
-        return { start: from + 1, end: from + fragment.length };
-      });
-      add(path, 'format', key, 'text', { loc: { start: { line } } }, { value: format, spans });
-      occurrences++;
-    }
-    if (occurrences !== count) throw new Error('Unexpected town display format: ' + key);
-  }
-  const passage = parseScript(readSource(sceneWriter)).body.find(node => node.id?.name === 'passTime');
-  const seenTimes = new Set();
-  full(passage, node => {
-    if (node.type !== 'SwitchCase' || !timeSlots.has(node.test?.value)) return;
-    const time = node.test.value;
-    if (seenTimes.has(time)) throw new Error(`Duplicate town clock period: ${time}`);
-    seenTimes.add(time);
-    add(sceneWriter, 'period', time, 'name', node.test);
-  });
-  if (seenTimes.size !== timeSlots.size) throw new Error('Missing canonical town clock periods');
   const declarations = path => parseScript(readSource(path)).body.flatMap(node => node.declarations ?? []);
   const places = declarations(townLocations);
   for (const table of ['locationArray', 'fakeLocationArray']) {
@@ -205,22 +165,15 @@ export function townNavigationEdits(readSource, translations) {
   function insert(path, anchor, body, count = 1) {
     add(path, anchor, at => ({ start: at + anchor.length, end: at + anchor.length, value: body }), count);
   }
-  function wrap(path, prefix, original, suffix, before, after, count = 1) {
+  function wrap(path, prefix, original, suffix, before, after) {
     add(path, prefix + original + suffix, at => ({
       start: at + prefix.length, end: at + prefix.length, value: before,
-    }), count);
+    }));
     add(path, prefix + original + suffix, at => ({
       start: at + prefix.length + original.length, end: at + prefix.length + original.length, value: after,
-    }), count);
+    }));
   }
   const labels = JSON.stringify(translations).replaceAll('<', '\\u003c');
-  const hasTasteCount = translations.some(([key]) => key === JSON.stringify(['format', 'taste-filter', 'text', tasteFormat]));
-  const tasteRenderer = hasTasteCount ? `function vnrTownTasteCount(original) {
-  const pattern = vnrTownText('format', 'taste-filter', 'text', ${JSON.stringify(tasteFormat)});
-  return original.replace(/^(<p class = "centeredText">)(\\d+) of (\\d+) characters have been disabled, and will not appear!(<\\/p>)$/,
-    (_, start, disabled, total, end) => start + pattern.replace(/\\{(disabled|total)\\}/g, (_, slot) => slot === 'disabled' ? disabled : total) + end);
-}
-` : '';
   add(townLocations, 'var locationArray = [', at => ({ start: at, end: at, value: `
 const vnrTownLabels = new Map(${labels});
 function vnrTownText(scope, key, field, original) {
@@ -248,26 +201,7 @@ function vnrTownShortcut(label) {
   const pattern = vnrTownText('format', 'shortcut', 'text', prefix + '{location}');
   return pattern.replace('{location}', () => label.slice(prefix.length));
 }
-function vnrTownClock(original) {
-  const parsed = /^Day (\\d+) - (Morning|Evening|Night)$/.exec(original);
-  if (!parsed) return original;
-  const [, day, period] = parsed;
-  const label = vnrTownText('period', period, 'name', period);
-  const pattern = vnrTownText('format', 'clock', 'text', ${JSON.stringify(clockFormat)});
-  return pattern.replace(/\\{(day|period)\\}/g, (_, slot) => slot === 'day' ? day : label);
-}
-function vnrTownSaveDate(original) {
-  const pattern = vnrTownText('format', 'save-progress', 'text', ${JSON.stringify(progressFormat)});
-  if (pattern === ${JSON.stringify(progressFormat)}) return original;
-  return original.replace(/<br>(\\d+) of (\\d+) scenes(?=(?: \\([VC]\\))*$)/,
-    (_, found, total) => '<br>' + pattern.replace(/\\{(found|total)\\}/g, (_, slot) => slot === 'found' ? found : total));
-}
-${tasteRenderer}` }));
-  wrap(windows, "document.getElementById('titleDay').innerHTML = ", clockStock, ';', 'vnrTownClock(', ')');
-  wrap(saves, 'document.getElementById(buttonName).innerHTML += ', 'datePrint', ';', 'vnrTownSaveDate(', ')');
-  if (hasTasteCount) {
-    wrap(title, "document.getElementById('buttonArea').innerHTML += ", tasteStock, ';', 'vnrTownTasteCount(', ')', 2);
-  }
+` }));
   insert(townLocations, 'function printLocationButton(name, top, left, target) {',
     "\n\tname = vnrTownText('location-button', target, 'name', name);");
   insert(encounters, 'function printEncounterButton(character, scene, text, top, left) {',

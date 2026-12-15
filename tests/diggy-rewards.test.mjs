@@ -59,23 +59,3 @@ test('Diggy reward labels use locale plurals while stock reward branches stay av
   assert.equal(diggyRewardReplacement(row, binding, '{count} new Jiggies'), undefined);
   assert.throws(() => diggyRewardReplacement(row, binding, '{count} و{count}'), /Changed Diggy reward placeholders/);
 });
-
-test('Diggy junk captions share the item label and preserve the original scene and item key', () => {
-  const source = 'var diggyState = null; function reveal(junk) { writeHTML(junk.content); return junk.index; }';
-  const { edits, scene } = diggyRewardEdits(source, [['junkMedium:other', 'Find: {item}']], 'en');
-  assert.equal(scene, true);
-  const interpreter = 'function replaceCodenames(text) { return text; }';
-  const display = splice(interpreter, rendererEdits(interpreter, new Map(), new Map(), true));
-  const seen = [];
-  const context = {
-    writeHTML: line => seen.push(context.replaceCodenames(line)),
-    vnrInventoryText: (scope, key, field, name) => key === 'statue' ? 'A & B' : name,
-  };
-  runInNewContext(display + '\n' + splice(source, edits), context);
-  const content = '\r\n\tt Medium treasure: Statue\r\n\tplayer curious Look!';
-  const junk = { index: 'wilderness-statue', content };
-  assert.equal(context.reveal(junk), 'wilderness-statue');
-  assert.equal(junk.content, content);
-  context.reveal({ index: 'mod', content: 't Custom item' });
-  assert.deepEqual(seen, ['\r\n\tt Find: A &amp; B\r\n\tplayer curious Look!', 't Custom item']);
-});

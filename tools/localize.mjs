@@ -3,15 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, buildPlayerFormEdits, classify, duelistSceneRendererEdits, playerFormDisplay, scriptBindings, overlaps, rendererEdits,
-  sceneAllowsPlayerForms, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
-import { sceneGrammarMarkerPrefix, sceneMarkerPattern } from './scene-markers.mjs';
-import { sceneCodenames } from './scene-codenames.mjs';
+import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
+import { sceneMarkerPattern } from './scene-markers.mjs';
 
-import { assetInventory, dataControlReason, javascriptControlSpans, textInventory } from './localization-inventory.mjs';
+import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
-import { duelistSceneSource, duelistTutorialBindings, duelistTutorialCast, duelistTutorialSource } from './duelist-tutorial-display.mjs';
 import { duelistSubmittedDecks, submittedCardBindings } from './duelist-submitted-cards.mjs';
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
@@ -21,15 +18,13 @@ import { gatheringLineBindings, gatheringLineEdits, gatheringSource } from './ga
 import { dynamicSceneBindings, dynamicSceneEdits, dynamicSceneSources } from './dynamic-scene-lines.mjs';
 import { diggyRewardBindings, diggyRewardEdits, diggyRewardReplacement, diggySource } from './diggy-rewards.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
-import { duelistAmountBindings, duelistAmountReplacement, duelistText, generatedRuleBindings, generatedRuleEdits,
-  generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
+import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } from './honeycomb-statuses.mjs';
 import { forecastBindings, forecastDisplayEdits, forecastReplacement } from './honeycomb-forecast.mjs';
 import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleReplacement } from './honeycomb-intent-rules.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
-import { honeycombSpeedTooltip, honeycombTuning, honeycombTuningBindings } from './honeycomb-tuning-display.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings,
   honeycombReviewedDescriptors, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
@@ -46,9 +41,8 @@ import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, cond
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
 import { outfitTermDefinitions, previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistMenuSource, duelistPhoneHelp, duelistPhoneHelpEdits,
-  duelistReasonFallbacks, duelistRules, duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
+  duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
-import { duelistVocabularyBindings, duelistVocabularyEdits, duelistVocabularyReplacement, duelistWorld } from './duelist-vocabulary.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
@@ -69,21 +63,13 @@ import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBinding
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
-import { modEditorLabels, modEditorSource, modEditorTooltips } from './mod-editor-display.mjs';
-import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource, diagnosticTabBindings,
-  diagnosticTabSource } from './diagnostic-display.mjs';
-import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
-import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
-import { titleHeadingBinding, titleHeadingEdits, titleSource } from './title-heading.mjs';
-import { storyNameBindings, storyNameEdits } from './story-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
-const commands = ['catalog', 'inventory', 'check', 'build', 'verify'];
-const hasOverlayOutput = action === 'build' || action === 'verify';
+const commands = ['catalog', 'inventory', 'build', 'verify'];
+const reportOnly = ['catalog', 'inventory'].includes(action);
 if (!commands.includes(action) || !gameRoot || !exportRoot || !packPath || extra.length ||
-    hasOverlayOutput !== Boolean(outputPath)) {
+    (reportOnly ? outputPath : !outputPath)) {
   throw new Error('Usage: npm run localize -- catalog|inventory <source-root> <export> <report.json>\n' +
-    '       npm run localize -- check <source-root> <export> <pack.json>\n' +
     '       npm run localize -- build|verify <source-root> <export> <pack.json> <overlay>');
 }
 const root = realpathSync(gameRoot);
@@ -99,15 +85,15 @@ function safeDestination(path) {
   }
   return destination;
 }
-const destination = action === 'check' ? undefined : safeDestination(outputPath ?? packPath);
+const destination = safeDestination(outputPath ?? packPath);
 const extractor = fileURLToPath(new URL('./extract.mjs', import.meta.url));
 const sha256 = input => createHash('sha256').update(input).digest('hex');
 const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
 const manifest = JSON.parse(file('manifest.json'));
 const sourceFiles = new Map(manifest.files.map(item => [item.path, item]));
 const pinned = new Map([
-  ['a370c5bf0c86cff1950a481731ed17fffff40b916b8421dd77ca832ba9b3e004', 'desktop-v14'],
-  ['3e4b19b31f5d34a08545c9a611cf4f9c73577b10421b65ba04a9fe1f3b995cda', 'web-v14'],
+  ['8a87807364a35f2629fef0e21cc96185afacbb726eb660f2a72f866f4e76a2db', 'desktop-v14'],
+  ['4a54d2b67462afe0888ead5459ee12d9ee60b6016b02acfab151ad6905129af1', 'web-v14'],
 ]);
 const manifestHash = sha256(file('manifest.json'));
 const edition = pinned.get(manifestHash);
@@ -132,23 +118,17 @@ function readSource(path) {
 
 const inventoryById = new Map();
 const inventorySpans = new Map();
-const inventoryMarkupSpans = new Map();
 const inventoryCategories = new Map();
 for (const [path, fields] of inventorySources) {
   const categories = new Set();
   const spans = new Map();
-  const markupSpans = [];
   for (const { row, binding } of inventoryBindings(path, readSource(path), fields, categories)) {
     const prior = inventoryById.get(row.id);
     if (prior && prior.binding.key !== binding.key) throw new Error(`Duplicate inventory binding: ${row.id}`);
     if (!prior) inventoryById.set(row.id, { row, binding });
-    for (const { start, end } of binding.staticSpans) {
-      spans.set(`${start}:${end}`, row.id);
-      if (binding.pieces.some(piece => piece.fixed?.startsWith('<'))) markupSpans.push({ start, end, id: row.id });
-    }
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
   }
   inventorySpans.set(path, spans);
-  inventoryMarkupSpans.set(path, markupSpans);
   inventoryCategories.set(path, categories);
 }
 const characterDisplay = new Map();
@@ -158,11 +138,6 @@ for (const path of sourceFiles.keys()) {
   }
 }
 const uncertainRows = [];
-const duelistUi = [...duelistUiBindings(readSource(duelistStrings))];
-const effectSource = readSource(duelistText);
-const amountDisplay = duelistAmountBindings(effectSource);
-const knownFormats = new Set(duelistUi.filter(({ row }) => ['known.types', 'known.attributes'].includes(row.context.key))
-  .map(({ row }) => `${row.start}:${row.end}`));
 const animationMessagesSource = animationMessageBindings(readSource(duelistAnimations));
 const animationSpans = new Map();
 for (const { row, binding } of animationMessagesSource) {
@@ -173,11 +148,6 @@ for (const { row, binding } of animationMessagesSource) {
   }
 }
 const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
-  if (row.path === duelistStrings && row.reason === 'javascript-control-or-resource' &&
-      knownFormats.has(`${row.start}:${row.end}`)) {
-    uncertainRows.push({ ...row, role: 'needs-review', reason: 'duelist-visibility-note' });
-    return false;
-  }
   if (row.path !== duelistAnimations || row.reason !== 'javascript-punctuation-or-empty' ||
       row.raw !== ': ' || !animationSpans.has(`${row.start}:${row.end}`)) return true;
   // These separators belong to reviewed toast templates, where locale grammar controls punctuation.
@@ -186,17 +156,9 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
 });
 const browserDialogs = new Map(dialogSources.map(path => [path, browserDialogBindings(path, readSource(path))]));
 for (const { preserved } of browserDialogs.values()) protectedRows.push(...preserved);
-for (const { row, binding } of amountDisplay) {
-  for (const { start, end } of binding.staticSpans) protectedRows.push({
-    id: `${row.id}:canonical:${start}`, path: duelistText, start, end, raw: effectSource.slice(start, end),
-    role: 'preserve-exactly', reason: 'canonical-duelist-amount-operand',
-  });
-}
 const modNotices = modNoticeBindings(readSource(modDialogSource));
 protectedRows.push(...modNotices.preserved);
 browserDialogs.get(modDialogSource).entries.push(...modNotices.entries);
-const editorTooltips = modEditorTooltips(readSource(modEditorSource));
-protectedRows.push(...editorTooltips.preserved);
 const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombVocabulary.preserved);
 const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuses));
@@ -208,7 +170,6 @@ protectedRows.push(...honeycombIntent.preserved);
 const honeycombTargetDisplay = targetDisplayBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombTargetDisplay.preserved);
 const honeycombAimDisplay = aimDisplayBindings(readSource(honeycombAim));
-const speedTooltip = honeycombSpeedTooltip(honeycombAim, readSource(honeycombAim));
 protectedRows.push(...honeycombAimDisplay.preserved);
 const targetControls = honeycombTargetDisplay.preserved.filter(row =>
   ['canonical-honeycomb-target-team', 'honeycomb-event-target-name-token'].includes(row.reason));
@@ -304,18 +265,7 @@ for (const { row, binding } of navigation.entries) {
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
-const diagnostic = diagnosticBindings(readSource(diagnosticSource));
-const diagnosticTabs = diagnosticTabBindings(readSource(diagnosticTabSource), diagnostic.codes);
-const tutorial = duelistTutorialBindings(readSource(duelistTutorialSource), readSource(duelistTutorialCast));
-const rooby = roobyBindings(readSource(roobySource));
-const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
-const titleHeading = titleHeadingBinding(readSource(titleSource));
-const storyNames = storyNameBindings(readSource, characterDisplay.keys());
-const duelistVocabulary = duelistVocabularyBindings(readSource(duelistWorld));
-protectedRows.push(...diagnostic.preserved, ...diagnosticTabs.preserved, ...tutorial.preserved, ...rooby.preserved, ...eggDialogue.preserved,
-  ...titleHeading.preserved, ...storyNames.preserved, ...duelistVocabulary.preserved);
-const cheatGuideSyntax = [];
-const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
+const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide));
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
 const honeycombFilters = cardNameFilters(honeycombNameFilters, readSource(honeycombNameFilters));
 const nameCodes = new Set();
@@ -347,31 +297,15 @@ const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extracte
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
-const tuningDisplay = honeycombTuningBindings(readSource(honeycombTuning));
-const tuningSpans = new Map(tuningDisplay.entries.map(({ row }) => [`${row.start}:${row.end}`, row.id]));
 const duelistDisplaySites = new Map();
 for (const { path } of sourceFiles.values()) {
   if (!duelistMenuSource(path)) continue;
   const controls = new Set();
   duelistDisplaySites.set(path, { controls, labels: duelistMenuLiterals(path, readSource(path), controls) });
 }
-const javascriptControls = new Map();
 function dataOrDomControl(row) {
-  if (row.path === honeycombTuning) {
-    const control = tuningDisplay.controls.get(`${row.start}:${row.end}`);
-    if (control) return control;
-  }
   if (duelistDisplaySites.get(row.path)?.controls.has(`${row.start}:${row.end}`)) return 'duelist-dom-tag-or-class';
-  if (row.path === diagnosticTabSource) {
-    const tabControl = diagnosticTabs.preserved.find(({ start, end }) => start <= row.start && row.end <= end);
-    if (tabControl) return tabControl.reason;
-  }
-  const control = dataControlReason(row);
-  if (control || !/\.(?:js|html?)$/i.test(row.path)) return control;
-  if (!javascriptControls.has(row.path)) {
-    javascriptControls.set(row.path, javascriptControlSpans(row.path, readSource(row.path)));
-  }
-  return javascriptControls.get(row.path).get(`${row.start}:${row.end}`);
+  return dataControlReason(row);
 }
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
 const progressionMessages = new Map([progressionMessagesScreen, progressionRules, progressionReview, progressionReviewData].map(path =>
@@ -391,7 +325,7 @@ for (const { row, binding } of honeycombHeadings) {
     role: 'preserve-exactly', reason: 'canonical-honeycomb-keyword-heading',
   });
 }
-const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource, protectedRows);
+const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
 const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
@@ -427,14 +361,6 @@ const playerRows = extractedPlayerRows.filter(row => {
 for (const row of extractedUncertainRows) {
   if (protectedFragments.has(row.id)) continue;
   const span = `${row.start}:${row.end}`;
-  if (row.path === titleSource && titleHeading.controls.has(span)) {
-    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'title-version-slot' });
-    continue;
-  }
-  if (row.path === diagnosticSource && row.context.functionName === 'diagnostic' && row.raw === 'renamingRoom') {
-    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-diagnostic-dispatch' });
-    continue;
-  }
   if (row.reason === 'scene-unresolved-command' && scriptedChoices.get(row.path)?.generated.some(
     ({ start, end }) => start <= row.start && row.end <= end)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-scripted-choice-generator' });
@@ -466,40 +392,21 @@ for (const row of extractedUncertainRows) {
     uncertainRows.push(row);
   }
 }
-function mergedRanges(spans) {
-  const ranges = [];
-  for (const { start, end } of spans.toSorted((a, b) => a.start - b.start || a.end - b.end)) {
-    const last = ranges.at(-1);
-    if (last && last.end >= start) last.end = Math.max(last.end, end);
-    else ranges.push({ start, end });
-  }
-  return ranges;
+protectedRows.sort((a, b) => a.path.localeCompare(b.path, 'en') || a.start - b.start || a.end - b.end);
+const protectedByPath = new Map();
+for (const row of protectedRows) {
+  const ranges = protectedByPath.get(row.path) ?? [];
+  const last = ranges.at(-1);
+  if (last && last.end >= row.start) last.end = Math.max(last.end, row.end);
+  else ranges.push({ start: row.start, end: row.end });
+  protectedByPath.set(row.path, ranges);
 }
-const protectedByPath = new Map([...Map.groupBy(protectedRows, row => row.path)]
-  .map(([path, rows]) => [path, mergedRanges(rows)]));
 const supported = new Map();
 for (const entry of submittedCards.entries) supported.set(entry.row.id, entry);
 for (const entry of grotto.entries) supported.set(entry.row.id, entry);
 for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
-}
-for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
-for (const entry of diagnosticTabs.entries) supported.set(entry.row.id, entry);
-for (const entry of tutorial.entries) supported.set(entry.row.id, entry);
-for (const entry of rooby.entries) supported.set(entry.row.id, entry);
-for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
-for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
-for (const entry of storyNames.entries) supported.set(entry.row.id, entry);
-for (const entry of duelistVocabulary.entries) supported.set(entry.row.id, entry);
-for (const entry of tuningDisplay.entries) supported.set(entry.row.id, entry);
-supported.set(titleHeading.row.id, titleHeading);
-const editorLabels = modEditorLabels(readSource(modDialogSource));
-for (const row of uncertainRows) {
-  if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
-  const text = editorLabels.get(`${row.start}:${row.end}`);
-  if (text === undefined || overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
-  supported.set(row.id, { row, binding: { mode: 'js-message', plain: true, placeholders: [], pieces: [{ text }] } });
 }
 const sceneTemplatesByPath = new Map();
 for (const row of loadRows('javascript-literals.jsonl')) {
@@ -622,7 +529,8 @@ for (const path of sourceFiles.keys()) {
   duelistRuleSpans.set(path, spans);
 }
 const duelistEffectSpans = new Map();
-for (const { row, binding } of [...generatedRuleBindings(effectSource), ...triggerRuleBindings(effectSource), ...amountDisplay]) {
+const effectSource = readSource(duelistText);
+for (const { row, binding } of [...generatedRuleBindings(effectSource), ...triggerRuleBindings(effectSource)]) {
   if (supported.has(row.id)) throw new Error(`Duplicate Duelist effect binding: ${row.id}`);
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) duelistEffectSpans.set(`${start}:${end}`, row.id);
@@ -721,29 +629,21 @@ for (const { row, binding } of honeycombTargetDisplay.entries) {
   }
 }
 const aimSpans = honeycombTextSpans.get(honeycombAim) ?? new Map();
-supported.set(speedTooltip.row.id, { row: speedTooltip.row, binding: speedTooltip.binding });
-for (const [span, id] of speedTooltip.aliases) aimSpans.set(span, id);
 for (const { row, binding } of honeycombAimDisplay.entries) {
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) aimSpans.set(`${start}:${end}`, row.id);
 }
 honeycombTextSpans.set(honeycombAim, aimSpans);
 const outfitTerms = outfitTermDefinitions(readSource);
-const previewMarkupSpans = new Map();
 for (const [path, tables] of previewSources) {
   const spans = honeycombTextSpans.get(path) ?? new Map();
-  const markup = [];
   for (const { row, binding } of previewBindings(path, readSource(path), tables, outfitTerms)) {
     const existing = supported.get(row.id);
     if (existing && existing.binding.key !== binding.key) throw new Error(`Duplicate Honeycomb preview binding: ${row.id}`);
     if (!existing) supported.set(row.id, { row, binding });
-    for (const { start, end } of binding.staticSpans) {
-      spans.set(`${start}:${end}`, row.id);
-      if (binding.rich && binding.pieces.some(piece => piece.fixed?.startsWith('<'))) markup.push({ start, end, id: row.id });
-    }
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
   }
   honeycombTextSpans.set(path, spans);
-  if (markup.length) previewMarkupSpans.set(path, markup);
 }
 const progressionDisplaySpans = honeycombTextSpans.get(progressionContent) ?? new Map();
 for (const entry of progressionDisplay.entries) {
@@ -766,13 +666,10 @@ for (const { row, binding } of duelistEvents.entries) {
 }
 for (const { row, binding } of animationMessagesSource) supported.set(row.id, { row, binding });
 for (const { row, binding } of phoneHelp.entries) supported.set(row.id, { row, binding });
-for (const { row, binding } of duelistUi) {
+for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
   if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
   supported.set(row.id, { row, binding });
   uiSpans.set(`${row.start}:${row.end}`, row.id);
-}
-for (const { row, binding } of duelistReasonFallbacks(readSource(duelistStrings), readSource(duelistRules))) {
-  supported.set(row.id, { row, binding });
 }
 const duelistReminderBindings = reminderBindings(readSource(duelistStrings));
 for (const { row, binding } of duelistReminderBindings) {
@@ -794,58 +691,25 @@ for (const { parent, row } of speakerLabels.dialogueRows) {
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
   const span = `${row.start}:${row.end}`;
-  const characterSource = characterDisplay.get(row.path);
-  const character = characterSource?.entries.find(({ binding }) =>
+  const character = characterDisplay.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
-  // A raw HTML fallback row can cross the title, body and commands of the same reviewed logbook record.
-  const logbook = row.reason === 'html-text' && row.context.variable === 'logbookArray' &&
-    characterSource?.logbookSegments.some(({ start, end }) => start <= row.start && row.end <= end)
-    ? characterSource.entries.filter(({ row: owner, binding }) => owner.context.scope === 'logbook' &&
-      binding.staticSpans.some(({ start, end }) => start < row.end && row.start < end)).map(({ row }) => row.id) : [];
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
-  const modNotice = row.path === modDialogSource ?
-    modNotices.preserved.find(({ start, end }) => start <= row.start && row.end <= end)?.bindingId : undefined;
-  const displayDialog = row.reason === 'javascript-display' ? modNotice ??
-    browserDialogs.get(row.path)?.entries.find(({ row: owner, binding }) =>
-      binding.mode === 'browser-dialog' && owner.start <= row.start && row.end <= owner.end)?.row.id : undefined;
-  const diggyScene = row.path === diggySource && ['html-text', 'javascript-display'].includes(row.reason) ?
-    diggyRewards.scenes.find(({ start, end }) => start <= row.start && row.end <= end)?.bindingId : undefined;
   const progressionMessage = progressionMessages.get(row.path)?.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
-  // HTML extraction can report separate visible fragments inside a bound inventory field.
-  const inventoryMarkup = row.reason === 'html-text' && inventoryMarkupSpans.get(row.path)?.find(({ start, end }) =>
-    start <= row.start && row.end <= end);
-  const previewMarkup = row.reason === 'html-text' && previewMarkupSpans.get(row.path)?.find(({ start, end }) =>
-    start <= row.start && row.end <= end);
-  const eggLine = row.path === eggDialogueSource && row.context.variable === 'eggyLines' ?
-    eggDialogue.entries.find(({ row: line }) => line.start <= row.start && row.end <= line.end) : undefined;
-  const editorTooltip = row.path === modEditorSource ? editorTooltips.entries.find(({ row: tooltip }) =>
-    tooltip.start <= row.start && row.end <= tooltip.end) : undefined;
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
-    inventoryMarkup?.id ?? previewMarkup?.id ??
-    (row.path === honeycombTuning ? tuningSpans.get(span) : undefined) ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
-    (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
+    (row.path === diggySource ? diggyRewards.aliases.get(span) ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
-    (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
-    (row.path === diagnosticTabSource ? diagnosticTabs.aliases.get(span) : undefined) ??
-    (row.path === duelistTutorialSource ? tutorial.aliases.get(span) : undefined) ??
-    (row.path === duelistWorld ? duelistVocabulary.aliases.get(span) : undefined) ??
-    (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
-    (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
-    storyNames.aliases.get(`${row.path}:${span}`) ??
-    eggLine?.row.id ?? editorTooltip?.row.id ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? displayDialog ?? browserDialog?.row.id ?? scrapbookUi ??
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
     freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id ??
     (row.path === duelistSubmittedDecks ? submittedCards.displaySpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
-  else if (logbook.length) textBindings.set(row.id, logbook);
 }
 const reservedHtmlSpans = new Map();
 for (const { row, binding } of supported.values()) {
@@ -855,18 +719,13 @@ for (const { row, binding } of supported.values()) {
 }
 const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-display-attribute'].includes(row.reason))
   .map(row => [`${row.path}:${row.start}:${row.end}:${row.reason}`, row]));
-const generatedSyntax = new Map();
-const generatedLabelSpans = new Map();
 for (const { path, scope } of sourceFiles.values()) {
   if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
   const original = readSource(path);
   if (!/\b(?:innerHTML|insertAdjacentHTML|writeText|writeCenteredText|writeSpecial|writeFunction)\b/.test(original) &&
       !path.startsWith('scripts/misc/honeycomb/')) continue;
   const candidates = new Map();
-  const syntax = path === cheatGuide ? cheatGuideSyntax : [];
-  const display = path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original, syntax);
-  if (syntax.length) generatedSyntax.set(path, mergedRanges(syntax));
-  for (let span of display) {
+  for (let span of path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original)) {
     if (path === cheatGuide) {
       const guide = cheatControls.find(control => span.start <= control.start && control.end < span.end);
       if (guide && !original.slice(span.start, guide.start).trim() && span.text.trimStart().startsWith(`- ${guide.code} - `)) {
@@ -899,88 +758,11 @@ for (const { path, scope } of sourceFiles.values()) {
     };
     const mode = pieces ? 'html-text-fixed' : writer ? 'scene-writer-fragment' : name ? 'html-attribute' : 'html-text';
     supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
-    const labels = generatedLabelSpans.get(path) ?? [];
-    labels.push({ start, end, id: row.id });
-    generatedLabelSpans.set(path, labels);
-    const reserved = reservedHtmlSpans.get(path) ?? [];
-    reserved.push({ start, end });
-    reservedHtmlSpans.set(path, reserved);
   }
 }
-const provenSyntax = new Set();
-const protectedMarkup = new Map();
-const htmlCoverage = new Map([...generatedSyntax].map(([path, syntax]) =>
-  [path, mergedRanges([...syntax, ...(generatedLabelSpans.get(path) ?? [])])]));
-const htmlFallbackReasons = new Set(['html-text', 'html-display-attribute', 'javascript-display', 'javascript-html-template', 'javascript-html-fragment']);
-for (const row of [...playerRows, ...uncertainRows]) {
-  if (supported.has(row.id) || textBindings.has(row.id) || !htmlFallbackReasons.has(row.reason) ||
-      !htmlCoverage.get(row.path)?.some(span => span.start <= row.start && row.end <= span.end)) continue;
-  // A fallback fragment can be the tail of an attribute plus visible labels and closing tags.
-  const labels = generatedLabelSpans.get(row.path)?.filter(span => span.start < row.end && row.start < span.end) ?? [];
-  if (labels.length) {
-    textBindings.set(row.id, labels.length === 1 ? labels[0].id : labels.map(label => label.id));
-    continue;
-  }
-  if (reservedHtmlSpans.get(row.path)?.some(span => span.start < row.end && row.start < span.end)) continue;
-  const protectedRow = { ...row, role: 'preserve-exactly', reason: 'generated-html-syntax' };
-  protectedRows.push(protectedRow);
-  provenSyntax.add(row.id);
-  const ranges = protectedMarkup.get(row.path) ?? [];
-  ranges.push(protectedRow);
-  protectedMarkup.set(row.path, ranges);
-}
-const playerGrammar = new Set([...sceneCodenames(readSource(sceneRenderer))].filter(token => token.startsWith('*')));
-// The original renderer replaces these prefixes without requiring a word boundary.
-const compoundGrammar = new Map([
-  ['*boyfriend', '*boy'], ['*boys', '*boy'], ['*himself', '*him'], ['*heis*heis*heis', '*he'], ['*DADDYYYY', '*DADDY'],
-].filter(([, prefix]) => playerGrammar.has(prefix)));
-const compoundPattern = /(\*(?:boyfriend|boys|himself|heis\*heis\*heis|DADDYYYY)\b)/u;
-const compoundControls = new Set();
-for (const { row, binding } of supported.values()) {
-  if (!sceneAllowsPlayerForms(row, binding)) continue;
-  const displayOnly = binding.mode === 'scene-transition' || binding.mode === 'character-display';
-  const original = displayOnly ? binding.original : readSource(row.path);
-  if (!displayOnly && row.path !== duelistTutorialSource) {
-    binding.pieces = binding.pieces.flatMap(piece => {
-      if (piece.fixed !== undefined || !compoundPattern.test(piece.text)) return [piece];
-      return piece.text.split(compoundPattern).map(part => compoundGrammar.has(part) ? { fixed: part } : { text: part });
-    });
-  }
-  const tokens = [];
-  const begin = displayOnly ? 0 : row.start;
-  const limit = displayOnly ? original.length : row.end;
-  let start = begin;
-  for (const [piece, { fixed, text }] of binding.pieces.entries()) {
-    const end = start + (fixed ?? text).length;
-    const compound = compoundGrammar.get(fixed);
-    const spacedPronoun = row.path !== duelistTutorialSource && fixed === ' I ';
-    if (playerGrammar.has(fixed) || compound || spacedPronoun) {
-      const before = start > begin ? original[start - 1] : '';
-      const after = end < limit ? original[end] : '';
-      const pronoun = spacedPronoun || row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is|imself)$/u.test(fixed) &&
-        /[ .']/u.test(after) && (fixed.startsWith('*H') || before === ' ');
-      tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
-      const id = `player-compound:${row.path}:${start}`;
-      if (compound && !displayOnly && !compoundControls.has(id)) {
-        compoundControls.add(id);
-        const protectedRow = { id, path: row.path, start, end, raw: original.slice(start, end),
-          role: 'preserve-exactly', reason: 'stock-player-grammar-compound' };
-        protectedRows.push(protectedRow);
-        const ranges = protectedMarkup.get(row.path) ?? [];
-        ranges.push(protectedRow);
-        protectedMarkup.set(row.path, ranges);
-      }
-    }
-    start = end;
-  }
-  if (tokens.length) binding.playerFormTokens = tokens;
-}
-for (const [path, rows] of protectedMarkup) {
-  protectedByPath.set(path, mergedRanges([...(protectedByPath.get(path) ?? []), ...rows]));
-}
-const unresolved = uncertainRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id)).length;
+const unresolved = uncertainRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id)).length;
 const excluded = {};
-const excludedRows = playerRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id));
+const excludedRows = playerRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id));
 for (const { reason } of excludedRows) excluded[reason] = (excluded[reason] ?? 0) + 1;
 const excludedCount = excludedRows.length;
 const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
@@ -991,7 +773,6 @@ if (action === 'catalog') {
     id: row.id, path: row.path, line: row.line, reason: row.reason, context: row.context,
     pieces: binding.pieces, placeholders: binding.placeholders,
     ...(binding.operands && { operandSources: binding.operands.map(({ expression }) => expression) }),
-    ...(binding.playerFormTokens && { playerFormTokens: binding.playerFormTokens }),
   }));
   writeFileSync(destination, jsonText({ ...header, excluded, unresolved, entries }), { flag: 'wx' });
   console.log(`${edition}: ${entries.length} patchable occurrences; ${excludedCount} excluded; ${unresolved} unresolved.`);
@@ -1001,8 +782,7 @@ if (action === 'catalog') {
 if (action === 'inventory') {
   for (const { row, bindingId } of sceneTransitions.occurrences) textBindings.set(row.id, bindingId);
   const transitionRows = sceneTransitions.occurrences.map(({ row }) => row);
-  const text = textInventory([...playerRows.filter(row => !provenSyntax.has(row.id)), ...transitionRows, ...speakerLabels.fallbackRows],
-    uncertainRows.filter(row => !provenSyntax.has(row.id)), protectedRows, supported, textBindings);
+  const text = textInventory([...playerRows, ...transitionRows], uncertainRows, protectedRows, supported, textBindings);
   const assets = assetInventory(root, edition, sourceFiles, scrapbookIndex);
   const media = loadMediaBindings(edition, assets);
   assets.mediaBindingsSha256 = media.sha256;
@@ -1046,22 +826,12 @@ if (pack.schemaVersion !== header.schemaVersion || typeof pack.locale !== 'strin
     Object.entries(source).some(([key, value]) => pack.source?.[key] !== value)) {
   throw new Error('Invalid, empty or stale localization pack');
 }
-if (action === 'check' && images.length) throw new Error('Static check requires a text-only localization pack');
 const targets = new Map();
-const playerForms = new Map();
 for (const entry of pack.entries) {
-  if (!supported.has(entry.id) || targets.has(entry.id) || playerForms.has(entry.id)) {
+  if (!supported.has(entry.id) || targets.has(entry.id) || !Array.isArray(entry.text)) {
     throw new Error(`Unknown, duplicate or malformed localization target: ${entry.id}`);
   }
-  if (entry.forms !== undefined && entry.text === undefined) {
-    const { row, binding } = supported.get(entry.id);
-    if (!sceneAllowsPlayerForms(row, binding)) throw new Error(`Player forms require a supported scene display: ${entry.id}`);
-    playerForms.set(entry.id, entry.forms);
-  } else if (entry.forms === undefined && Array.isArray(entry.text)) {
-    targets.set(entry.id, entry.text);
-  } else {
-    throw new Error(`Expected text or player forms for ${entry.id}`);
-  }
+  targets.set(entry.id, entry.text);
 }
 
 let media;
@@ -1074,16 +844,11 @@ if (images.length) {
 }
 
 const markers = new Map();
-const grammarMarkers = new Map();
-const tutorialMarkers = new Map();
-const tutorialGrammar = new Map();
 const gatheringMarkers = new Map();
 const gatheringEdits = [];
 const dynamicMarkers = new Map();
 const dynamicEdits = new Map();
 const diggyMessages = [];
-let localizedDiagnostic = false;
-let localizedJunkNames = false;
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
 let localizedDeckDeletion = false;
@@ -1104,13 +869,10 @@ let localizedChoiceToast = false;
 let localizedLogOwner;
 const cardRules = [];
 const triggerRules = [];
-const duelistAmounts = [];
 let duelistOwnTurn;
 const duelistReminders = [];
-const duelistVocabularyLabels = [];
 const inventoryLabels = [];
 const characterLabels = [];
-const storyNameLabels = [];
 const navigationLabels = [];
 const grottoLabels = [];
 let localizeGrottoRooms = false;
@@ -1118,7 +880,6 @@ const transitionLabels = [];
 const mailboxLabels = [];
 const changelogLabels = [];
 const alternateSpeakerLabels = [];
-const roobyLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -1140,7 +901,7 @@ const honeycombAuthored = [];
 const honeycombNames = [];
 const honeycombPreviews = [];
 const previewKinds = new Set();
-const honeycombGrouped = { recipe: [], status: [], target: [], recipient: [] };
+const honeycombGrouped = { recipe: [], status: [], target: [] };
 const honeycombTargetLabels = [];
 const honeycombTargetPhrases = [];
 const honeycombAimMessages = [];
@@ -1162,14 +923,8 @@ for (const { row, binding } of honeycombVariants.entries) {
 }
 for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents]) {
   const variants = localizedHoneycombVariants.get(id);
-  if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !playerForms.has(id) && !variants) continue;
+  if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];
-  if (binding.mode === 'duelist-amount-display') {
-    validateTextParts(row, binding, translated);
-    const amount = duelistAmountReplacement(row, binding, translated[0]);
-    if (amount) duelistAmounts.push(amount);
-    continue;
-  }
   if (binding.mode === 'honeycomb-progression-display') {
     validateTextParts(row, binding, translated);
     const replacement = progressionDisplayReplacement(row, binding, translated);
@@ -1352,33 +1107,16 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     if (replacement) duelistReminders.push(replacement);
     continue;
   }
-  if (binding.mode === 'duelist-vocabulary') {
-    validateTextParts(row, binding, translated);
-    const replacement = duelistVocabularyReplacement(row, binding, translated[0]);
-    if (replacement) duelistVocabularyLabels.push(replacement);
-    continue;
-  }
   if (binding.mode === 'inventory-display') {
     validateTextParts(row, binding, translated);
     const replacement = inventoryReplacement(row, binding, translated);
-    if (replacement) {
-      inventoryLabels.push(replacement);
-      if (row.context.table === 'diggingJunkArray' && row.context.field === 'name') localizedJunkNames = true;
-    }
+    if (replacement) inventoryLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'character-display') {
-    const forms = playerForms.get(id);
-    if (!forms) validateTextParts(row, binding, translated);
-    const replacement = forms ? playerFormDisplay(row, binding, forms, markers, grammarMarkers) :
-      characterDisplayReplacement(row, binding, translated);
-    if (replacement) characterLabels.push(replacement);
-    continue;
-  }
-  if (binding.mode === 'story-name') {
     validateTextParts(row, binding, translated);
     const replacement = characterDisplayReplacement(row, binding, translated);
-    if (replacement) storyNameLabels.push(replacement);
+    if (replacement) characterLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'town-navigation') {
@@ -1396,14 +1134,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     if (replacement) grottoLabels.push(replacement);
     continue;
   }
-  if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label', 'rooby-display'].includes(binding.mode)) {
-    const forms = playerForms.get(id);
-    if (!forms) validateTextParts(row, binding, translated);
-    const replacement = forms ? playerFormDisplay(row, binding, forms, markers, grammarMarkers) :
-      characterDisplayReplacement(row, binding, translated);
+  if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label'].includes(binding.mode)) {
+    validateTextParts(row, binding, translated);
+    const replacement = characterDisplayReplacement(row, binding, translated);
     const labels = binding.mode === 'scene-transition' ? transitionLabels :
       binding.mode === 'mailbox-subject' ? mailboxLabels :
-      binding.mode === 'speaker-label' ? alternateSpeakerLabels : binding.mode === 'rooby-display' ? roobyLabels : changelogLabels;
+      binding.mode === 'speaker-label' ? alternateSpeakerLabels : changelogLabels;
     if (replacement) labels.push(replacement);
     continue;
   }
@@ -1438,13 +1174,6 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   if (binding.mode === 'browser-dialog') {
     validateTextParts(row, binding, translated);
     edits = browserDialogEdits(row, binding, translated);
-  } else if (binding.mode === 'title-heading') {
-    validateTextParts(row, binding, translated);
-    edits = titleHeadingEdits(readSource(row.path), translated, locale);
-  } else if (binding.mode === 'diagnostic-display') {
-    validateTextParts(row, binding, translated);
-    edits = diagnosticMessageEdits(row, binding, translated);
-    localizedDiagnostic ||= edits.length > 0;
   } else if (binding.mode === 'duelist-effect-template') {
     validateTextParts(row, binding, translated);
     edits = generatedRuleEdits(row, binding, translated);
@@ -1463,11 +1192,6 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
       else if (row.context.condition || row.context.conditionFormat) honeycombConditions++;
       else honeycombDescriptions++;
     }
-  } else if (row.path === duelistTutorialSource) {
-    edits = playerForms.has(id) ? buildPlayerFormEdits(row, binding, playerForms.get(id), tutorialMarkers, tutorialGrammar) :
-      buildEdits(row, binding, translated, tutorialMarkers);
-  } else if (playerForms.has(id)) {
-    edits = buildPlayerFormEdits(row, binding, playerForms.get(id), markers, grammarMarkers);
   } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
   const phone = phoneHelpByDesktopId.get(id);
@@ -1496,18 +1220,13 @@ function addRendererEdits(path, edits) {
 }
 if (localizedModNotices.length) addRendererEdits(modDialogSource,
   modNoticeEdits(readSource(modDialogSource), localizedModNotices, locale));
-if (localizedDiagnostic) addRendererEdits(diagnosticSource, diagnosticRendererEdits(diagnostic));
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
 for (const [path, edits] of dynamicEdits) addRendererEdits(path, edits);
-const diggyReward = diggyMessages.length || localizedJunkNames ?
-  diggyRewardEdits(readSource(diggySource), diggyMessages, locale, localizedJunkNames) : null;
+const diggyReward = diggyMessages.length ? diggyRewardEdits(readSource(diggySource), diggyMessages, locale) : null;
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
-if (markers.size || gatheringMarkers.size || dynamicMarkers.size || grammarMarkers.size || diggyReward?.scene) {
+if (markers.size || gatheringMarkers.size || dynamicMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,
-    diggyReward?.scene, dynamicMarkers, grammarMarkers, locale));
-}
-if (tutorialMarkers.size || tutorialGrammar.size) {
-  addRendererEdits(duelistSceneSource, duelistSceneRendererEdits(readSource(duelistSceneSource), tutorialMarkers, tutorialGrammar));
+    diggyReward?.scene, dynamicMarkers));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
@@ -1613,8 +1332,7 @@ if (cardRules.length || generatedDuelistDisplay) {
 }
 if (generatedDuelistDisplay) {
   addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource,
-    { passives: Boolean(generatedPassives), labels: generatedLabels, triggers: triggerRules, locale,
-      ownTurn: duelistOwnTurn, amounts: duelistAmounts }));
+    { passives: Boolean(generatedPassives), labels: generatedLabels, triggers: triggerRules, locale, ownTurn: duelistOwnTurn }));
 }
 if (generatedLabels) {
   // A partial pack still carries translated inner labels through original outer templates.
@@ -1623,25 +1341,17 @@ if (generatedLabels) {
     addRendererEdits(duelistText, generatedRuleEdits(row, binding, [binding.pieces[0].text], true));
   }
 }
-if (duelistReminders.length || generatedLabels || duelistVocabularyLabels.length) {
+if (duelistReminders.length || generatedLabels) {
   const hooks = reminderRendererEdits(readSource(duelistCardView), readSource(duelistCreatorView),
     duelistReminders, duelistReminderBindings, triggerRules);
   addRendererEdits(duelistCardView, hooks.card);
   addRendererEdits(duelistCreatorView, hooks.creator);
-}
-if (duelistVocabularyLabels.length) {
-  for (const [path, edits] of duelistVocabularyEdits(readSource, duelistVocabularyLabels, locale)) {
-    addRendererEdits(path, edits);
-  }
 }
 if (inventoryLabels.length) {
   for (const [path, edits] of inventoryRendererEdits(readSource, inventoryLabels)) addRendererEdits(path, edits);
 }
 if (characterLabels.length) {
   for (const [path, edits] of characterRendererEdits(readSource, characterLabels)) addRendererEdits(path, edits);
-}
-if (storyNameLabels.length) {
-  for (const [path, edits] of storyNameEdits(readSource, storyNameLabels)) addRendererEdits(path, edits);
 }
 if (navigationLabels.length) {
   for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
@@ -1657,11 +1367,6 @@ if (changelogLabels.length) {
 }
 if (alternateSpeakerLabels.length) {
   addRendererEdits(sceneRenderer, speakerLabelEdits(readSource(sceneRenderer), alternateSpeakerLabels));
-}
-if (roobyLabels.length) {
-  const { stock, scenes } = roobyEdits(readSource(sceneRenderer), rooby, roobyLabels);
-  addRendererEdits(roobySource, stock);
-  addRendererEdits(sceneRenderer, scenes);
 }
 if (localizedDeckDeletion) {
   addRendererEdits(calendarHost, calendarDeleteEdits(readSource(calendarHost)));
@@ -1701,9 +1406,7 @@ const output = new Map();
 const transforms = new Map();
 for (const [path, edits] of editsByPath) {
   const original = readSource(path);
-  if (sceneMarkerPattern.test(original) || (grammarMarkers.size || tutorialGrammar.size) && original.includes(sceneGrammarMarkerPrefix)) {
-    throw new Error(`Marker collision: ${path}`);
-  }
+  if (sceneMarkerPattern.test(original)) throw new Error(`Marker collision: ${path}`);
   const { result, reverse } = spliceSource(original, edits);
   if (spliceSource(result, reverse).result !== original) throw new Error(`Source round trip differs: ${path}`);
   validateSyntax(path, result);
@@ -1712,7 +1415,6 @@ for (const [path, edits] of editsByPath) {
     end: edit.end, delta: reverse[index].end - edit.end,
   })));
 }
-let protectedSpansChecked = 0;
 for (const row of protectedRows) {
   const transform = transforms.get(row.path);
   if (!transform) continue;
@@ -1720,14 +1422,13 @@ for (const row of protectedRows) {
   if (output.get(row.path).slice(row.start + delta, row.end + delta) !== row.raw) {
     throw new Error(`Protected source changed after reinsertion: ${row.id}`);
   }
-  protectedSpansChecked++;
 }
 for (const [path, { bytes }] of mediaFiles ?? []) {
   if (output.has(path)) throw new Error(`Overlapping text and media paths: ${path}`);
   output.set(path, bytes);
 }
 const receipt = {
-  ...header, locale, packSha256: sha256(packText), selected: targets.size + playerForms.size, markers: markers.size + tutorialMarkers.size,
+  ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombValues && { honeycombValues }),
   ...(honeycombSubjects && { honeycombSubjects }),
@@ -1753,7 +1454,6 @@ const receipt = {
   ...((generatedTriggerForms.size || duelistOwnTurn !== undefined) &&
     { cardDisplayTriggerForms: generatedTriggerForms.size + Number(duelistOwnTurn !== undefined) }),
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
-  ...(duelistVocabularyLabels.length && { cardDisplayVocabulary: duelistVocabularyLabels.length }),
   ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
   ...(characterLabels.length && { characterLabels: characterLabels.length }),
   ...(navigationLabels.length && { navigationLabels: navigationLabels.length }),
@@ -1769,11 +1469,6 @@ const receipt = {
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
   })),
 };
-if (action === 'check') {
-  console.log(JSON.stringify({ source, locale, packSha256: receipt.packSha256, selected: receipt.selected,
-    textFiles: receipt.files.length, protectedSpansChecked }, null, 2));
-  process.exit(0);
-}
 output.set('localization-receipt.json', jsonText(receipt));
 
 function* overlayFiles(folder, base = folder) {

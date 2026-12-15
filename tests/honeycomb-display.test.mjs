@@ -1,75 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { parseFragment } from 'parse5';
 import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings,
   honeycombLeadingDescriptors, honeycombReviewedDescriptors, honeycombValueBindings, messageFor,
   vnrHcDescribe, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
 import { honeycombDescriptorControls } from '../tools/honeycomb-descriptor-controls.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
 import { entityNameRendererEdits } from '../tools/honeycomb-previews.mjs';
-import { honeycombSpeedTooltip, honeycombTuningBindings } from '../tools/honeycomb-tuning-display.mjs';
-import { buildEdits } from '../tools/localization-adapter.mjs';
 
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
-
-test('Honeycomb tuning keeps collection labels and audio rationales available to their display bindings', () => {
-  const source = `
-honeycomb.tuning = {
-  loading: { text: "Loading pictures", soundText: "Loading sounds" },
-  animation: { playSpeedArray: [{ index: "normal", name: "Normal", label: "1×", multiplier: 1 }] },
-  ui: { eventSubjectToken: "{subject}", cardCollectionLabels: { starter: "Starters" } },
-  audio: { libraryPath: "sound/sfx/", quiet: { why: "Can play repeatedly" } },
-};
-root.style.setProperty("--hc-zoom", zoom);
-`;
-  const { controls, entries } = honeycombTuningBindings(source);
-  const reason = value => {
-    const start = source.indexOf('"' + value + '"') + 1;
-    return controls.get(`${start}:${start + value.length}`);
-  };
-  assert.equal(reason('Starters'), undefined);
-  assert.equal(reason('Can play repeatedly'), undefined);
-  assert.equal(reason('{subject}'), 'honeycomb-tuning-configuration');
-  assert.equal(reason('sound/sfx/'), 'honeycomb-audio-configuration');
-  assert.equal(reason('--hc-zoom'), 'honeycomb-css-property');
-  assert.deepEqual(entries.map(({ row }) => row.id), [
-    'honeycomb-tuning:loading:text', 'honeycomb-tuning:loading:soundText',
-    'honeycomb-tuning:speed:normal:name', 'honeycomb-tuning:speed:normal:label',
-  ]);
-});
-
-test('Honeycomb uses the same translated speed tooltip in markup and after a speed change', () => {
-  const source = `
-function initial(speed) {
-  return '<div class="speed' + '" id="honeycombSpeedButton" title="Play speed: ' +
-    escapeAttribute(speed == null ? "" : speed.name) + ' (tap for the slider)"' + '></div>';
-}
-function update(button, speed) {
-  button.title = "Play speed: " + speed.name + " (tap for the slider)";
-  button.label = speed.label;
-}
-`;
-  const { row, binding, aliases } = honeycombSpeedTooltip('combat.js', source);
-  assert.equal(aliases.size, 4);
-  const display = buildEdits(row, binding, ['Темп & режим:', '(открыть "ползунок")'], new Map());
-  assert.equal(display.length, 4);
-  const output = display.toSorted((a, b) => b.start - a.start)
-    .reduce((text, { start, end, value }) => text.slice(0, start) + value + text.slice(end), source);
-  const [initial, update] = runInNewContext(output + '\n[initial, update]', {
-    escapeAttribute: text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
-  });
-  const speed = { name: 'Тихо & быстро', label: '0,5×', index: 'slow', multiplier: 0.5 };
-  const node = parseFragment(initial(speed)).childNodes[0];
-  const button = {};
-  update(button, speed);
-  assert.equal(node.attrs.find(attr => attr.name === 'title').value, button.title);
-  assert.equal(node.attrs.find(attr => attr.name === 'id').value, 'honeycombSpeedButton');
-  assert.equal(button.title, 'Темп & режим: Тихо & быстро (открыть "ползунок")');
-  assert.equal(button.label, '0,5×');
-  assert.deepEqual(speed, { name: 'Тихо & быстро', label: '0,5×', index: 'slow', multiplier: 0.5 });
-});
 
 function insert(source, edits) {
   let output = '';

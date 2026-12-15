@@ -57,9 +57,7 @@ export function duelistLogEdits(source, { names = [], words = [], generated = fa
   function vnrLogPart(code, original) {
     let part = displayRulePart(vnrLogWords, code, original);
     ${generated ? 'part = DL.text.vnrRuleDisplay(DL.CARDS[code], part, original);' : ''}
-    part = displayTriggerLabel(vnrLogTriggers, original, part);
-    ${names.length ? 'const displayNames = DL.cardview?.displayRuleNames;\n    if (displayNames) return { ...part, body: displayNames(part.body), options: part.options?.map(displayNames) };' : ''}
-    return part;
+    return displayTriggerLabel(vnrLogTriggers, original, part);
   }
   function vnrLogChoice(code, index, option, original) {
     if (index < 0 || typeof original !== 'string' || !vnrLogWords.size) return original;

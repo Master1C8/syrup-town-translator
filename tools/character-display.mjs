@@ -33,7 +33,6 @@ export function characterDisplayBindings(path, source) {
   }
   const entries = new Map();
   const preserved = new Set();
-  const logbookSegments = [];
   function add(node, scope, id, field, original, spans) {
     if (!original?.trim() || original.replace(controls, '').includes('<')) return false;
     const key = JSON.stringify([scope, id, field, original]);
@@ -90,14 +89,10 @@ export function characterDisplayBindings(path, source) {
     const titleBound = displayClause(title, 'title', 'title ');
     const bodyBound = displayClause(body, 'body');
     if (titleBound && bodyBound) {
-      for (const { start, end } of segments) {
-        if (start === undefined) continue;
-        preserved.add(`${start}:${end}`);
-        logbookSegments.push({ start, end });
-      }
+      for (const { start, end } of segments) if (start !== undefined) preserved.add(`${start}:${end}`);
     }
   }
-  return { entries: [...entries.values()], preserved, logbookSegments };
+  return { entries: [...entries.values()], preserved };
 }
 
 export function characterDisplayReplacement(row, binding, translated) {

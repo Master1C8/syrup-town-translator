@@ -2,29 +2,20 @@ import { createHash } from 'node:crypto';
 import { displayTextPieces } from './inventory-display.mjs';
 import { parseScript } from './source-syntax.mjs';
 
-const fallbackGlossary = new Map([
-  ['Bel', 'bel'], ['Blue Mimic', 'blue-mimic'], ['Daisy', 'daisy'], ['Eggwoman', 'eggwoman'],
-  ['Elf Lady', 'elf-lady'], ['Futa Fight Narrator', 'futa-fight-narrator'], ['Goblin Businesswoman', 'goblin-businesswoman'],
-  ['Hel', 'hel'], ['Jen', 'jen'], ['Left Squid', 'left-squid'], ['Liz', 'liz'], ['Noodle Jacuzzi', 'noodle-jacuzzi'],
-  ['Purple Mimic', 'purple-mimic'], ['Red Mimic', 'red-mimic'], ['Right Squid', 'right-squid'], ['Stranger', 'stranger'],
-]);
-
-export function speakerLabelBindings(rows, readSource, controls = []) {
+export function speakerLabelBindings(rows, readSource) {
   const entries = new Map();
   const bindings = new Map();
   const preserved = [];
   const preservedRows = new Set();
   const dialogueRows = [];
-  const fallbackRows = [];
   function preserve(row, reason) {
     preserved.push({ ...row, role: 'preserve-exactly', reason });
   }
-  function add(sourceRow, actor, raw, start, glossary) {
-    const key = JSON.stringify([actor, glossary ? '' : raw]);
+  function add(sourceRow, actor, raw, start) {
+    const key = JSON.stringify([actor, raw]);
     const id = `speaker-label:${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
     const row = { id, path: sourceRow.path, start, end: start + raw.length, line: sourceRow.line,
-      reason: glossary ? 'fallback-speaker-label' : 'alternate-speaker-label',
-      context: { actor, ...(glossary && { glossaryId: 'syrup-' + glossary }) } };
+      reason: 'alternate-speaker-label', context: { actor } };
     if (!entries.has(id)) entries.set(id, { row, binding: { mode: 'speaker-label', key, original: raw,
       pieces: displayTextPieces(raw) } });
     return id;
@@ -65,19 +56,7 @@ export function speakerLabelBindings(rows, readSource, controls = []) {
     bindings.set(row.id, add(row, actor, row.raw, row.start));
     preserve({ ...row, id: `${row.id}:canonical` }, 'canonical-speaker-label');
   }
-  for (const row of controls) {
-    if (row.reason !== 'scene-control') continue;
-    const match = /^(?:define [\w-]+ = )?sp ([^;\r\n]+);/du.exec(row.raw);
-    const actor = match?.[1];
-    const glossary = fallbackGlossary.get(actor);
-    if (!glossary) continue;
-    const start = row.start + match.indices[1][0];
-    const id = add(row, actor, actor, start, glossary);
-    fallbackRows.push({ id: row.id + ':name', path: row.path, start, end: start + actor.length,
-      reason: 'fallback-speaker-label', raw: actor, line: row.line });
-    bindings.set(fallbackRows.at(-1).id, id);
-  }
-  return { entries: [...entries.values()], bindings, preserved, preservedRows, dialogueRows, fallbackRows };
+  return { entries: [...entries.values()], bindings, preserved, preservedRows, dialogueRows };
 }
 
 export function speakerLabelEdits(source, replacements) {
@@ -95,9 +74,6 @@ export function speakerLabelEdits(source, replacements) {
     { start: end, end, value: `
         if (altName && (secret || i === 0)) {
             const vnrLabel = vnrSpeakerLabels.get(JSON.stringify([rawName, altName]));
-            if (vnrLabel) newSpeaker.printName = vnrLabel.html;
-        } else if (!secret && !speakerHydrated && rawName !== 'player') {
-            const vnrLabel = vnrSpeakerLabels.get(JSON.stringify([rawName, '']));
             if (vnrLabel) newSpeaker.printName = vnrLabel.html;
         }
 ` },

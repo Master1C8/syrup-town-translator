@@ -80,7 +80,7 @@ export function modNoticeBindings(source) {
   const preserved = [];
   for (const { key, start, end, line, one, other, staticSpans } of noticeSites(source).values()) {
     preserved.push({ id: 'mod-notice:' + key + ':canonical', path: modDialogSource, start, end,
-      raw: source.slice(start, end), role: 'preserve-exactly', reason: 'canonical-mod-notice', bindingId: 'mod-notice:' + key + ':other' });
+      raw: source.slice(start, end), role: 'preserve-exactly', reason: 'canonical-mod-notice' });
     for (const plural of pluralForms) {
       const original = plural === 'one' ? one : other;
       const pieces = original.split(/(\r\n|\n|\r)/u).map(text => text.trim() ? { text } : { fixed: text });

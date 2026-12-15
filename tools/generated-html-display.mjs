@@ -6,11 +6,7 @@ import { sceneWriterArgument } from './scene-writer-display.mjs';
 const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
-const syntaxAttributes = new Set(['id', 'class', 'style', 'src', 'srcset', 'href', 'rel', 'type', 'width', 'height',
-  'target', 'tabindex', 'min', 'max', 'step', 'maxlength', 'hidden', 'disabled', 'checked', 'autoplay', 'loop', 'muted']);
 const honeycombDirectory = 'scripts/misc/honeycomb/';
-const diggySource = 'scripts/gameplay/diggy.js';
-const modListBuilders = new Set(['generateModList', 'generateHoneycombModList', 'generateDuelistModList']);
 export const cheatGuide = 'scripts/menus/windows.js';
 // These functions return markup to the named screen, directly or through another markup builder.
 // Only text and approved attributes inside a complete HTML element are editable.
@@ -25,7 +21,6 @@ const reviewedBuilders = new Map([
   ['honeycomb.compendium.renderNodeCard', ['markup']],
   ['honeycomb.progressionScreen.renderTab', ['markup']],
   ['honeycomb.progressionScreen.renderOverviewColumn', ['markup']],
-  ['honeycomb.combatScene.openSpeedPanel', ['markup']],
 ]);
 const markupBuilders = {
   choiceOverlay: ['render', 'renderEntry', 'renderSlots', 'renderUpgradePreview'],
@@ -154,7 +149,7 @@ function chunk(spelling, cooked, start, quote) {
   return text === cooked ? { text, start, offsets, quote } : { text: cooked };
 }
 
-function variants(node, source, markupFallback = false) {
+function variants(node, source) {
   if (node.type === 'Literal' && typeof node.value === 'string') {
     return [[chunk(source.slice(node.start + 1, node.end - 1), node.value, node.start + 1, source[node.start])]];
   }
@@ -168,10 +163,8 @@ function variants(node, source, markupFallback = false) {
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return joinVariants([variants(node.left, source), variants(node.right, source)]);
   }
-  const choices = node.type === 'ConditionalExpression' ? [node.consequent, node.alternate] :
-    markupFallback && node.type === 'LogicalExpression' && ['||', '??'].includes(node.operator) ? [node.left, node.right] : undefined;
-  if (choices) {
-    const branches = choices.flatMap(choice => variants(choice, source));
+  if (node.type === 'ConditionalExpression') {
+    const branches = [...variants(node.consequent, source), ...variants(node.alternate, source)];
     if (branches.length <= 16) return branches;
   }
   return [[{ text: hole }]];
@@ -186,50 +179,7 @@ function joinVariants(groups) {
   return result;
 }
 
-function sourceOffset(range, offset) {
-  return range.start + (range.offsets?.[offset - range.from] ?? offset - range.from);
-}
-
-function attributeSpan(markup, attribute, location) {
-  const span = location?.attrs?.[attribute.name];
-  if (!span || markup.slice(span.startOffset, span.endOffset).toLowerCase() !== attribute.name) return span;
-  // parse5 can stop an attribute's location at its name when the next attribute has no separating space.
-  const quoted = /^\s*=\s*(?:"[^"]*"|'[^']*')/u.exec(markup.slice(span.endOffset, location.startTag?.endOffset ?? span.endOffset));
-  if (!quoted) return span;
-  const endOffset = span.endOffset + quoted[0].length;
-  const decoded = parseFragment('<div ' + markup.slice(span.startOffset, endOffset) + '></div>').childNodes[0]?.attrs;
-  return decoded?.length === 1 && decoded[0].name === attribute.name && decoded[0].value === attribute.value
-    ? { ...span, endOffset } : span;
-}
-
-function tagSyntax(markup, location, attributes = []) {
-  const tokens = [];
-  if (location?.endTag) {
-    const { startOffset, endOffset } = location.endTag;
-    if (/^<\/[a-z][\w:-]*\s*>$/iu.test(markup.slice(startOffset, endOffset))) tokens.push([startOffset, endOffset]);
-  }
-  if (!location?.startTag) return tokens;
-  const { startOffset, endOffset } = location.startTag;
-  const head = /^<[a-z][\w:-]*(?=[\s/>])/iu.exec(markup.slice(startOffset, endOffset));
-  if (!head) return tokens;
-  let cursor = startOffset + head[0].length;
-  let from = startOffset;
-  const tag = [];
-  const ordered = attributes.map(attribute => [attribute.name, attributeSpan(markup, attribute, location)])
-    .filter(([, attr]) => attr).sort((a, b) => a[1].startOffset - b[1].startOffset);
-  for (const [name, attr] of ordered) {
-    if (cursor > attr.startOffset || attr.endOffset > endOffset || /\S/u.test(markup.slice(cursor, attr.startOffset))) return tokens;
-    if (!syntaxAttributes.has(name) && !/^on[a-z]+$/u.test(name)) {
-      tag.push([from, attr.startOffset]);
-      from = attr.endOffset;
-    }
-    cursor = attr.endOffset;
-  }
-  if (/^\s*\/?>$/u.test(markup.slice(cursor, endOffset))) tokens.push(...tag, [from, endOffset]);
-  return tokens;
-}
-
-function displaySpans(parts, syntax) {
+function displaySpans(parts) {
   let markup = '';
   const ranges = parts.map(part => {
     const from = markup.length;
@@ -244,24 +194,12 @@ function displaySpans(parts, syntax) {
     if (!letters.test(text) || text.includes(hole)) return;
     const range = ranges.find(part => part.from <= from && part.to >= to);
     if (range?.start === undefined) return;
-    spans.push({ start: sourceOffset(range, from), end: sourceOffset(range, to), text, name, quote: range.quote });
-  }
-  function keepSyntax(from, to) {
-    for (const range of ranges) {
-      if (range.start === undefined) continue;
-      const begin = Math.max(from, range.from);
-      const end = Math.min(to, range.to);
-      if (begin < end) syntax.push({ start: sourceOffset(range, begin), end: sourceOffset(range, end) });
-    }
+    const sourceOffset = index => range.start + (range.offsets?.[index - range.from] ?? index - range.from);
+    spans.push({ start: sourceOffset(from), end: sourceOffset(to), text, name, quote: range.quote });
   }
   function visit(node, parent) {
+    if (privateContent.has(node.tagName) || node.tagName?.includes(hole)) return;
     const location = node.sourceCodeLocation;
-    if (node.tagName?.includes(hole)) return;
-    if (syntax) {
-      for (const [from, to] of tagSyntax(markup, location, node.attrs)) keepSyntax(from, to);
-      if (node.nodeName === '#text' && location && !/\S/u.test(node.value)) keepSyntax(location.startOffset, location.endOffset);
-    }
-    if (privateContent.has(node.tagName)) return;
     if (node.nodeName === '#text' && location && parent?.sourceCodeLocation?.endTag) {
       const { startOffset, endOffset } = location;
       const raw = markup.slice(startOffset, endOffset);
@@ -277,7 +215,7 @@ function displaySpans(parts, syntax) {
       }
     }
     for (const attr of node.attrs ?? []) {
-      const span = attributeSpan(markup, attr, location);
+      const span = location?.attrs?.[attr.name];
       if (span && displayAttributes.has(attr.name) && !node.tagName?.includes(hole)) {
         add(span.startOffset, span.endOffset, attr.value, attr.name);
       }
@@ -299,8 +237,6 @@ function expressionAtSink(node, ancestors, path) {
       /^(?:beforebegin|afterbegin|beforeend|afterend)$/i.test(node.arguments[0]?.value ?? '')) {
     return node.arguments[1];
   }
-  if (path === diggySource && node.type === 'ReturnStatement' &&
-      containingFunction(ancestors)?.id?.name === 'diggyScreenHTML') return node.argument;
   if (!path.startsWith(honeycombDirectory)) return;
   const owner = ancestors.findLastIndex(part => part.type === 'FunctionExpression' ||
     part.type === 'FunctionDeclaration' || part.type === 'ArrowFunctionExpression');
@@ -314,49 +250,23 @@ function expressionAtSink(node, ancestors, path) {
       node.left.type === 'Identifier' && accumulators.includes(node.left.name)) return node.right;
 }
 
-function containingFunction(ancestors) {
-  return ancestors.findLast(part => ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'].includes(part.type));
-}
-
-function modListBody(path, node, ancestors) {
-  if (path !== 'scripts/misc/modding.js' || node.type !== 'AssignmentExpression' || node.operator !== '+=' ||
-      node.left.type !== 'Identifier' || node.left.name !== 'body') return;
-  const owner = containingFunction(ancestors);
-  // These accumulators feed the body argument to writeSpeech in the same renderer.
-  if (owner?.type === 'FunctionDeclaration' && modListBuilders.has(owner.id.name)) return node.right;
-}
-
-function requirementWarning(path, node, ancestors) {
-  if (path !== 'scripts/gameplay/scenewriting.js' || node.type !== 'ReturnStatement' ||
-      containingFunction(ancestors)?.id?.name !== 'checkRequirements') return;
-  const { argument } = node;
-  if (argument?.type === 'BinaryExpression' && argument.operator === '+' && argument.left.name === 'string' &&
-      argument.right.value === '<br>Syntax error! Are you missing a semicolon on the above line?') return argument.right;
-}
-
-export function generatedHtmlSpans(path, source, syntaxSpans) {
+export function generatedHtmlSpans(path, source) {
   if (source.includes(hole)) throw new Error(`Generated HTML placeholder collision: ${path}`);
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
   const spans = [];
   for (const { code, start } of scripts) {
     fullAncestor(parseScript(code), (node, _, ancestors) => {
       const writer = sceneWriterArgument(path, node);
-      const modBody = modListBody(path, node, ancestors);
-      const warning = requirementWarning(path, node, ancestors);
-      const expression = writer ?? modBody ?? warning ?? expressionAtSink(node, ancestors, path);
+      const expression = writer ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
-      const rendered = variants(expression, code, true).map(parts => {
-        if (!writer) {
-          const syntax = syntaxSpans && [];
-          const displayed = displaySpans(modBody || warning ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts, syntax);
-          return { parts, displayed, syntax };
-        }
+      const rendered = variants(expression, code).map(parts => {
+        if (!writer) return { parts, displayed: displaySpans(parts) };
         const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));
         const displayed = containsMarkup ? displaySpans([{ text: '<div>' }, ...parts, { text: '</div>' }])
           .filter(span => !span.name && !/[<>`|{}\\]|[!?][a-zA-Z]|\b(?:SCENE|[a-z]\w*[FL])\b/u.test(span.text)) : [];
         return { parts, displayed };
       });
-      for (const { displayed, syntax } of rendered) {
+      for (const { displayed } of rendered) {
         for (const span of displayed) {
           const sameMeaning = rendered.every(variant => variant.displayed.some(candidate =>
             candidate.start === span.start && candidate.end === span.end &&
@@ -364,13 +274,6 @@ export function generatedHtmlSpans(path, source, syntaxSpans) {
             variant.parts.every(part => part.start === undefined || span.start < part.start ||
               span.end > part.start + (part.offsets?.at(-1) ?? part.text.length)));
           if (sameMeaning) spans.push({ ...span, start: start + span.start, end: start + span.end, ...(writer && { writer: true }) });
-        }
-        for (const span of syntax ?? []) {
-          const alwaysSyntax = rendered.every(variant => variant.syntax?.some(candidate =>
-            candidate.start <= span.start && span.end <= candidate.end) ||
-            variant.parts.every(part => part.start === undefined || part.start >= span.end ||
-              part.start + (part.offsets?.at(-1) ?? part.text.length) <= span.start));
-          if (alwaysSyntax) syntaxSpans.push({ start: start + span.start, end: start + span.end });
         }
       }
     });

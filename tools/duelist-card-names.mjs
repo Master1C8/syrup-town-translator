@@ -46,10 +46,6 @@ export function cardNameRendererEdits(source, names) {
   function displayCardName(code, original) {
     const match = typeof code === 'string' && Object.prototype.hasOwnProperty.call(vnrCardNames, code) && vnrCardNames[code];
     return match && match[0] === original ? match[1] : original;
-  }
-  function displayRuleNames(text) {
-    return typeof text === 'string' ? text.replace(/"([^"]+)"/g,
-      (_, original) => '"' + displayCardName(codeByName()[original], original) + '"') : text;
   }`);
   replace('else L.ph = placeholderLook(d, frames);', 'd, frames', 'd, frames, c.entry ? null : c.code');
   replace('placeholderArt(placeholderLook(d, DL.settings.frames));', 'd, DL.settings.frames',
@@ -59,8 +55,6 @@ export function cardNameRendererEdits(source, names) {
   replace('var out = { name: d.name, lines: [], related: related(d)', 'd.name', 'displayCardName(c.code, d.name)');
   replace("out.otherName = '/ ' + DL.CARDS[other].name;", 'DL.CARDS[other].name',
     'displayCardName(other, DL.CARDS[other].name)');
-  replace("if (i % 2) ui.el('span', 'rule-quote', el, bit);", 'bit', 'displayRuleNames(bit)');
-  append('return { face: face, ', 'displayRuleNames: displayRuleNames, ');
   append("    ui.el('div', 'card-ph-name', box, ph.name);",
     "\n    box.lastElementChild.dir = 'auto';\n    box.lastElementChild.style.overflowWrap = 'anywhere';");
   append("    var n = ui.el('div', 'info-name', parent, info.name);", "\n    n.dir = 'auto';");

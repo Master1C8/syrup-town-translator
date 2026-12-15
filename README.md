@@ -48,7 +48,7 @@ The web capture downloads HTML, JavaScript and linked CSS directly from the deve
 
 Occurrence IDs are reproducible on the pinned game source. They contain relative file path and half-open UTF-16 offsets, so they are scoped to its exact version and bytes. The verifier checks each original slice and compares the complete regenerated exports byte-for-byte. A new source version needs a new export and ID reconciliation.
 
-The current extractor distinguishes the click handler and the label in `writeFunction`, reserves actual scene codenames, and recognizes the reviewed reward and Diggy scene data. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. Classification changes can invalidate exports and catalog fingerprints. Use fresh export directories when retaining earlier test receipts.
+The current extractor distinguishes the click handler and the label in `writeFunction`, and reserves actual scene codenames. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. A classification change can alter the exported rows while the manifest fingerprint stays the same. Use fresh export directories when retaining earlier test receipts.
 
 ## Asset and text boundaries
 
@@ -66,15 +66,12 @@ Use Node.js 22 or later. The localization tool reads the verified v14 source sna
 ```sh
 npm run localize -- catalog 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-catalog.json
 npm run localize -- inventory 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-inventory.json
-npm run localize -- check 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json
 npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm test
 ```
 
 For the web snapshot, use `inputs/web-v14` and `extracted/v14-web` consistently. Each catalog includes its edition and fingerprints. Packs for the desktop and web snapshots must reference the matching catalog. The build needs a new output directory and its existing parent. The extraction and source trees are read-only inputs.
-
-The `check` command validates text packs by applying the same reinsertion, syntax and protected-span checks in memory. It prints the source and pack fingerprints and the counts of selected entries, affected text files and protected spans.
 
 A pack uses this structure. Copy the generated catalog's entire `source` object and use exact occurrence IDs from that same catalog.
 
@@ -97,26 +94,6 @@ A pack uses this structure. Copy the generated catalog's entire `source` object 
 ```
 
 Provide one string for each nonblank `text` piece in order. The tool inserts the catalog's `fixed` pieces in place, including original markup and recognized substitutions such as the player name. An omitted occurrence keeps its original English. Exact no-op values emit no replacement file. To use an overlay for an authorized local runtime trial, take a separate full copy of the matching original game and compare the listed `originalSha256` values with its files. Merge only the files listed in `localization-receipt.json` at their original relative paths. The receipt is for verification and can stay with the overlay.
-
-### Player agreement in scenes
-
-A scene entry can use `forms` in place of its top-level `text` array. Scene transition labels and achievement descriptions can also use these forms when their original display goes through the scene renderer. Supply both `masc` and `fem`. Each form has the usual `text` array and a `grammar` array in the order listed by the entry's `playerFormTokens`. Use `grammar: []` for a scene without such tokens. A grammar slot can be an empty string when the surrounding prose supplies the agreement.
-
-For a line with one editable piece followed by `*him`, a Russian entry can use these forms.
-
-```json
-{
-  "id": "<catalog occurrence ID>",
-  "forms": {
-    "masc": { "text": ["Скажи"], "grammar": ["ему"] },
-    "fem": { "text": ["Скажи"], "grammar": ["ей"] }
-  }
-}
-```
-
-The renderer selects the form from the existing save. The original tokens still pass through the stock substitutions, and `*Master` and `*master` display the saved nickname when present. Applicable pronoun tokens follow the stock pronoun setting. The catalog's fixed tags, ordinary name substitutions, and surrounding scene commands keep their source bytes.
-
-The 25 stock Duelist tutorial scripts use `duelist-tutorial:` entries for their spoken lines and choice labels. The separate Duelist scene renderer expands their text after the original parser handles expressions, card cues, conditions and choice destinations. The original cast and tutorial triggers determine when the lines appear.
 
 ### Inventory and Duelist bindings
 
@@ -560,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 25,794 | 785 | 34,632 |
-| Web v14 source snapshot | 25,806 | 787 | 34,595 |
+| Desktop v14 archive source snapshot | 24,389 | 2,202 | 36,749 |
+| Web v14 source snapshot | 24,401 | 2,204 | 36,712 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -578,30 +555,6 @@ The extractor now leaves uWu spelling fragments within the editable prose in 933
 Both editions verified the 1,016-entry pack and their full-catalog no-op packs. Desktop verification also covered four test image replacements and all 48 original textures in a no-op. In the actual game, `Ваше имя` and `Как вы выглядите?` appeared before character creation, and the original text field accepted the entered name. Save, time advance, load and Continue returned to Day 2 Morning and the house. Both Honeycomb runs restored `Удар мечом` with damage 6 after a browser reload.
 
 The next pack adds 20 collection and tooltip entries, including the Thirst orb labels, exposure ranks and the Summon tooltip's `{count}`. The collection uses its original headings as group keys and formats the displayed headings separately. Both editions displayed `QA commons · QA Default` and `QA commons · QA Neutral` in Compendium with the original card groups. A new run on each edition reopened the same localized card with damage 6 after reloading. Both 1,036-entry overlays verified byte for byte. Full-catalog no-op packs emitted zero game files, including all 48 unchanged desktop textures. An isolated renderer probe used the stock Summon and Thirst definitions and verified the displayed limit with values 5 and 8, the original Thirst predicate, and the stock fallbacks for an unknown orb and a replacement description.
-
-The Russian text preparation resolved 158 nested markup occurrences per edition to existing inventory entries. The digging reward renderer uses the same description alias after checking the original caption. Eleven new Mod Hub entries cover author and version labels, remove buttons and disabled statuses. The original mod metadata, identifiers, and handlers supply the dynamic values. Static verification matched every previous catalog entry exactly and parsed the modified reward renderer with its original condition and fallback. [Russian localization checkpoint](docs/ru-localization.md)
-
-The Diggy panel adds nine editable labels and accessibility descriptions. Three new scene entries cover timed, stamina and cleared exits. The markers leave the original conditions, speaker commands and line breaks in place. Browser notices for missing mods, cleared mod data, storage errors and draft recovery map their extracted fragments to existing message IDs. Each edition resolved 37 existing inventory rows and retained every earlier catalog entry in full.
-
-The town day display reads a localized date format and labels for Morning, Evening and Night. Save and Load expose the Load and Delete actions and format the stored scene counts at display time. The Diggy crystal timer accepts a complete message with its original seconds value. Unit fixtures checked unchanged progression keys, unchanged stored save data, and fallback for custom time labels and save metadata. Both editions kept every existing catalog entry and protected source row.
-
-The next source pass verified 330 previously unresolved markup fragments per edition as tag and attribute syntax. It also traced 89 authored strings bound to scene interpreters and recovered 938 dialogue and narration entries across the mayor, carpenter, shopkeeper and Diggy sources. The original game file fingerprints and all existing editable entries match. The `Back to digging` alias has one additional confirmed occurrence. Static marker reinsertion checked every new scene entry against the protected spans and parsed all four emitted scripts on both editions.
-
-The Logbook extractor links 62 mixed fragments to existing title and body entries. Forty-six link to both fields. Diggy's 47 junk templates add 50 dialogue entries and three size captions. The captions use the same localized names as the haul summary and preserve the original `treasure:` keys. Static reinsertion parsed both affected scripts in each edition and verified the 47 original headings and their surrounding protected data.
-
-The mod editor adds 115 field labels, fixed captions and dropdown option names. The dropdown renderer still sends stock values to storage. Static reinsertion verified every schema key, default, stored value, display condition and action in both editions. The inventories protect 316 occurrences in three older Diggy tables that the adjacent live Diggy script replaces before gameplay.
-
-The mayor's diagnostic input adds 45 display messages. The adapter supplies the translated copy at `writeSpecial` after the original branch selects and records its result. It keeps the 29 command keys, all 46 original assignments, the subscriber check and the rename dispatch value. Each of the 21 codes printed in the help matches a stock branch after the original input normalization.
-
-The speaker pass binds 16 default captions at 54 source occurrences, eight Rooby names and titles, and 76 Egg dialogue lines. Captions are localized after portrait resolution. Rooby dialogue names and stage titles use separate glossary contexts and keep the restoration arrays intact. Egg uses the original random selection and retains the four line breaks in the multiline entry. The explicit scene-speaker audit links 11,748 extracted dialogue rows per edition to 49 canonical glossary records.
-
-The HTML coverage pass accounts for 1,754 earlier review rows per edition. It verifies 1,261 structural fragments and links 228 mixed fragments to their existing captions, including the title launcher and character creation. Another 72 fragments share 27 existing Honeycomb event entries. The mod editor adds 102 tooltip entries across its help table, schema and inline `dataset.tooltip` assignments, with 68 protected line breaks and command examples.
-
-The animated title uses a single glossary-linked heading for its two rows. A localized heading creates display positions and sizes from the corresponding stock orientation layout. Both original layouts, title art paths, animation handlers and the clickable version entry remain available to the existing renderer. A static fixture checked the portrait and landscape paths and the original changelog action.
-
-The 17 stock first names use their approved glossary records in the town dialogue, Logbook, gallery and embedded Duelist cast. The display lookup checks the character ID and the exact stored name. A different name from a save remains the displayed name, and the original names and rename fields stay in the save format. The gallery caption uses the same display name and exposes a single reorderable argument.
-
-The character creator exposes both counters in the excluded-character caption. The save export exposes the download link label and retains the original filename and payload. The localized title applies glyph sizing after its existing HTML loop so its changes can be combined with protected title markup.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 
