@@ -225,6 +225,8 @@ export function descriptionRendererEdits(effects, cards, authored = [], { patchC
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
   const at = cards.indexOf(markup);
+  const markupSignature = 'honeycomb.cardTextMarkup = function (resolved, live';
+  const signature = cards.indexOf(markupSignature);
   const printer = patchCards && parseScript(cards).body.find(statement =>
     statement.expression?.type === 'AssignmentExpression' && member(statement.expression.left, 'honeycomb', 'cardText'),
   )?.expression.right;
@@ -239,7 +241,9 @@ export function descriptionRendererEdits(effects, cards, authored = [], { patchC
     throw new Error('Unexpected Honeycomb hand-authored card text renderer');
   }
   if (start < 0 || start !== effects.lastIndexOf(anchor) ||
-      (patchCards && (!generated || at < 0 || at !== cards.lastIndexOf(markup)))) {
+      (patchCards && (!generated || at < 0 || at !== cards.lastIndexOf(markup) ||
+        signature < 0 || signature !== cards.lastIndexOf(markupSignature) ||
+        cards[signature + markupSignature.length] !== ')'))) {
     throw new Error('Unexpected Honeycomb generated card text renderer');
   }
   const call = 'honeycomb.cardText(resolved, live, true)';
@@ -289,21 +293,26 @@ honeycomb.vnrHcReadPreview = function (read) {
   const { original, frames } = vnrHcCollect(read);
   return vnrHcFinish(original, frames);
 };
-honeycomb.vnrHcRead = function (read) {
+honeycomb.vnrHcRead = function (read, changed) {
   const { original, frames } = vnrHcCollect(read);
   const keywords = honeycomb.cardTextKeywordLineArray || [];
+  let translated;
   if (frames.authored) {
     const { resolved, live, markup, english, text } = frames.authored;
-    return vnrHcRenderAuthored(original, english, honeycomb.cardTextTokens(text, live, markup, resolved), keywords);
+    translated = vnrHcRenderAuthored(original, english, honeycomb.cardTextTokens(text, live, markup, resolved), keywords);
+  } else {
+    translated = vnrHcGeneratedText(original, frames.generated, frames, keywords);
+    if (frames.note) translated = vnrHcRenderNote(translated, frames.note.english, frames.note.localized);
   }
-  const translated = vnrHcGeneratedText(original, frames.generated, frames, keywords);
-  return frames.note ? vnrHcRenderNote(translated, frames.note.english, frames.note.localized) : translated;
+  if (changed && translated !== original) changed();
+  return translated;
 };
 ` }],
     cards: patchCards ? [
       { start: generated.end, end: generated.end, value: '\n  honeycomb.vnrHcSetGenerated(generated, resolved);' },
       { start: from, end: from, value: 'honeycomb.vnrHcRead(() => ' },
-      { start: from + call.length, end: from + call.length, value: ')' },
+      { start: from + call.length, end: from + call.length, value: ', vnrHcChanged)' },
+      { start: signature + markupSignature.length, end: signature + markupSignature.length, value: ', vnrHcChanged' },
       ...(authored.length ? [
         { start: authoredCall, end: authoredCall, value: 'honeycomb.vnrHcSetAuthored(resolved, live, markup, ' },
         { start: authoredEnd, end: authoredEnd, value: ')' },

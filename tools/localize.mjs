@@ -22,6 +22,7 @@ import { characterDisplayBindings, characterDisplayReplacement, characterRendere
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
 import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
 import { localeRenderingEdits } from './locale-rendering.mjs';
+import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -487,6 +488,9 @@ if (patchCards || honeycombPreviews.length) {
     honeycombAuthored, { patchCards, previews: honeycombPreviews });
   addRendererEdits(honeycombEffects, hooks.effects);
   if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
+  if (patchCards) {
+    for (const [path, edits] of localizedCardFitEdits(readSource)) addRendererEdits(path, edits);
+  }
 }
 for (const [path, edits] of previewRendererEdits(readSource, previewKinds, generatedPreviews)) {
   addRendererEdits(path, edits);

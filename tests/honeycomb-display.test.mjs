@@ -31,7 +31,7 @@ honeycomb.cardText = function (resolved) {
   var generated = honeycomb.describeEffectArray(resolved);
   return generated;
 };
-honeycomb.cardMarkup = function (resolved, live) {
+honeycomb.cardTextMarkup = function (resolved, live) {
   var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
   return markup;
 };
@@ -53,8 +53,10 @@ honeycomb.cardMarkup = function (resolved, live) {
   const source = { a: () => (trace.push('a'), 2), b: () => (trace.push('b'), 7), target: () => (trace.push('target'), '<target>') };
   runInNewContext(patchedEffects + insert(cards, hooks.cards), { honeycomb });
   assert.equal(honeycomb.cardText(source), '9 damage to <target>.');
-  assert.equal(honeycomb.cardMarkup(source), '&lt;target>: 9.');
-  assert.equal(honeycomb.cardMarkup({ special: true }), 'Static probe.');
+  let changed = 0;
+  assert.equal(honeycomb.cardTextMarkup(source, null, () => changed++), '&lt;target>: 9.');
+  assert.equal(changed, 1);
+  assert.equal(honeycomb.cardTextMarkup({ special: true }), 'Static probe.');
   assert.deepEqual(trace, ['a', 'b', 'target', 'a', 'b', 'target']);
   assert.equal(honeycomb.cardText(source), '9 damage to <target>.');
 });
@@ -103,7 +105,7 @@ honeycomb.cardText = function (resolved, live, markup) {
   var generated = honeycomb.describeEffectArray(resolved.effectArray);
   return honeycomb.cardTextLayout(resolved.noteText == null ? generated : generated + "\\n" + resolved.noteText);
 };
-honeycomb.cardMarkup = function (resolved, live) {
+honeycomb.cardTextMarkup = function (resolved, live) {
   var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
   return markup;
 };
@@ -134,10 +136,10 @@ honeycomb.cardMarkup = function (resolved, live) {
   const live = { bonus: 2 };
   const resolved = { index: 'base', text: base.binding.authored };
   assert.equal(honeycomb.cardText(resolved, live), 'Exhaust.\nHit 11.\nThen heal (4).');
-  assert.equal(honeycomb.cardMarkup(resolved, live), 'Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
-  assert.equal(honeycomb.cardMarkup({ ...resolved, token: true }, live), 'Token. Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
-  assert.equal(honeycomb.cardMarkup({ index: 'base', text: upgrade.binding.authored }, live), 'Improved ⟨up:14⟩.');
-  assert.equal(honeycomb.cardMarkup({ index: 'other', text: other.binding.authored }, live), 'Hit ⟨up:14⟩.');
-  assert.equal(honeycomb.cardMarkup({ index: 'base', text: 'Unknown override.' }, live), 'Unknown override.');
-  assert.equal(honeycomb.cardMarkup({ index: 'hasNote', noteText: note.binding.authored }, live), 'Generated source.\nNote probe.');
+  assert.equal(honeycomb.cardTextMarkup(resolved, live), 'Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
+  assert.equal(honeycomb.cardTextMarkup({ ...resolved, token: true }, live), 'Token. Exhaust.\nProbe (4).\nProbe &lt; ⟨up:11⟩.');
+  assert.equal(honeycomb.cardTextMarkup({ index: 'base', text: upgrade.binding.authored }, live), 'Improved ⟨up:14⟩.');
+  assert.equal(honeycomb.cardTextMarkup({ index: 'other', text: other.binding.authored }, live), 'Hit ⟨up:14⟩.');
+  assert.equal(honeycomb.cardTextMarkup({ index: 'base', text: 'Unknown override.' }, live, assert.fail), 'Unknown override.');
+  assert.equal(honeycomb.cardTextMarkup({ index: 'hasNote', noteText: note.binding.authored }, live), 'Generated source.\nNote probe.');
 });
