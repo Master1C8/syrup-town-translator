@@ -24,6 +24,7 @@ export function dataControlReason(row) {
   if (row.path === 'scripts/misc/test.js' && replacedDiggyTables.has(variable)) return 'superseded-diggy-table';
   if (promptLibraries.has(row.path)) return 'canonical-image-prompt-library';
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
+  if (row.path === 'scripts/misc/duelist/engine/js/data/wording.js') return 'duelist-english-wording-checker';
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
   if (row.path === 'scripts/gameplay/title.js' && functionName === 'introFunction' &&
       ((called === 'drawPlayer' && argument === 0 && row.raw === 'playerSelf;expression:happy;') ||

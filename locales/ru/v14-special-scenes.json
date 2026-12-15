@@ -1106,6 +1106,45 @@
         {"id":"scripts/misc/duelist/duelist-host.js@66700:66737:javascript-other-string","text":["Выбери колоду ◆ Соперник определяется случайно"]},
         {"id":"scripts/misc/duelist/duelist-host.js@74733:74742:javascript-other-string","text":["Новая колода!"]}
       ]
+    },
+    {
+      "id": "duelist-card-wording-check",
+      "sourceFamily": "duelist-executable-card-english",
+      "scope": "All card editor checking states, status messages and guidance for the English rule parser.",
+      "decision": "Translate the surrounding guidance and keep the exact rule examples, suggested spellings, and strings passed into the English parser. The refusal format contains only the original {words} payload.",
+      "checks": [
+        "All five states keep their original keys. The status and test-duel eligibility messages use the same Russian label as the successful state.",
+        "The input and the English wording checker stay byte-exact. The user sees the exact command after a spelling, grammar or rule suggestion. Unknown grammar receives its original engine result."
+      ],
+      "entries": [
+        {"id":"duelist-ui:creator.check.states.ok","text":["В игре"]},
+        {"id":"duelist-ui:creator.check.states.tip","text":["Почти готово"]},
+        {"id":"duelist-ui:creator.check.states.new","text":["Новое правило"]},
+        {"id":"duelist-ui:creator.check.states.open","text":["Не закончено"]},
+        {"id":"duelist-ui:creator.check.states.recipe","text":["Рецепт"]},
+        {"id":"duelist-ui:creator.check.summary","text":["Готовых строк — {ok} из {n}. Новые правила можно добавить."]},
+        {"id":"duelist-ui:creator.check.plays","text":["Эта карта участвует в пробной дуэли."]},
+        {"id":"duelist-ui:creator.check.staysOut","text":["Карта появится в пробных дуэлях, когда у всех строк будет статус «В игре»."]},
+        {"id":"duelist-ui:creator.check.newTrigger","text":["Такого условия срабатывания пока нет ни на одной карте."]},
+        {"id":"duelist-ui:creator.check.newEffect","text":["Такого эффекта пока нет ни на одной карте: {words}"]},
+        {"id":"duelist-ui:creator.check.tip","text":["В игре это пишется так: {words}"]},
+        {"id":"duelist-ui:creator.check.fixed","text":["Игра прочитает эту строку так: {words}"]},
+        {"id":"duelist-ui:creator.check.spell","text":["Может, вместо «{from}» нужно «{to}»?"]},
+        {"id":"duelist-ui:creator.check.noFrame","text":["Грамматика игры пока не поддерживает такую конструкцию: {words}"]},
+        {"id":"duelist-ui:creator.check.refused","text":["{words}"]},
+        {"id":"duelist-ui:creator.check.cantPlay","text":["Формулировка верна, но игра пока не может применить эту строку."]},
+        {"id":"duelist-ui:creator.check.noEquip","text":["Только у карты Снаряжения может быть Монстр, которого она снаряжает. Сначала добавь строку «Equip - Monster:»."]},
+        {"id":"duelist-ui:creator.check.warn","text":["Обрати внимание: {words}"]},
+        {"id":"duelist-ui:creator.check.capital","text":["«{word}» нужно писать с заглавной буквы."]},
+        {"id":"duelist-ui:creator.check.capitalStart","text":["Предложение начинается с заглавной буквы."]},
+        {"id":"duelist-ui:creator.check.passiveSplit","text":["По одному правилу в каждой строке «Passive»."]},
+        {"id":"duelist-ui:creator.check.triggerList","text":["Если условий три или больше, перед последним ставится «or»."]},
+        {"id":"duelist-ui:creator.check.fill","text":["Замени букву числом."]},
+        {"id":"duelist-ui:creator.check.noTrigger","text":["Пока нет условия срабатывания. Начни с условия, поставь двоеточие и опиши эффект."]},
+        {"id":"duelist-ui:creator.check.noEffect","text":["После условия срабатывания пока ничего нет."]},
+        {"id":"duelist-ui:creator.check.noStop","text":["В конце предложения нужна точка."]},
+        {"id":"duelist-ui:creator.check.recipe","text":["Рецепт Слияния записывается обычным текстом."]}
+      ]
     }
   ]
 }

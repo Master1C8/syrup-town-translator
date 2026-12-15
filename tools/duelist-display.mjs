@@ -15,7 +15,7 @@ export const duelistMenuSource = path => path === 'scripts/misc/duelist/duelist-
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
 const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged', 'terrainBox', 'known']);
-const reviewedMenuGroups = new Set(['title', 'mods', 'volume', 'difficulty', 'controls', 'pick', 'choice', 'help']);
+const reviewedMenuGroups = new Set(['title', 'mods', 'volume', 'difficulty', 'controls', 'pick', 'choice', 'help', 'creator']);
 const reviewedMenuLabels = new Set(['theirTurnChoices', 'theirTurnChoicesTip']);
 const deckSaveStrings = new Set(['starter', 'creatorFolder', 'deckName', 'folderName', 'copyName']);
 const displayLabels = new Set([
@@ -59,6 +59,7 @@ export function* duelistUiBindings(source) {
         const key = property.key.name ?? property.key.value;
         if (!path.length && !displayGroups.has(key) && !displayLabels.has(key) &&
             !reviewedMenuGroups.has(key) && !reviewedMenuLabels.has(key)) continue;
+        if (path.length === 1 && path[0] === 'creator' && key !== 'check') continue;
         if (path.length === 1 && path[0] === 'decks' && deckSaveStrings.has(key)) continue;
         if (path.length === 1 && path[0] === 'known' && (key === 'paid' || key === 'hideCosts')) continue;
         // turnsLeft uses an English plural suffix and needs a locale-aware renderer.
