@@ -3,6 +3,64 @@
   "archiveSha256": "1dff491f14cd13dde9807927e169302c1f46f518e3a3fe6b5944316f4b2e2bc8",
   "bindings": [
     {
+      "path": "images-webp/changelog/believe.webp",
+      "sourceSha256": "df10988391eaec9a97e9b6b8608dccfca9888aafd000e0e16458e76389cd2028",
+      "format": "WEBP",
+      "width": 832,
+      "height": 832,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/encounters.js",
+      "sourceText": "Believe in the Noodle!",
+      "editableRegions": [
+        [
+          106,
+          710,
+          586,
+          86
+        ]
+      ],
+      "outsideEditableSha256": "5c10f3af127310e9b3d3a32398115a081c30d11441fd395b6d832f319ac75896"
+    },
+    {
+      "path": "images-webp/changelog/v14.webp",
+      "sourceSha256": "de99f70f414a98ba9ecc1fd9e05e17405bd96ceec97adc281160b1d9ec96ffcc",
+      "format": "WEBP",
+      "width": 2716,
+      "height": 1834,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "1fdab5e0143bf1eb477e72519a1a7475a13136459cc1f223ec8abd505a7b3264",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/scenewriting.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          488,
+          339,
+          790,
+          377
+        ],
+        [
+          519,
+          292,
+          173,
+          48
+        ],
+        [
+          679,
+          322,
+          147,
+          18
+        ]
+      ],
+      "outsideEditableSha256": "9363e882615174fd422a2ea0e3c777550a436af182068055712dfcc6e77ddbdf"
+    },
+    {
       "path": "images-webp/misc/animated.webp",
       "sourceSha256": "db7d98fc50a9253cab3f24e5356949ff8480b854a8b7dc8ceefb2113940c387c",
       "format": "WEBP",

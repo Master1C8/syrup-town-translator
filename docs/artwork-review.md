@@ -32,6 +32,14 @@ Each editable rectangle is [left, top, width, height] in original raster pixels.
 
 The combined desktop probe exercised the full set of 20 bindings. The two editor fixtures each changed a single RGB channel at a caption pixel. A second fixture per editor changed a single channel in the surrounding screenshot. Both positive fixtures passed and both outside edits failed before overlay creation. The prior registry fingerprint was rejected and full no-op verification emitted zero files. Localized caption readability and in-game presentation remain unverified.
 
+## Release-note artwork
+
+The v14 poster appears through `writeChangelog('v14')` in both the mailbox release and title-screen history. Its editable rectangles cover the `Syrup Town` lettering on the sign. The `v14` badge, playing-card numbers and art outside the rectangles retain their exact decoded pixels. The mod-support letter displays `changelog/believe` in the `censorship` scene. Its caption `Believe in the Noodle!` has an editable rectangle. The source file and exact image path remain unchanged in each stock consumer.
+
+The prepared WebP preview hashes are `a169f4debd9afe8a8477eff3db1bd34abbe816a27d614a164950450b94145885` for v14 at 1280 × 864 and `2fde82b294fe8cbdf5cfcf877c3f06b68d6f4411f18ff783ce1a57cbd04ec1f9` for the mod-support letter at 832 × 832. The registry pins the original source hashes and edit bounds in raster coordinates.
+
+The RGBA poster needs lossless encoding that preserves transparent RGB. With Pillow, `lossless=True, exact=True` retained every channel outside a one-pixel edit. The default lossless encoding kept alpha identical but changed RGB at transparent pixels, and the builder rejected it. The same pixel checks rejected a changed channel in the version badge and a changed channel outside the mod-support caption. The other 16 paths in the changelog directory remain under review. The original v13 and v13.1 image bytes match, but the v13 text branch renders without an image and v13.1 requests its own path.
+
 ## Reproduce the scan
 
 Use the pinned desktop source snapshot and archive, Python with Pillow, a RAR5-capable `tar`, and macOS with Swift and Vision. Use a fresh directory.

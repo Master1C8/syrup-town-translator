@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty texture paths have replacement bindings. The desktop inventory preserves 18 reviewed UI and guide assets, 5,353 image sidecars and three music editing notes. The 7,116 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty-two texture paths have replacement bindings. The desktop inventory preserves 18 reviewed UI and guide assets, 5,353 image sidecars and three music editing notes. The 7,114 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Stock items, wardrobe and collection
 
@@ -137,7 +137,7 @@ A static pack with all 248 new bindings verified for both editions. A combined p
 
 Each edition exposes six `mailbox-subject:` entries from the active stock mailbox table. Saved read flags, eligibility checks and scene destinations use the original mail IDs. The overlay applies a display alias to the generated transition button, and the unread notification uses the regular scene-text binding.
 
-The mailbox and title-screen history share 320 `changelog-line:` entries covering all nine text releases from v7 through v14. The overlay supplies localized lines after the original renderer chooses the title, heading and paragraph styles. The original version keys, image paths, version prefixes, bullet markers, heading colons and quoted cheat phrases are preserved. Lettering in the release-note artwork remains under review.
+The mailbox and title-screen history share 320 `changelog-line:` entries covering all nine text releases from v7 through v14. The overlay supplies localized lines after the original renderer chooses the title, heading and paragraph styles. The original version keys, image paths, version prefixes, bullet markers, heading colons and quoted cheat phrases are preserved. The v14 artwork title and the mod-support letter caption have desktop texture bindings. Earlier release artwork remains under review.
 
 Both editions verified the 326-entry mailbox and release-note pack, a combined pack with 7,248 text entries, and a full-catalog no-op pack. The desktop combined pack included all 20 texture bindings. Added substitutions and stale packs failed before writing overlays. Mailbox progression and in-game release-note rendering remain unverified.
 
@@ -264,7 +264,7 @@ The combined synthetic probe selected 2,397 Honeycomb entries on each edition. T
 
 ### Desktop texture replacements
 
-The [media registry](docs/media-bindings.json) binds 20 v14 images to the verified desktop archive, including menu labels, title art, legacy mode buttons and four annotated guide images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. For the scene and event editor guides, the registry gives editable caption rectangles and the builder verifies all decoded pixels outside them. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
+The [media registry](docs/media-bindings.json) binds 22 images to the verified v14 desktop archive, including menu labels, title art, legacy mode buttons, four annotated guide images and two release-note images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. Where the registry gives editable caption rectangles, the builder verifies all decoded pixels outside them. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
@@ -279,9 +279,9 @@ Desktop packs can add two optional fields, with replacement files stored relativ
 }
 ```
 
-Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
+Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. For assets with protected pixels, encode losslessly and preserve RGB under transparent pixels. In Pillow use `image.save(path, "WEBP", lossless=True, exact=True)`. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
 
-The desktop static probe combined all 20 image bindings with 6,674 synthetic text entries and passed byte-for-byte overlay verification. A full-catalog pack with all 20 original images produced an empty overlay. For each editor guide, a one-channel edit inside a caption rectangle passed and the same edit outside the editable area failed before output. Earlier probes checked protected Explorer pixels, a preserved diagram target, format, dimensions, mode, alpha and declared hashes.
+The desktop static probe combined all 22 image bindings with 7,248 synthetic text entries and passed byte-for-byte overlay verification. A full-catalog pack with all 22 original images produced an empty overlay. For the v14 poster and mod-support letter, a one-channel edit inside a caption rectangle passed and an edit outside failed before output. The poster also rejected changed RGB under transparent pixels despite matching alpha. Earlier probes checked the same caption boundary for both editor guides and validated protected Explorer pixels, a preserved diagram target, format, dimensions, mode, alpha and declared hashes.
 
 ### Static feasibility record
 
