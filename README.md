@@ -458,7 +458,11 @@ Both editions verified the focused progression pack and the combined 9,390-entry
 
 The 27 progression interface entries include XP prices, rank summaries, refund notices, refusal reasons, and six labels extracted from generated HTML. Use each listed placeholder once. Translations can reorder the values, and the original expressions still evaluate once in their original order. Refusal translations match both the original reason key and its original wording. The purchase, refund, reset, and pathfinding functions remain byte-for-byte intact.
 
-Both editions verified the 27-entry interface pack and the combined 9,417-entry overlay, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A repeated placeholder and a stale catalog were rejected before output. Route-step wording and in-game progression remain open.
+Both editions verified the 27-entry interface pack and the combined 9,417-entry overlay, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A repeated placeholder and a stale catalog were rejected before output.
+
+The route hint now uses `honeycomb-progression-message:route:` entries for the six plural categories. Each form takes one `{count}` placeholder. The locale selects the form and number formatting. If a form is absent, the formatter uses the pack's `other` form when available, then the original English sentence. Stock pathfinding and the step-count expression remain in place. The same update adds Design Review captions and progression fallback labels.
+
+Both editions verified the 15-entry route and review pack and the combined 9,432-entry overlay, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A repeated route placeholder and a stale catalog were rejected before output. The tests cover Arabic plural selection and the English fallback in a synthetic renderer. In-game progression remains unverified.
 
 ### Honeycomb abilities, events and dialogue
 

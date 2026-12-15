@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { progressionRules, progressionMessageBindings, progressionMessageEdits,
-  progressionMessageReplacement } from '../tools/honeycomb-progression-messages.mjs';
+  progressionMessageReplacement, vnrProgressionRouteText } from '../tools/honeycomb-progression-messages.mjs';
 import { browserDialogParts } from '../tools/browser-dialogs.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 
@@ -65,4 +65,32 @@ test('a progression HTML message escapes translated text and evaluates its stock
   runInNewContext(splice(source, progressionMessageEdits(source, [selected])), context);
   assert.equal(context.summary(), '<div class="hcTreeSummaryLine">3 &amp; 2</div>');
   assert.deepEqual(reads, ['taken', 'open']);
+});
+
+test('route hints select locale plural forms and preserve the original missing-form fallback', () => {
+  const locale = 'ar-u-nu-arab';
+  const plural = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
+  const formats = new Map([['two', 'مسافة {count}'], ['few', 'خطوات: {count} &']]);
+  const escape = value => value.replaceAll('&', '&amp;');
+  assert.equal(vnrProgressionRouteText('stock', 2, formats, plural, numbers, escape), '<div class="hcTooltipNote">مسافة ٢</div>');
+  assert.equal(vnrProgressionRouteText('stock', 3, formats, plural, numbers, escape), '<div class="hcTooltipNote">خطوات: ٣ &amp;</div>');
+  assert.equal(vnrProgressionRouteText('stock', 1, formats, plural, numbers, escape), 'stock');
+  formats.set('other', '{count} خطوة');
+  assert.equal(vnrProgressionRouteText('stock', 1, formats, plural, numbers, escape), '<div class="hcTooltipNote">١ خطوة</div>');
+
+  const source = `function hint(route) {
+    return '<div class="hcTooltipNote">' + route.stepCount + " step" + (route.stepCount === 1 ? "" : "s") +
+      " away &mdash; the way is lit.</div>";
+  }`;
+  const expression = parseScript(source).body[0].body.body[0].argument;
+  const count = browserDialogParts(expression).find(part => part.operand).operand;
+  const context = { honeycomb: { escapeText: escape } };
+  const row = { start: expression.start, end: expression.end, context: { plural: 'two' } };
+  const binding = { route: { start: count.start, end: count.end } };
+  runInNewContext(splice(source, progressionMessageEdits(source, [{ row, binding, text: 'مسافة {count}' }], locale)), context);
+  let reads = 0;
+  assert.equal(context.hint({ get stepCount() { reads++; return 2; } }), '<div class="hcTooltipNote">مسافة ٢</div>');
+  assert.equal(reads, 2);
+  assert.equal(context.hint({ stepCount: 1 }), '<div class="hcTooltipNote">1 step away &mdash; the way is lit.</div>');
 });

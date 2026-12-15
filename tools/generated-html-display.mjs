@@ -14,6 +14,9 @@ const reviewedBuilders = new Map([
   ['honeycomb.title.buildCompletion', ['markup']],
   ['honeycomb.compendium.renderContents', ['markup']],
   ['honeycomb.compendium.renderOverview', ['markup']],
+  ['honeycomb.compendium.renderNodes', ['markup']],
+  ['honeycomb.compendium.renderGenericNodeCard', ['markup']],
+  ['honeycomb.compendium.renderNodeCard', ['markup']],
   ['honeycomb.progressionScreen.renderTab', ['markup']],
   ['honeycomb.progressionScreen.renderOverviewColumn', ['markup']],
 ]);

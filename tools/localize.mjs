@@ -32,7 +32,7 @@ import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
 import { honeycombListBindings, honeycombListEdits, honeycombListReplacement } from './honeycomb-lists.mjs';
 import { honeycombKeywordEdits, honeycombKeywordLines, honeycombKeywordReplacement, keywordTooltip } from './honeycomb-keyword-lines.mjs';
 import { progressionContent, progressionDisplayBindings, progressionDisplayEdits, progressionDisplayReplacement } from './honeycomb-progression-display.mjs';
-import { progressionMessagesScreen, progressionRules, progressionMessageBindings, progressionMessageEdits,
+import { progressionMessagesScreen, progressionRules, progressionReview, progressionReviewData, progressionMessageBindings, progressionMessageEdits,
   progressionMessageReplacement } from './honeycomb-progression-messages.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
@@ -289,7 +289,7 @@ protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
-const progressionMessages = new Map([progressionMessagesScreen, progressionRules].map(path =>
+const progressionMessages = new Map([progressionMessagesScreen, progressionRules, progressionReview, progressionReviewData].map(path =>
   [path, progressionMessageBindings(path, readSource(path))]));
 for (const { row } of progressionMessages.get(progressionRules).filter(({ binding }) => binding.refusalIndex !== undefined)) {
   protectedRows.push({ ...row, id: row.id + ':canonical', raw: readSource(row.path).slice(row.start, row.end),
@@ -1221,7 +1221,7 @@ if (honeycombHeadingLabels.length) {
 if (honeycombProgressionLabels.length) {
   for (const [path, edits] of progressionDisplayEdits(readSource, honeycombProgressionLabels, locale)) addRendererEdits(path, edits);
 }
-for (const [path, messages] of localizedProgressionMessages) addRendererEdits(path, progressionMessageEdits(readSource(path), messages));
+for (const [path, messages] of localizedProgressionMessages) addRendererEdits(path, progressionMessageEdits(readSource(path), messages, locale));
 if (localizedConditions) {
   for (const [path, edits] of conditionDisplayEdits(readSource, conditionWordOverrides)) addRendererEdits(path, edits);
   addRendererEdits(honeycombEffects, compoundConditionEdits(readSource(honeycombEffects), conditionListOverrides, conditionGrammarOverrides, locale));
