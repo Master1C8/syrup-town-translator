@@ -9,6 +9,7 @@ export const dialogSources = [
   'scripts/misc/modding.js',
   ...['deckbuilder', 'duel', 'sound-picker'].map(name => 'scripts/misc/duelist/engine/js/ui/' + name + '.js'),
 ];
+export const modDialogSource = 'scripts/misc/modding.js';
 
 const methods = new Set(['alert', 'confirm', 'prompt']);
 const stringLiteral = node => node?.type === 'Literal' && typeof node.value === 'string';
@@ -16,7 +17,7 @@ const slots = text => (text.match(/\{(?:arg|command)\d+\}/gu) ?? []).sort();
 const lockPattern = /sp \{arg\d+\};|\?location sourceName;|scripts\/characters\/\{arg\d+\}\.js/gu;
 const jsString = text => JSON.stringify(text).replaceAll('<', '\\u003c');
 
-function messageParts(node) {
+export function browserDialogParts(node) {
   if (stringLiteral(node)) return [{ text: node.value, start: node.start + 1, end: node.end - 1 }];
   if (node?.type === 'TemplateLiteral') {
     return node.quasis.flatMap((quasi, index) => [
@@ -25,23 +26,17 @@ function messageParts(node) {
     ]);
   }
   if (node?.type !== 'BinaryExpression' || node.operator !== '+') return;
-  const left = messageParts(node.left);
-  if (left) return [...left, ...(messageParts(node.right) ?? [{ operand: node.right, conversion: 'addition' }])];
-  if (stringLiteral(node.right)) return [{ operand: node.left, conversion: 'addition' }, ...messageParts(node.right)];
+  const left = browserDialogParts(node.left);
+  if (left) return [...left, ...(browserDialogParts(node.right) ?? [{ operand: node.right, conversion: 'addition' }])];
+  if (stringLiteral(node.right)) return [{ operand: node.left, conversion: 'addition' }, ...browserDialogParts(node.right)];
 }
 
 export function browserDialogBindings(path, source) {
   const entries = [];
   const preserved = [];
   const counts = new Map();
-  fullAncestor(parseScript(source), (node, _, ancestors) => {
-    if (node.type !== 'CallExpression' || node.optional) return;
-    const { callee } = node;
-    const method = callee.type === 'Identifier' ? callee.name :
-      callee.type === 'MemberExpression' && !callee.computed && callee.object.name === 'window' ? callee.property.name : undefined;
-    if (!methods.has(method)) return;
-    const argument = node.arguments[0];
-    const parts = messageParts(argument);
+  function add(argument, scope, method) {
+    const parts = browserDialogParts(argument);
     if (!parts) return;
     // Branches that supply English agreement need a separate pluralized message contract.
     if (parts.some(({ operand }) => operand?.type === 'ConditionalExpression' &&
@@ -59,7 +54,6 @@ export function browserDialogBindings(path, source) {
       controls.push(original);
       return '{command' + controls.length + '}';
     });
-    const scope = ancestors.findLast(part => part.type === 'FunctionDeclaration')?.id.name ?? 'module';
     const key = JSON.stringify([path, scope, method, original]);
     const ordinal = (counts.get(key) ?? 0) + 1;
     counts.set(key, ordinal);
@@ -72,6 +66,19 @@ export function browserDialogBindings(path, source) {
     entries.push({ row: { id, path, start: argument.start, end: argument.end, line: argument.loc.start.line,
       reason: 'browser-dialog-message', context: { method, scope, controls: controls.length ? controls : undefined } },
     binding: { mode: 'browser-dialog', original, pieces, staticSpans, operands, controls, placeholders: slots(original) } });
+  }
+  fullAncestor(parseScript(source), (node, _, ancestors) => {
+    const scope = ancestors.findLast(part => part.type === 'FunctionDeclaration')?.id.name ?? 'module';
+    if (node.type === 'CallExpression' && !node.optional) {
+      const { callee } = node;
+      const method = callee.type === 'Identifier' ? callee.name :
+        callee.type === 'MemberExpression' && !callee.computed && callee.object.name === 'window' ? callee.property.name : undefined;
+      if (methods.has(method)) add(node.arguments[0], scope, method);
+    }
+    if (path !== modDialogSource || scope !== 'createGenericCard') return;
+    // Both assignments feed the same confirm call. The existing isOrphan guard selects the message.
+    if (node.type === 'VariableDeclarator' && node.id.name === 'confirmMsg') add(node.init, scope, 'confirm');
+    if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left.name === 'confirmMsg') add(node.right, scope, 'confirm');
   });
   return { entries, preserved };
 }

@@ -99,11 +99,15 @@ The inventory report enumerates patchable, protected and unresolved text by occu
 
 ### Browser dialogs
 
-The 32 `browser-dialog:` messages cover save import and compatibility warnings, mod installation and draft notices, and Duelist confirmations for duels, decks and sound settings. Duelist's two existing save-confirmation entries keep their original catalog IDs. Each message keeps its paragraph breaks. Translators may move numbered placeholders without changing their required quantities. The overlay evaluates the original arguments once in source order, using the same JavaScript string conversions. It preserves the dialog method, confirmation result and the action guarded by it.
+The 34 `browser-dialog:` messages cover save import and compatibility warnings, mod installation and draft notices, editor deletion warnings, and Duelist confirmations for duels, decks and sound settings. Duelist's two existing save-confirmation entries keep their original catalog IDs. Each message keeps its paragraph breaks. Translators may move numbered placeholders without changing their required quantities. The overlay evaluates the original arguments once in source order, using the same JavaScript string conversions. It preserves the dialog method, confirmation result and the action guarded by it.
 
-The `{commandN}` placeholders preserve the command examples and script-path formatting that appear in these dialogs. Their values expand from the original expressions. Mod notices that assemble an English singular or plural ending and editor confirmations assembled in mutable variables still need dedicated bindings.
+The `{commandN}` placeholders preserve the command examples and script-path formatting that appear in these dialogs. Their values expand from the original expressions. The mod editor's existing orphan-scene check chooses between the normal deletion confirmation and the warning about an attached scene.
 
 Both editions verified a 32-entry browser dialog pack and an 8,459-entry combined pack, with 24 texture replacements on desktop. The focused overlays preserve 18 interpolation expressions and the surrounding dialog call sites byte for byte. No-op packs emitted zero files. Removing a command placeholder or using a stale catalog failed before output. Native dialog interactions remain unverified in the game.
+
+The 24 `mod-notice:` entries supply six plural forms each for cleared mod data, missing save dependencies, assigned expression images and skipped files. The active locale selects a form from the actual array length. The formatter uses the locale's `other` entry when the selected category is missing, then falls back to the stock message if both entries are absent. Keep each listed `{count}` or `{list}` placeholder. Lists contain the original mod names or filenames in their original order.
+
+Both editions verified the 26-entry mod notice and editor confirmation pack and an 8,485-entry combined overlay. The desktop build included 24 texture replacements. Static comparison verified the four stock notice expressions and the surrounding storage and deletion logic. Malformed and stale packs failed before output. In-game import and editing remain unverified.
 
 ### Stock items, wardrobe and collection
 
@@ -439,8 +443,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,203 | 3,718 | 46,491 |
-| Web v14 source snapshot | 22,215 | 3,720 | 46,454 |
+| Desktop v14 archive source snapshot | 22,229 | 3,715 | 46,491 |
+| Web v14 source snapshot | 22,241 | 3,717 | 46,454 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

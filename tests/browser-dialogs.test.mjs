@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { browserDialogBindings, browserDialogEdits } from '../tools/browser-dialogs.mjs';
+import { browserDialogBindings, browserDialogEdits, modDialogSource } from '../tools/browser-dialogs.mjs';
 
 test('browser dialog formats reorder display arguments and preserve their evaluation and coercion', () => {
   const source = 'function ask() { return window.confirm(`Rename "\x24{name()}" (sp \x24{code()};)?\\n` + "Target: " + target()); }';
@@ -38,4 +38,28 @@ test('dialog bindings leave English plural branches and dynamic guard messages o
   const [{ row, binding }] = entries;
   assert.deepEqual(browserDialogEdits(row, binding, ['Your name?']), []);
   assert.equal(source.slice(row.end).startsWith(', value)'), true);
+});
+
+test('editor deletion confirmations reuse the existing orphan branch and confirm result', () => {
+  const source = String.raw`
+function createGenericCard(config, isOrphan, targetIndex) {
+  let confirmMsg = "Delete this " + config.key + " entry?";
+  if (isOrphan) confirmMsg = "Delete the entry and " + targetIndex + "?";
+  if (!confirm(confirmMsg)) return "cancelled";
+  return isOrphan ? "scene and entry" : "entry";
+}
+`;
+  const { entries, preserved } = browserDialogBindings(modDialogSource, source);
+  assert.equal(entries.length, 2);
+  assert.deepEqual(preserved.map(row => row.raw), ['config.key', 'targetIndex']);
+  const edits = entries.flatMap(({ row, binding }, i) =>
+    browserDialogEdits(row, binding, [i ? 'Scene {arg1} will be orphaned' : 'Entry type: {arg1}']));
+  const patched = edits.toSorted((a, b) => b.start - a.start)
+    .reduce((text, edit) => text.slice(0, edit.start) + edit.value + text.slice(edit.end), source);
+  const asked = [];
+  const context = { confirm: text => (asked.push(text), asked.length === 2) };
+  runInNewContext(patched, context);
+  assert.equal(context.createGenericCard({ key: 'events' }, false, 'unused'), 'cancelled');
+  assert.equal(context.createGenericCard({ key: 'events' }, true, 'houseIntro'), 'scene and entry');
+  assert.deepEqual(asked, ['Entry type: events', 'Scene houseIntro will be orphaned']);
 });

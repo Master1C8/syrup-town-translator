@@ -45,7 +45,8 @@ import { calendarCreditBindings, calendarCreditHint, calendarHost } from './cale
 import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
 import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
-import { browserDialogBindings, browserDialogEdits, dialogSources } from './browser-dialogs.mjs';
+import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
+import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -139,6 +140,9 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
 });
 const browserDialogs = new Map(dialogSources.map(path => [path, browserDialogBindings(path, readSource(path))]));
 for (const { preserved } of browserDialogs.values()) protectedRows.push(...preserved);
+const modNotices = modNoticeBindings(readSource(modDialogSource));
+protectedRows.push(...modNotices.preserved);
+browserDialogs.get(modDialogSource).entries.push(...modNotices.entries);
 const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombVocabulary.preserved);
 const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuses));
@@ -734,9 +738,16 @@ const honeycombAimMessages = [];
 const honeycombStatusMessages = [];
 const honeycombForecastLabels = [];
 const honeycombIntentLabels = [];
+const localizedModNotices = [];
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'mod-notice') {
+    validateTextParts(row, binding, translated);
+    const replacement = modNoticeReplacement(row, binding, translated);
+    if (replacement) localizedModNotices.push(replacement);
+    continue;
+  }
   if (binding.mode === 'honeycomb-intent-rule') {
     validateTextParts(row, binding, translated);
     const replacement = intentRuleReplacement(row, binding, translated[0]);
@@ -980,6 +991,8 @@ function addRendererEdits(path, edits) {
   const changes = editsByPath.get(path) ?? [];
   editsByPath.set(path, changes.concat(edits));
 }
+if (localizedModNotices.length) addRendererEdits(modDialogSource,
+  modNoticeEdits(readSource(modDialogSource), localizedModNotices, locale));
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
 const diggyReward = diggyMessages.length ? diggyRewardEdits(readSource(diggySource), diggyMessages, locale) : null;
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
