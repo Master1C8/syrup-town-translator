@@ -13,6 +13,7 @@ import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDu
 import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
 import { duelistEventBindings, duelistEventEdits, duelistEventReplacement, duelistRecord } from './duelist-events.mjs';
 import { gatheringLineBindings, gatheringLineEdits, gatheringSource } from './gathering-lines.mjs';
+import { diggyRewardBindings, diggyRewardEdits, diggyRewardReplacement, diggySource } from './diggy-rewards.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -129,6 +130,8 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
   return false;
 });
 const logOwner = logOwnerBinding(readSource(duelistLog));
+const diggyRewards = diggyRewardBindings(readSource(diggySource));
+protectedRows.push(...diggyRewards.preserved);
 const gatheringLines = gatheringLineBindings(readSource(gatheringSource));
 if (gatheringLines.length !== 32) throw new Error('Unexpected number of v14 gathering narration lines');
 const gatheringSpans = new Map();
@@ -300,6 +303,7 @@ for (const { row } of speakerLabels.dialogueRows) {
 }
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of gatheringLines) supported.set(row.id, { row, binding });
+for (const { row, binding } of diggyRewards.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
@@ -451,6 +455,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    (row.path === diggySource ? diggyRewards.aliases.get(span) ??
+      diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
@@ -592,6 +598,7 @@ if (images.length) {
 const markers = new Map();
 const gatheringMarkers = new Map();
 const gatheringEdits = [];
+const diggyMessages = [];
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
 let localizedDeckDeletion = false;
@@ -637,6 +644,12 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'gathering-character-narration') {
     validateTextParts(row, binding, translated);
     gatheringEdits.push(...gatheringLineEdits(row, binding, translated[0], gatheringMarkers));
+    continue;
+  }
+  if (binding.mode === 'diggy-reward-message') {
+    validateTextParts(row, binding, translated);
+    const replacement = diggyRewardReplacement(row, binding, translated[0]);
+    if (replacement) diggyMessages.push(replacement);
     continue;
   }
   if (binding.mode === 'duelist-log-owner') {
@@ -812,8 +825,10 @@ function addRendererEdits(path, edits) {
   editsByPath.set(path, changes.concat(edits));
 }
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
-if (markers.size || gatheringMarkers.size) {
-  addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers));
+const diggyReward = diggyMessages.length ? diggyRewardEdits(readSource(diggySource), diggyMessages, locale) : null;
+if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
+if (markers.size || gatheringMarkers.size || diggyReward?.scene) {
+  addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers, diggyReward?.scene));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount);

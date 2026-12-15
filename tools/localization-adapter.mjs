@@ -191,13 +191,13 @@ export function buildEdits(row, binding, translated, markers) {
   return edits;
 }
 
-export function rendererEdits(source, markers, gatheringMarkers = new Map()) {
+export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false) {
   const tree = parseScript(source);
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
   if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
       last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix) ||
-      source.includes(gatheringMarkerPrefix)) {
+      source.includes(gatheringMarkerPrefix) || source.includes('__VND__')) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const dictionary = jsString(Object.fromEntries(markers));
@@ -207,9 +207,10 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map()) {
     'text.replace(/__VNG_(\\d+)A__([\\s\\S]*?)__VNG_\\1Z__|__VNRL10N_[0-9]+__/g, (marker, id, name) => ' +
       'id ? vnRevivalGathering[id]?.replace("{character}", () => name) ?? marker : vnRevivalLines[marker] ?? marker)' :
     'text.replace(/__VNRL10N_[0-9]+__/g, marker => vnRevivalLines[marker] ?? marker)';
+  const diggy = diggyScene ? '.replace(/__VND__/g, marker => typeof vnrDiggySceneText === "string" ? vnrDiggySceneText : marker)' : '';
   return [
     { start: renderer.start, end: renderer.start, value: `const vnRevivalLines = ${dictionary};${gatheringDictionary}\n\n` },
-    { start: last.argument.start, end: last.argument.end, value: display },
+    { start: last.argument.start, end: last.argument.end, value: display + diggy },
   ];
 }
 
