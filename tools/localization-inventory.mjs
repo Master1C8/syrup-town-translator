@@ -3,6 +3,24 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const archiveManifestHash = '86838126b4885eb7442c42595702d3d0117ac71e9bbe27910db01ab0e541925c';
+const honeycombDataKeys = new Map([
+  ['status', 'honeycomb-status-key'], ['card', 'honeycomb-card-reference'],
+  ['tagArray', 'honeycomb-effect-tag'], ['kindArray', 'honeycomb-kind-filter'],
+  ['enemyIndex', 'honeycomb-encounter-enemy-key'], ['enemyIndexArray', 'honeycomb-encounter-enemy-key'],
+  ['of', 'honeycomb-effect-subject'], ['targetOverride', 'honeycomb-effect-target-key'],
+  ['operation', 'honeycomb-effect-operation'], ['replacement', 'honeycomb-saved-card-migration-key'],
+]);
+
+export function dataControlReason(row) {
+  const { key, layer } = row.context;
+  if (layer === 'honeycomb' && /^scripts\/misc\/honeycomb\/honeycomb-content-[a-z-]+\.js$/u.test(row.path)) {
+    if (key === 'layout' && /^(?:horizontal|vertical)$/u.test(row.raw)) return 'honeycomb-card-art-orientation';
+    if (/^[a-zA-Z][\w-]*$/u.test(row.raw)) return honeycombDataKeys.get(key);
+  }
+  if (layer === 'duelist' && row.path.includes('/js/data/cards/') && key === 'ctrl' && /^(?:own|enemy)$/u.test(row.raw)) {
+    return 'duelist-card-controller-filter';
+  }
+}
 
 export function textInventory(playerRows, uncertainRows, protectedRows, supported, textBindings) {
   const counts = {};

@@ -8,6 +8,7 @@ import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdit
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
+import { dataControlReason } from '../tools/localization-inventory.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
   const start = source.indexOf(raw);
@@ -58,6 +59,34 @@ test('an internal key and a concatenated HTML partial are excluded', () => {
   const scripts = scriptBindings('ui.js', source, new Set());
   assert.equal(classify(row('ui.js', source, 'Label', 'html-text', { field: 'innerHTML' }), source, scripts, []), undefined);
   assert.equal(classify(row('ui.js', source, 'key', 'javascript-display', { field: 'textContent' }), source, scripts, []), undefined);
+});
+
+test('scene writer labels expand only after the original action has been passed through', () => {
+  const path = 'scripts/gameplay/locations.js';
+  const source = `writeFunction("changeLocation('playerHouse')", "Go Back Home");`;
+  const scripts = scriptBindings(path, source, new Set());
+  const action = row(path, source, "changeLocation('playerHouse')", 'javascript-display');
+  const label = row(path, source, 'Go Back Home', 'javascript-display');
+  assert.equal(classify(action, source, scripts, []), undefined);
+  const binding = classify(label, source, scripts, []);
+  assert.equal(binding.mode, 'scene-writer-label');
+  const markers = new Map();
+  const edits = buildEdits(label, binding, ['Home & <b>'], markers);
+  const patched = replace(source, edits);
+  assert.equal(patched, `writeFunction("changeLocation('playerHouse')", "__VNRL10N_1__");`);
+  const renderer = 'function replaceCodenames(text) { return text; }';
+  const expand = runInNewContext(replace(renderer, rendererEdits(renderer, markers)) + '\nreplaceCodenames');
+  assert.equal(expand('__VNRL10N_1__'), 'Home &amp; &lt;b&gt;');
+});
+
+test('reviewed mechanic fields retain identifiers while ordinary display values remain eligible', () => {
+  const path = 'scripts/misc/honeycomb/honeycomb-content-cards.js';
+  const control = (raw, key) => dataControlReason({ path, raw, context: { layer: 'honeycomb', key } });
+  assert.equal(control('poison', 'status'), 'honeycomb-status-key');
+  assert.equal(control('allAllies', 'targetOverride'), 'honeycomb-effect-target-key');
+  assert.equal(control('vertical', 'layout'), 'honeycomb-card-art-orientation');
+  assert.equal(control('Poison', 'name'), undefined);
+  assert.equal(control('Vulnerable for 1 turn', 'status'), undefined);
 });
 
 test('dual speech keeps speaker, portrait, color and emotion directives and expands its source heart separately', () => {
@@ -236,7 +265,9 @@ test('Duelist help pages retain tuning placeholders and text-size preference key
 test('Duelist menu bindings select text arguments and leave action and style keys alone', () => {
   const source = "DL.ui.screens.title = {show() {ui.button('New game', root, () => DL.ui.show('hub'), 'big'); " +
     "if (window.confirm('Replace save?')) DL.save.reset(); ui.el('div', 'hint', root, 'Click here');}};";
-  assert.deepEqual(duelistMenuLiterals(duelistTitle, source).map(row => row.text), ['New game', 'Replace save?', 'Click here']);
+  const controls = new Set();
+  assert.deepEqual(duelistMenuLiterals(duelistTitle, source, controls).map(row => row.text), ['New game', 'Replace save?', 'Click here']);
+  assert.deepEqual([...controls].map(span => source.slice(...span.split(':').map(Number))), ['div', 'hint']);
   const dom = "DL.ui = {help() {ui.button('Close', root, close);}, another() {ui.button('Outside', root, close);}};";
   assert.deepEqual(duelistMenuLiterals(duelistDom, dom).map(row => row.text), ['Close']);
   const menu = "var ui = DL.ui; ui.button(tall ? 'Back' : 'Close', root, action, 'small'); DL.ui.toast('Saved');";

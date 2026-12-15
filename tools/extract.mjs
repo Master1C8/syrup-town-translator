@@ -80,7 +80,7 @@ const guardedKeys = new Set(('index id key code tag tags type image img src href
 const candidateKeys = new Set(('name title label description desc text tooltip fName lName author credit credits help shortName longName displayName flavor flavour caption subtitle heading body prompt message intro note notes summary ariaLabel').split(' '));
 const visibleArguments = new Map(Object.entries({
   alert: [0], confirm: [0], prompt: [0], writeText: [0], writeSpecial: [0],
-  writeCenteredText: [0], writeSpeech: [2, 3], writeDual: [4], writeFunction: [0],
+  writeCenteredText: [0], writeSpeech: [2, 3], writeDual: [4], writeFunction: [1],
   writeBig: [1], writeMed: [1], writeBar: [1, 3], setCustomValidity: [0],
   createTextNode: [0], insertAdjacentHTML: [1], insertAdjacentText: [1],
 }));
@@ -281,6 +281,7 @@ function roleFor(ancestors, node, value, context) {
     return ['preserve-exactly', 'javascript-key-or-comparison'];
   }
   const { key, called, argument, field } = context;
+  if (called === 'writeFunction' && argument === 0) return ['preserve-exactly', 'scene-writer-handler'];
   const inDuelist = context.layer === 'duelist';
   const inDuelistCard = inDuelist && file.includes('/js/data/cards/');
   if (inDuelist && (ancestors.some(part =>

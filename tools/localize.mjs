@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
 
-import { assetInventory, textInventory } from './localization-inventory.mjs';
+import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { duelistSubmittedDecks, submittedCardBindings } from './duelist-submitted-cards.mjs';
@@ -91,8 +91,8 @@ const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
 const manifest = JSON.parse(file('manifest.json'));
 const sourceFiles = new Map(manifest.files.map(item => [item.path, item]));
 const pinned = new Map([
-  ['1f4cb4c60becfbce91225e03c885f6cfe1b9b760cb11e8702d782b01dffb323a', 'desktop-v14'],
-  ['86731a845c327c7372a128cc8c2b2c5d3a492359e85f04ceb7b3754bec075158', 'web-v14'],
+  ['8a87807364a35f2629fef0e21cc96185afacbb726eb660f2a72f866f4e76a2db', 'desktop-v14'],
+  ['4a54d2b67462afe0888ead5459ee12d9ee60b6016b02acfab151ad6905129af1', 'web-v14'],
 ]);
 const manifestHash = sha256(file('manifest.json'));
 const edition = pinned.get(manifestHash);
@@ -296,6 +296,16 @@ const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extracte
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
+const duelistDisplaySites = new Map();
+for (const { path } of sourceFiles.values()) {
+  if (!duelistMenuSource(path)) continue;
+  const controls = new Set();
+  duelistDisplaySites.set(path, { controls, labels: duelistMenuLiterals(path, readSource(path), controls) });
+}
+function dataOrDomControl(row) {
+  if (duelistDisplaySites.get(row.path)?.controls.has(`${row.start}:${row.end}`)) return 'duelist-dom-tag-or-class';
+  return dataControlReason(row);
+}
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
 const progressionMessages = new Map([progressionMessagesScreen, progressionRules, progressionReview, progressionReviewData].map(path =>
   [path, progressionMessageBindings(path, readSource(path))]));
@@ -329,7 +339,7 @@ const playerRows = extractedPlayerRows.filter(row => {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'scene-heart-symbol' });
     return false;
   }
-  const reason = targetControlReason(row) ?? progressionControlReason(row) ??
+  const reason = targetControlReason(row) ?? progressionControlReason(row) ?? dataOrDomControl(row) ??
     (row.path === honeycombEffects && row.reason === 'honeycomb-generated-description'
       ? descriptorControls.get(`${row.start}:${row.end}`) : undefined);
   if (reason) {
@@ -355,7 +365,7 @@ for (const row of extractedUncertainRows) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-scripted-choice-generator' });
     continue;
   }
-  const reason = targetControlReason(row) ?? progressionControlReason(row) ??
+  const reason = targetControlReason(row) ?? progressionControlReason(row) ?? dataOrDomControl(row) ??
     (row.path === duelistSubmittedDecks ? submittedCards.preserved.get(span) : undefined);
   if (reason) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason });
@@ -448,7 +458,8 @@ supported.set(logOwner.row.id, logOwner);
 const duelistMenuRows = Map.groupBy([...playerRows, ...uncertainRows].filter(row => duelistMenuSource(row.path)), row => row.path);
 for (const [path, rows] of duelistMenuRows) {
   const menuRows = new Map(rows.map(row => [`${row.start}:${row.end}`, row]));
-  for (const { start, end, text } of duelistMenuLiterals(path, readSource(path))) {
+  for (const { start, end, text } of duelistDisplaySites.get(path).labels) {
+    if (path === calendarHost && freeDuelFormats.spans.some(format => format.start <= start && end <= format.end)) continue;
     const row = menuRows.get(`${start}:${end}`);
     if (!row || overlaps(protectedByPath.get(path) ?? [], start - 1, end + 1)) {
       throw new Error(`Unexpected Duelist menu text: ${path}:${start}`);
@@ -710,7 +721,7 @@ const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-displ
 for (const { path, scope } of sourceFiles.values()) {
   if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
   const original = readSource(path);
-  if (!/\b(?:innerHTML|insertAdjacentHTML)\b/.test(original)) continue;
+  if (!/\b(?:innerHTML|insertAdjacentHTML)\b/.test(original) && !path.startsWith('scripts/misc/honeycomb/')) continue;
   const candidates = new Map();
   for (let span of path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original)) {
     if (path === cheatGuide) {

@@ -5,6 +5,7 @@ import { gatheringMarkerPrefix } from './gathering-lines.mjs';
 import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
 import { reviewedScenePieces } from './scene-prose-review.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
+import { sceneWriterArgument } from './scene-writer-display.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
 const markerPrefix = '__VNRL10N_';
@@ -24,6 +25,7 @@ const jsString = text => JSON.stringify(text).replaceAll('<', '\\u003c');
 export function scriptBindings(path, source, sceneTemplates) {
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
   const literals = new Map();
+  const writerLabels = new Map();
   const sceneQuasis = [];
   const htmlLiterals = [];
   for (const { code, start } of scripts) {
@@ -38,6 +40,9 @@ export function scriptBindings(path, source, sceneTemplates) {
       if (!isTemplate && directAssignment && parent.operator === '=' && plainFields.has(displayProperty)) {
         literals.set(start + node.start + 1, start + node.end - 1);
       }
+      if (!isTemplate && sceneWriterArgument(path, parent) === node) {
+        writerLabels.set(start + node.start + 1, start + node.end - 1);
+      }
       if (isTemplate && sceneTemplates.has(start + node.start)) {
         for (const quasi of node.quasis) sceneQuasis.push({ start: start + quasi.start, end: start + quasi.end });
       }
@@ -49,7 +54,7 @@ export function scriptBindings(path, source, sceneTemplates) {
       }
     });
   }
-  return { literals, htmlLiterals, sceneQuasis };
+  return { literals, writerLabels, htmlLiterals, sceneQuasis };
 }
 
 export function sceneHeartSymbol(row) {
@@ -101,6 +106,12 @@ export function classify(row, source, scripts, protectedRows) {
   }
   if (row.reason === 'javascript-display' && scripts?.literals.get(row.start) === row.end && !row.protectedTokens.length) {
     return { mode: 'js-literal', pieces: [{ text: row.value ?? row.raw }] };
+  }
+  if (row.reason === 'javascript-display' && scripts?.writerLabels?.get(row.start) === row.end && !row.protectedTokens.length) {
+    const text = row.value ?? row.raw;
+    if (/\p{L}/u.test(text) && !proseControlLike.test(text) && !/\bError code:/iu.test(text)) {
+      return { mode: 'scene-writer-label', pieces: [{ text }] };
+    }
   }
   if (sceneText.has(row.reason) && /\.js$/i.test(row.path)) {
     const start = source.lastIndexOf('\n', row.start - 1) + 1;
@@ -201,6 +212,11 @@ export function buildEdits(row, binding, translated, markers) {
     return [{ start: start - 1, end: end + 1, value: jsString(value) }];
   }
   if (binding.mode === 'js-literal') return [{ start: start - 1, end: end + 1, value: jsString(text) }];
+  if (binding.mode === 'scene-writer-label') {
+    const marker = `${markerPrefix}${markers.size + 1}__`;
+    markers.set(marker, escapeHtml(text));
+    return [{ start: start - 1, end: end + 1, value: jsString(marker) }];
+  }
 
   const edits = [];
   let offset = start;

@@ -48,6 +48,8 @@ The web capture downloads HTML, JavaScript and linked CSS directly from the deve
 
 Occurrence IDs are reproducible on the pinned game source. They contain relative file path and half-open UTF-16 offsets, so they are scoped to its exact version and bytes. The verifier checks each original slice and compares the complete regenerated exports byte-for-byte. A new source version needs a new export and ID reconciliation.
 
+The current extractor distinguishes the click handler and the label in `writeFunction`. Exports made before that correction carry a different manifest fingerprint. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. Use fresh export directories when retaining earlier test receipts.
+
 ## Asset and text boundaries
 
 - Syrup Town combines plain HTML, JavaScript DOM/UI strings and a scene language interpreted by `scripts/gameplay/scenewriting.js`. Main scene blocks are in `encounters.js` and the separately loaded character files. Even when two lines match in English, their source occurrences and branches are kept separately.
@@ -531,9 +533,15 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,125 | 2,490 | 44,902 |
-| Web v14 source snapshot | 24,137 | 2,492 | 44,865 |
+| Desktop v14 archive source snapshot | 24,307 | 2,340 | 39,789 |
+| Web v14 source snapshot | 24,319 | 2,342 | 39,752 |
 
-An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
+Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
+
+Each edition adds 182 bindings for literal scene-writer labels, reviewed Honeycomb markup builders, and direct Free Duel menu labels. The game displays the translated writer labels after processing the original choice and scene behavior. HTML bindings change only complete visible text or approved attributes. The shared fixture selected 954 text entries and produced 47 verified modified files per edition. The full originals produced zero modified files, including all 44 registered desktop images.
+
+The 954-entry overlay passed the same loopback HTTP playthrough on both editions. A translated train choice reached the translated scene and carried the entered name into dialogue. Saving slot 2 in the morning, advancing to evening, and loading slot 2 returned to Day 2 Morning. Continue reached the house. In Honeycomb, `Удар мечом` showed `Проверочный урон: 6.` before and after leaving the run and reloading. The web source capture used matching media from the full v14 archive for this run.
+
+An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 
 Duelist's executable English rules, unclassified text, dual-use choice keys, remaining card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.

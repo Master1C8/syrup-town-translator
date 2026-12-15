@@ -5,9 +5,10 @@ import { inlineScripts, parseScript } from './source-syntax.mjs';
 const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
-const honeycombTitle = 'scripts/misc/honeycomb/honeycomb-scene-title.js';
-const progressionScreen = 'scripts/misc/honeycomb/honeycomb-overlays-progression.js';
+const honeycombDirectory = 'scripts/misc/honeycomb/';
 export const cheatGuide = 'scripts/menus/windows.js';
+// These functions return markup to the named screen, directly or through another markup builder.
+// Only text and approved attributes inside a complete HTML element are editable.
 const reviewedBuilders = new Map([
   ['honeycomb.title.buildButtons', ['markup']],
   ['honeycomb.title.buildOptions', ['markup', 'pairMarkup', 'toolMarkup']],
@@ -20,6 +21,46 @@ const reviewedBuilders = new Map([
   ['honeycomb.progressionScreen.renderTab', ['markup']],
   ['honeycomb.progressionScreen.renderOverviewColumn', ['markup']],
 ]);
+const markupBuilders = {
+  choiceOverlay: ['render', 'renderEntry', 'renderSlots', 'renderUpgradePreview'],
+  gallery: ['render', 'renderPage', 'renderGroup', 'renderTile', 'renderVariantPicker', 'renderOutfits',
+    'renderViewer', 'renderPicturesPage', 'renderPictureViewer', 'renderMapPage', 'renderVictoryPage'],
+  victoryOverlay: ['renderParty', 'renderDiscoveries', 'renderList', 'renderGlobal', 'renderCards', 'renderRelics',
+    'itemTile', 'rowMarkup', 'renderOfferOwner'],
+  pileView: ['render'],
+  enemyMoves: ['render', 'cardMarkup', 'detailMarkup', 'moveGridMarkup'],
+  battleLogView: ['render'],
+  deckScreen: ['render', 'renderFilterChips', 'filterChip', 'renderControls', 'renderCell'],
+  eventOverlay: ['render', 'renderDialogue', 'renderChoice', 'windowOpen', 'foresightMarkup', 'outcomeMarkup',
+    'currencyColumnMarkup', 'memberOutcomeMarkup', 'gainUnknownCard', 'gainUnknownRelic', 'gainRelic'],
+  shop: ['render', 'renderBrokenSale', 'tabsMarkup', 'renderFooter', 'outfitSlotMarkup', 'renderCardSlot', 'renderRelicSlot', 'priceMarkup'],
+  partyMenu: ['render', 'cardMarkup', 'artifactStripMarkup', 'giveRowMarkup'],
+  combatScene: ['render', 'renderSide', 'renderFighter', 'renderNameplate', 'renderBrokenHearts', 'renderGolemMove',
+    'renderAbilityMenu', 'renderIntentSlot', 'renderHandBar', 'renderHandCard', 'lustPeekMarkup', 'renderPileDeck'],
+  teambuilding: ['buildRosterColumn', 'buildRosterEntry', 'buildPortraitColumn', 'buildLustEventBanner',
+    'buildDetailColumn', 'buildWornSection', 'buildTabColumn', 'buildOutfitTab', 'buildEquipmentTab',
+    'buildEquipmentControls', 'buildProgressionTab', 'buildPartyStrip', 'buildFooter'],
+  teamUpright: ['render', 'buildGallery', 'buildTabList', 'buildPanel', 'buildRoster', 'buildOutfitPanel', 'obtainableButton', 'buildCardsPanel'],
+  compendium: ['renderCards', 'renderRelics', 'renderBestiaryEntry', 'renderBestiary', 'nodeCardHead'],
+  progressionScreen: ['renderGraph', 'renderNode', 'nodeKeywordSidecar'],
+  relicWindow: ['render', 'artifactMarkup', 'equipmentMarkup', 'pieceMarkup'],
+  partyWindow: ['render', 'vitalsMarkup'],
+  cardGallery: ['markup', 'contents'],
+  saveTransfer: ['render'],
+  cardReport: ['render'],
+  tooltip: ['forecastSection', 'lustEventSection', 'lustEventLaunchMarkup', 'heading', 'cardFooter', 'keywordSidecar',
+    'shiftPanel', 'keywordPanel', 'moveCardPanel', 'topRankSection'],
+  ui: ['soundButton', 'volumeSlider', 'playSpeedSlider', 'globalExperienceTile', 'personalShareRow', 'personalExperienceChip',
+    'globalExperienceChip', 'resourceCounter', 'topBar', 'partyMenuFaces', 'topBarRelics', 'weaknessTotalsMarkup',
+    'weaknessTotalsSection', 'vitals', 'currentHealthMarkup', 'weaknessRail', 'mechanicWidget', 'statusRow', 'picker',
+    'portrait', 'cardChrome', 'card', 'cardTargetBadge', 'cardShiftBadge', 'cardAffinity', 'cardSupertypeRow', 'cardTagStrip'],
+};
+for (const [screen, methods] of Object.entries(markupBuilders)) {
+  for (const method of methods) reviewedBuilders.set(`honeycomb.${screen}.${method}`, ['markup']);
+}
+reviewedBuilders.set('honeycomb.shop.renderTab', ['outfitMarkup', 'cardMarkup', 'markup']);
+reviewedBuilders.set('honeycomb.teambuilding.buildContributedCards', ['detailed', 'markup']);
+reviewedBuilders.set('honeycomb.ui.picker', ['paneMarkup', 'markup']);
 
 export function cheatGuideControls(source) {
   const heading = "<p class='rawText'>New Cheats:<br>";
@@ -195,7 +236,7 @@ function expressionAtSink(node, ancestors, path) {
       /^(?:beforebegin|afterbegin|beforeend|afterend)$/i.test(node.arguments[0]?.value ?? '')) {
     return node.arguments[1];
   }
-  if (path !== honeycombTitle && path !== progressionScreen) return;
+  if (!path.startsWith(honeycombDirectory)) return;
   const owner = ancestors.findLastIndex(part => part.type === 'FunctionExpression' ||
     part.type === 'FunctionDeclaration' || part.type === 'ArrowFunctionExpression');
   const assignment = ancestors[owner - 1];

@@ -9,8 +9,8 @@ const uiTextArguments = new Map([['button', 0], ['el', 3], ['toast', 0], ['refus
 const isUi = node => node?.type === 'MemberExpression' && !node.computed &&
   node.object.name === 'DL' && node.property.name === 'ui';
 
-export const duelistMenuSource = path => path.startsWith(uiDirectory) &&
-  path.endsWith('.js') && !path.endsWith('/perftest.js');
+export const duelistMenuSource = path => path === 'scripts/misc/duelist/duelist-host.js' ||
+  path.startsWith(uiDirectory) && path.endsWith('.js') && !path.endsWith('/perftest.js');
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
@@ -85,7 +85,7 @@ export function* duelistUiBindings(source) {
   yield* visit(uiDictionary(source), []);
 }
 
-export function duelistMenuLiterals(path, source) {
+export function duelistMenuLiterals(path, source, controls = new Set()) {
   const tree = parseScript(source);
   const literals = [];
   const aliases = new Set();
@@ -102,13 +102,28 @@ export function duelistMenuLiterals(path, source) {
       literals.push({ start: label.start + 1, end: label.end - 1, line: label.loc.start.line, text: label.value });
     }
   }
+  function preserve(node) {
+    if (node?.type === 'Literal' && typeof node.value === 'string') controls.add(`${node.start + 1}:${node.end - 1}`);
+    if (node?.type === 'ConditionalExpression') {
+      preserve(node.consequent);
+      preserve(node.alternate);
+    }
+    if (node?.type === 'BinaryExpression' && node.operator === '+') {
+      preserve(node.left);
+      preserve(node.right);
+    }
+  }
   const usesUiAlias = path === duelistTitle || path === duelistDom || aliases.has(true) && !aliases.has(false);
   fullAncestor(tree, (node, _, parents) => {
     if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed) return;
-    if (path === duelistDom && !parents.some(parent =>
-      parent.type === 'Property' && !parent.computed && parent.key?.name === 'help')) return;
     const { object, property } = node.callee;
     if (isUi(object) || object.name === 'ui' && usesUiAlias) {
+      if (property.name === 'el') {
+        preserve(node.arguments[0]);
+        preserve(node.arguments[1]);
+      }
+      if (path === duelistDom && !parents.some(parent =>
+        parent.type === 'Property' && !parent.computed && parent.key?.name === 'help')) return;
       add(node.arguments[uiTextArguments.get(property.name)]);
     } else if (path === duelistTitle && object.name === 'window' && property.name === 'confirm') {
       add(node.arguments[0]);
