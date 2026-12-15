@@ -46,6 +46,7 @@ import { outfitTermDefinitions, previewBindings, previewRendererEdits, previewRe
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistMenuSource, duelistPhoneHelp, duelistPhoneHelpEdits,
   duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
+import { duelistVocabularyBindings, duelistVocabularyEdits, duelistVocabularyReplacement, duelistWorld } from './duelist-vocabulary.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
 import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
@@ -155,6 +156,9 @@ for (const path of sourceFiles.keys()) {
   }
 }
 const uncertainRows = [];
+const duelistUi = [...duelistUiBindings(readSource(duelistStrings))];
+const knownFormats = new Set(duelistUi.filter(({ row }) => ['known.types', 'known.attributes'].includes(row.context.key))
+  .map(({ row }) => `${row.start}:${row.end}`));
 const animationMessagesSource = animationMessageBindings(readSource(duelistAnimations));
 const animationSpans = new Map();
 for (const { row, binding } of animationMessagesSource) {
@@ -165,6 +169,11 @@ for (const { row, binding } of animationMessagesSource) {
   }
 }
 const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
+  if (row.path === duelistStrings && row.reason === 'javascript-control-or-resource' &&
+      knownFormats.has(`${row.start}:${row.end}`)) {
+    uncertainRows.push({ ...row, role: 'needs-review', reason: 'duelist-visibility-note' });
+    return false;
+  }
   if (row.path !== duelistAnimations || row.reason !== 'javascript-punctuation-or-empty' ||
       row.raw !== ': ' || !animationSpans.has(`${row.start}:${row.end}`)) return true;
   // These separators belong to reviewed toast templates, where locale grammar controls punctuation.
@@ -291,8 +300,9 @@ const rooby = roobyBindings(readSource(roobySource));
 const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
 const titleHeading = titleHeadingBinding(readSource(titleSource));
 const storyNames = storyNameBindings(readSource, characterDisplay.keys());
+const duelistVocabulary = duelistVocabularyBindings(readSource(duelistWorld));
 protectedRows.push(...diagnostic.preserved, ...diagnosticTabs.preserved, ...tutorial.preserved, ...rooby.preserved, ...eggDialogue.preserved,
-  ...titleHeading.preserved, ...storyNames.preserved);
+  ...titleHeading.preserved, ...storyNames.preserved, ...duelistVocabulary.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -458,6 +468,7 @@ for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
 for (const entry of storyNames.entries) supported.set(entry.row.id, entry);
+for (const entry of duelistVocabulary.entries) supported.set(entry.row.id, entry);
 supported.set(titleHeading.row.id, titleHeading);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
@@ -730,7 +741,7 @@ for (const { row, binding } of duelistEvents.entries) {
 }
 for (const { row, binding } of animationMessagesSource) supported.set(row.id, { row, binding });
 for (const { row, binding } of phoneHelp.entries) supported.set(row.id, { row, binding });
-for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
+for (const { row, binding } of duelistUi) {
   if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
   supported.set(row.id, { row, binding });
   uiSpans.set(`${row.start}:${row.end}`, row.id);
@@ -792,6 +803,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === diagnosticTabSource ? diagnosticTabs.aliases.get(span) : undefined) ??
     (row.path === duelistTutorialSource ? tutorial.aliases.get(span) : undefined) ??
+    (row.path === duelistWorld ? duelistVocabulary.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
     (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
     storyNames.aliases.get(`${row.path}:${span}`) ??
@@ -1038,6 +1050,7 @@ const cardRules = [];
 const triggerRules = [];
 let duelistOwnTurn;
 const duelistReminders = [];
+const duelistVocabularyLabels = [];
 const inventoryLabels = [];
 const characterLabels = [];
 const storyNameLabels = [];
@@ -1274,6 +1287,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     validateTextParts(row, binding, translated);
     const replacement = reminderReplacement(row, binding, translated);
     if (replacement) duelistReminders.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'duelist-vocabulary') {
+    validateTextParts(row, binding, translated);
+    const replacement = duelistVocabularyReplacement(row, binding, translated[0]);
+    if (replacement) duelistVocabularyLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'inventory-display') {
@@ -1536,11 +1555,16 @@ if (generatedLabels) {
     addRendererEdits(duelistText, generatedRuleEdits(row, binding, [binding.pieces[0].text], true));
   }
 }
-if (duelistReminders.length || generatedLabels) {
+if (duelistReminders.length || generatedLabels || duelistVocabularyLabels.length) {
   const hooks = reminderRendererEdits(readSource(duelistCardView), readSource(duelistCreatorView),
     duelistReminders, duelistReminderBindings, triggerRules);
   addRendererEdits(duelistCardView, hooks.card);
   addRendererEdits(duelistCreatorView, hooks.creator);
+}
+if (duelistVocabularyLabels.length) {
+  for (const [path, edits] of duelistVocabularyEdits(readSource, duelistVocabularyLabels, locale)) {
+    addRendererEdits(path, edits);
+  }
 }
 if (inventoryLabels.length) {
   for (const [path, edits] of inventoryRendererEdits(readSource, inventoryLabels)) addRendererEdits(path, edits);
@@ -1661,6 +1685,7 @@ const receipt = {
   ...((generatedTriggerForms.size || duelistOwnTurn !== undefined) &&
     { cardDisplayTriggerForms: generatedTriggerForms.size + Number(duelistOwnTurn !== undefined) }),
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
+  ...(duelistVocabularyLabels.length && { cardDisplayVocabulary: duelistVocabularyLabels.length }),
   ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
   ...(characterLabels.length && { characterLabels: characterLabels.length }),
   ...(navigationLabels.length && { navigationLabels: navigationLabels.length }),

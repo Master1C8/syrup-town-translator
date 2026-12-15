@@ -14,7 +14,7 @@ export const duelistMenuSource = path => path === 'scripts/misc/duelist/duelist-
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
-const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged']);
+const displayGroups = new Set(['log', 'facesCompare', 'helpPhone', 'decks', 'clashTags', 'handChanged', 'terrainBox', 'known']);
 const reviewedMenuGroups = new Set(['title', 'mods', 'volume', 'difficulty', 'controls', 'pick', 'choice', 'help']);
 const reviewedMenuLabels = new Set(['theirTurnChoices', 'theirTurnChoicesTip']);
 const deckSaveStrings = new Set(['starter', 'creatorFolder', 'deckName', 'folderName', 'copyName']);
@@ -60,6 +60,7 @@ export function* duelistUiBindings(source) {
         if (!path.length && !displayGroups.has(key) && !displayLabels.has(key) &&
             !reviewedMenuGroups.has(key) && !reviewedMenuLabels.has(key)) continue;
         if (path.length === 1 && path[0] === 'decks' && deckSaveStrings.has(key)) continue;
+        if (path.length === 1 && path[0] === 'known' && (key === 'paid' || key === 'hideCosts')) continue;
         // turnsLeft uses an English plural suffix and needs a locale-aware renderer.
         if (path.length === 1 && path[0] === 'countdown' && key !== 'card') continue;
         yield* visit(property.value, [...path, key]);
@@ -74,11 +75,12 @@ export function* duelistUiBindings(source) {
       if (ids.has(id)) throw new Error(`Duplicate Duelist UI key: ${id}`);
       ids.add(id);
       const reviewedMenu = reviewedMenuGroups.has(path[0]) || reviewedMenuLabels.has(path[0]);
+      const plain = reviewedMenu || path[0] === 'known' || path[0] === 'terrainBox';
       yield {
         row: { id, path: duelistStrings, start: value.start + 1, end: value.end - 1,
           line: value.loc.start.line, reason: 'duelist-ui-message', context: { key } },
         binding: { mode: 'js-message', pieces: [{ text: value.value }], placeholders: messageSlots(value.value),
-          ...(reviewedMenu && { plain: true }) },
+          ...(plain && { plain: true }) },
       };
     }
   }
