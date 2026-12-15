@@ -6,9 +6,9 @@ import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
 import { reviewedScenePieces } from './scene-prose-review.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 import { sceneWriterArgument } from './scene-writer-display.mjs';
+import { addSceneMarker, sceneMarkerPattern, sceneMarkerPrefix } from './scene-markers.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
-const markerPrefix = '__VNRL10N_';
 const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 'calendar-choice']);
 const plainFields = new Set(['textContent', 'innerText']);
 const htmlAttributes = /^(alt|title|aria-label|aria-description|placeholder)\s*=/i;
@@ -161,7 +161,7 @@ export function validateTextParts(row, binding, translated) {
   }
   if (translated.length !== editable.length ||
       translated.some(text => typeof text !== 'string' || !text.trim() ||
-        /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(text) || text.includes(markerPrefix) ||
+        /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(text) || text.includes(sceneMarkerPrefix) ||
         !text.isWellFormed())) throw new Error(`Invalid translated text parts for ${row.id}`);
   return editable;
 }
@@ -213,8 +213,7 @@ export function buildEdits(row, binding, translated, markers) {
   }
   if (binding.mode === 'js-literal') return [{ start: start - 1, end: end + 1, value: jsString(text) }];
   if (binding.mode === 'scene-writer-label') {
-    const marker = `${markerPrefix}${markers.size + 1}__`;
-    markers.set(marker, escapeHtml(text));
+    const marker = addSceneMarker(markers, escapeHtml(text));
     return [{ start: start - 1, end: end + 1, value: jsString(marker) }];
   }
 
@@ -226,10 +225,9 @@ export function buildEdits(row, binding, translated, markers) {
     if (piece.text?.trim()) {
       const target = translated[index++];
       if (target !== original) {
-        const marker = `${markerPrefix}${markers.size + 1}__`;
         const leading = original.match(/^\s*/u)[0];
         const trailing = original.match(/\s*$/u)[0];
-        markers.set(marker, binding.mode === 'scene-plain' ? target.trim() : escapeHtml(target.trim()));
+        const marker = addSceneMarker(markers, binding.mode === 'scene-plain' ? target.trim() : escapeHtml(target.trim()));
         edits.push({ start: offset, end: offset + original.length, value: leading + marker + trailing });
       }
     }
@@ -243,13 +241,13 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map(), dig
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
   if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
-      last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix) ||
+      last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(sceneMarkerPrefix) ||
       source.includes(gatheringMarkerPrefix) || source.includes('__VND__') || source.includes(dynamicSceneMarkerPrefix)) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const dictionary = jsString(Object.fromEntries(markers));
   const dictionaries = [`const vnRevivalLines = ${dictionary};`];
-  const patterns = ['__VNRL10N_[0-9]+__'];
+  const patterns = [sceneMarkerPattern.source];
   const branches = [];
   if (gatheringMarkers.size) {
     dictionaries.push(`const vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};`);

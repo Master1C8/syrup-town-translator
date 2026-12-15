@@ -46,7 +46,7 @@ test('Grotto titles preserve the event rules, original title expression and room
   context.grottoScene({ events: [{ ...events[0], index: 'other' }] }, 0, false);
   assert.deepEqual(calls, [
     ['player', 'Salle', 2, 4],
-    ['t __VNRL10N_1__...', 't Épreuve &amp; &#63;flag...'],
+    ['t __VN10N_1__...', 't Épreuve &amp; &#63;flag...'],
     ['t Player override...', 't Player override...'],
     ['t Trial 0...', 't Trial 0...'],
   ]);

@@ -2,6 +2,7 @@ import { simple } from 'acorn-walk';
 import { staticText } from './honeycomb-authored.mjs';
 import { inventoryReplacement } from './inventory-display.mjs';
 import { parseScript } from './source-syntax.mjs';
+import { addSceneMarker } from './scene-markers.mjs';
 
 export const grottoSource = 'scripts/misc/test.js';
 export const grottoEventSource = 'scripts/gameplay/encounters.js';
@@ -69,8 +70,7 @@ export function grottoBindings(source, eventSource) {
 export function grottoReplacement(row, binding, translated, markers) {
   const label = inventoryReplacement(row, binding, translated);
   if (!label) return;
-  const marker = '__VNRL10N_' + (markers.size + 1) + '__';
-  markers.set(marker, label[1].html);
+  const marker = addSceneMarker(markers, label[1].html);
   return [JSON.stringify(binding.key), 't ' + marker + '...'];
 }
 

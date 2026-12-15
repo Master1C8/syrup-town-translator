@@ -42,7 +42,7 @@ test('scene substitutions preserve branches and tags until final renderer expans
   const markers = new Map();
   const target = ['مرحبا 123', ' ${a}; <b> '];
   const result = replace(source, buildEdits(item, binding, target, markers));
-  assert.equal(result, 'writeHTML(`\n?flag a; player __VNRL10N_1__<br>__VNRL10N_2__\nbutton Next; go()\n`);');
+  assert.equal(result, 'writeHTML(`\n?flag a; player __VN10N_1__<br>__VN10N_2__\nbutton Next; go()\n`);');
   assert.deepEqual([...markers.values()], ['مرحبا 123', '${a}; &lt;b&gt;']);
   assert.equal(overlaps(protectedRanges, protectedRanges[0].start, item.end), true);
   assert.equal(classify(item, source, bindings, [...protectedRanges, { start: item.start, end: item.end }]), undefined);
@@ -73,10 +73,34 @@ test('scene writer labels expand only after the original action has been passed 
   const markers = new Map();
   const edits = buildEdits(label, binding, ['Home & <b>'], markers);
   const patched = replace(source, edits);
-  assert.equal(patched, `writeFunction("changeLocation('playerHouse')", "__VNRL10N_1__");`);
+  assert.equal(patched, `writeFunction("changeLocation('playerHouse')", "__VN10N_1__");`);
   const renderer = 'function replaceCodenames(text) { return text; }';
   const expand = runInNewContext(replace(renderer, rendererEdits(renderer, markers)) + '\nreplaceCodenames');
-  assert.equal(expand('__VNRL10N_1__'), 'Home &amp; &lt;b&gt;');
+  assert.equal(expand('__VN10N_1__'), 'Home &amp; &lt;b&gt;');
+});
+
+test('scene markers survive the stock uWu filter before translated text expands', () => {
+  const path = 'scripts/gameplay/locations.js';
+  const source = 'writeText("Go back.");';
+  const label = row(path, source, 'Go back.', 'javascript-display');
+  const binding = classify(label, source, scriptBindings(path, source, new Set()), []);
+  const markers = new Map();
+  const [edit] = buildEdits(label, binding, ['Вернись.'], markers);
+  const token = JSON.parse(edit.value);
+  const renderer = `function replaceCodenames(text) {
+    if (uwu) {
+      for (let pass = 0; pass < 30; pass++) {
+        text = text.replace('l', 'w').replace('r', 'w').replace('L', 'W').replace('R', 'W');
+      }
+      text += ' OwO';
+    }
+    return text;
+  }`;
+  const settings = { uwu: true };
+  const display = runInNewContext(replace(renderer, rendererEdits(renderer, markers)) + '\nreplaceCodenames', settings);
+  assert.equal(display('Leave ' + token), 'Weave Вернись. OwO');
+  settings.uwu = false;
+  assert.equal(display('Leave ' + token), 'Leave Вернись.');
 });
 
 test('reviewed mechanic fields retain identifiers while ordinary display values remain eligible', () => {
@@ -100,13 +124,13 @@ test('dual speech keeps speaker, portrait, color and emotion directives and expa
   assert.deepEqual(binding.pieces, [{ text: raw.slice(0, -2) }, { fixed: '<3' }, { text: '' }]);
   const markers = new Map();
   const patched = replace(source, buildEdits(item, binding, ['اختبار & <b>'], markers));
-  assert.equal(patched, 'writeHTML(`\n' + prefix + '__VNRL10N_1__ <3\nplayer <3<3\n`);');
+  assert.equal(patched, 'writeHTML(`\n' + prefix + '__VN10N_1__ <3\nplayer <3<3\n`);');
   assert.equal(sceneHeartSymbol(row(path, source, '<3<3', 'scene-dialogue')), true);
   assert.equal(sceneHeartSymbol({ reason: 'scene-dialogue', raw: '... <3',
     protectedTokens: [{ offset: 4, value: '<3' }] }), false);
   const renderer = 'function replaceCodenames(text) { text = text.replaceAll("<3", "❤"); return text; }';
   const display = runInNewContext(replace(renderer, rendererEdits(renderer, markers)) + '\nreplaceCodenames');
-  assert.equal(display('__VNRL10N_1__ <3'), 'اختبار &amp; &lt;b&gt; ❤');
+  assert.equal(display('__VN10N_1__ <3'), 'اختبار &amp; &lt;b&gt; ❤');
 });
 
 test('reviewed prose still excludes inline scene directives and retains HTML entities outside markers', () => {
@@ -143,8 +167,8 @@ test('reviewed scene fragments retain imported metadata and tutorial command syn
     ...buildEdits(tutorial, tutorialBinding, ['مثال', 'النص'], markers),
   ];
   assert.equal(replace(source, edits),
-    'writeHTML(`\nt __VNRL10N_1__ ${storageArray.modName}\nt __VNRL10N_2__<br>sp foxf; emotion sparkle; __VNRL10N_3__\n`);');
-  assert.equal(markers.get('__VNRL10N_1__'), 'Название &amp;');
+    'writeHTML(`\nt __VN10N_1__ ${storageArray.modName}\nt __VN10N_2__<br>sp foxf; emotion sparkle; __VN10N_3__\n`);');
+  assert.equal(markers.get('__VN10N_1__'), 'Название &amp;');
 });
 
 test('a literal section heading retains the special scene command and its style', () => {
@@ -155,7 +179,7 @@ test('a literal section heading retains the special scene command and its style'
   const binding = classify(item, source, sourceBindings, []);
   const markers = new Map();
   const edits = buildEdits(item, binding, ['A heading', 'A subtitle'], markers);
-  assert.equal(replace(source, edits), 'writeHTML(`\nspecial __VNRL10N_1__<br>__VNRL10N_2__\n`);');
+  assert.equal(replace(source, edits), 'writeHTML(`\nspecial __VN10N_1__<br>__VN10N_2__\n`);');
   assert.deepEqual([...markers.values()], ['A heading', 'A subtitle']);
 });
 
@@ -231,7 +255,7 @@ test('explicit calendar choices use plain text and keep block keys', () => {
   const markers = new Map();
   const edits = [first, second].flatMap((item, index) =>
     buildEdits(item, bindings[index], ['<test> & | ;'], markers));
-  assert.equal(replace(source, edits), 'nnn2026Day(7, {}, `\nchoice __VNRL10N_1__ > blockA | __VNRL10N_2__ > blockB | L3\n`);');
+  assert.equal(replace(source, edits), 'nnn2026Day(7, {}, `\nchoice __VN10N_1__ > blockA | __VN10N_2__ > blockB | L3\n`);');
   assert.deepEqual([...markers.values()], ['<test> & | ;', '<test> & | ;']);
 });
 

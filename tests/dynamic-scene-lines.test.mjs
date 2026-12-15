@@ -42,7 +42,7 @@ test('dynamic scene formatter preserves original operands, command, line breaks 
   const translated = splice(scene, edits);
   for (const { raw } of preserved) assert.ok(translated.includes(raw));
   const renderer = 'function replaceCodenames(text) { return text; }';
-  const regular = new Map([['__VNRL10N_1__', 'Обычный']]);
+  const regular = new Map([['__VN10N_1__', 'Обычный']]);
   const gathering = new Map([['1', 'Привет, {character}']]);
   const patchedRenderer = splice(renderer, rendererEdits(renderer, regular, gathering, true, markers));
   const reads = [];
@@ -61,7 +61,7 @@ test('dynamic scene formatter preserves original operands, command, line breaks 
   runInNewContext(patchedRenderer + '\n' + translated + '\n' +
     'summary({ get customItems() { return readItems; }, get customLocations() { return readLocations; } });', context);
   assert.deepEqual(reads, ['items', 'locations']);
-  assert.equal(context.replaceCodenames('__VNRL10N_1__ __VNG_1A__Торн__VNG_1Z__ __VND__'), 'Обычный Привет, Торн Сундук');
+  assert.equal(context.replaceCodenames('__VN10N_1__ __VNG_1A__Торн__VNG_1Z__ __VND__'), 'Обычный Привет, Торн Сундук');
   assert.equal(context.replaceCodenames('__VNDS_1A__7__VNDS_1Z__'), '__VNDS_1A__7__VNDS_1Z__');
 });
 

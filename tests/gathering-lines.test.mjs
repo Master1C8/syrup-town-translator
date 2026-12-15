@@ -39,7 +39,7 @@ test('gathering narration moves the resolved name while preserving its codename 
     text = text.replace(/[lrLR]/g, 'w');
     return text;
   }`;
-  const originals = new Map([['__VNRL10N_1__', 'Отдельный маркер']]);
+  const originals = new Map([['__VN10N_1__', 'Отдельный маркер']]);
   const renderer = splice(interpreter, rendererEdits(interpreter, originals, markers));
   const output = [];
   const context = { writeHTML: text => output.push(text) };
@@ -52,6 +52,6 @@ test('gathering narration moves the resolved name while preserving its codename 
   assert.equal(context.replaceCodenames('__VNG_1A__unknownF__VNG_1Z__'), 'Найдены &lt;вещи&gt; с помощью unknownF &amp; друзей.');
   const normal = splice('function replaceCodenames(text) { return text; }',
     rendererEdits('function replaceCodenames(text) { return text; }', originals, markers));
-  assert.equal(runInNewContext(normal + '\nreplaceCodenames("__VNRL10N_1__ __VNG_1A__Анжелика__VNG_1Z__");'),
+  assert.equal(runInNewContext(normal + '\nreplaceCodenames("__VN10N_1__ __VNG_1A__Анжелика__VNG_1Z__");'),
     'Отдельный маркер Найдены &lt;вещи&gt; с помощью Анжелика &amp; друзей.');
 });

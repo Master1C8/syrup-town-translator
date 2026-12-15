@@ -4,6 +4,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathS
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
+import { sceneMarkerPattern } from './scene-markers.mjs';
 
 import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
@@ -1403,7 +1404,7 @@ const output = new Map();
 const transforms = new Map();
 for (const [path, edits] of editsByPath) {
   const original = readSource(path);
-  if (/__VNRL10N_[0-9]+__/.test(original)) throw new Error(`Marker collision: ${path}`);
+  if (sceneMarkerPattern.test(original)) throw new Error(`Marker collision: ${path}`);
   const { result, reverse } = spliceSource(original, edits);
   if (spliceSource(result, reverse).result !== original) throw new Error(`Source round trip differs: ${path}`);
   validateSyntax(path, result);

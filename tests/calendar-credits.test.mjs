@@ -22,7 +22,7 @@ test('calendar credits preserve attribution, markup and formatting delimiters', 
     const edits = buildEdits(row, binding, translate, markers);
     const applied = edits.toReversed().reduce(
       (source, { start, end, value }) => source.slice(0, start) + value + source.slice(end), row.raw,
-    ).replace(/__VNRL10N_\d+__/g, token => markers.get(token));
+    ).replace(/__VN10N_\d+__/g, token => markers.get(token));
     if (row.id === '0') assert.equal(applied, '# A & B 2026');
     if (row.id === '2') assert.equal(applied, '<i>New</i> team | Noodle Jacuzzi (credit &amp; role)');
     if (row.id === '4') assert.equal(applied, 'End &amp; bye');
