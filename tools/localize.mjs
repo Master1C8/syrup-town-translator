@@ -28,6 +28,7 @@ import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitio
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
+import { calendarDeleteEdits, calendarMenuSpans } from './calendar-menu.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -157,6 +158,12 @@ protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
 const playerRows = extractedPlayerRows.filter(row => {
   if (speakerLabels.preservedRows.has(row.id) || calendarCredits.fixedRows.has(row.id)) return false;
+  if (row.reason === 'calendar-choice' && row.context.called === 'nnn2026Day' &&
+      row.protectedTokens.length === 1 && row.protectedTokens[0].offset === 0 &&
+      row.protectedTokens[0].value === row.raw && /^[a-z]+F$/.test(row.raw)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'calendar-character-choice-substitution' });
+    return false;
+  }
   if (row.path !== cheatGuide || !legacyRelease.versionCalls.has(`${row.start}:${row.end}`)) return true;
   protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'release-history-version-key' });
   return false;
@@ -228,6 +235,18 @@ const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&
 if (!creditHintRow) throw new Error('Missing calendar credits hint in the extraction');
 supported.set(creditHintRow.id, { row: creditHintRow,
   binding: { mode: 'js-literal', pieces: [{ text: creditHintRow.raw }] } });
+const calendarDeleteIds = new Set();
+const hostText = new Map([...playerRows, ...uncertainRows].filter(row => row.path === calendarHost)
+  .map(row => [`${row.start}:${row.end}`, row]));
+for (const { start, end, original, deleteLabel } of calendarMenuSpans(readSource(calendarHost))) {
+  const row = hostText.get(`${start}:${end}`);
+  if (!row) throw new Error(`Missing Free Duel display occurrence: ${calendarHost}:${start}`);
+  if (overlaps(protectedByPath.get(calendarHost) ?? [], start - 1, end + 1)) {
+    throw new Error(`Free Duel display occurrence overlaps protected content: ${row.id}`);
+  }
+  supported.set(row.id, { row, binding: { mode: 'js-literal', pieces: [{ text: original }] } });
+  if (deleteLabel) calendarDeleteIds.add(row.id);
+}
 const scrapbookMenuSpans = new Map();
 for (const { row, binding } of scrapbookMenuBindings(readSource)) {
   supported.set(row.id, { row, binding });
@@ -476,6 +495,7 @@ if (images.length) {
 }
 
 const markers = new Map();
+let localizedDeckDeletion = false;
 const cardNames = new Map();
 const cardRules = [];
 const triggerRules = [];
@@ -597,6 +617,7 @@ for (const [id, { row, binding }] of supported) {
     if (edits.length) honeycombDescriptions++;
   } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
+  if (calendarDeleteIds.has(row.id)) localizedDeckDeletion = true;
   const changes = editsByPath.get(row.path) ?? [];
   for (const edit of edits) {
     if (overlaps(protectedByPath.get(row.path) ?? [], edit.start, edit.end)) {
@@ -683,6 +704,9 @@ if (changelogLabels.length) {
 }
 if (alternateSpeakerLabels.length) {
   addRendererEdits(sceneRenderer, speakerLabelEdits(readSource(sceneRenderer), alternateSpeakerLabels));
+}
+if (localizedDeckDeletion) {
+  addRendererEdits(calendarHost, calendarDeleteEdits(readSource(calendarHost)));
 }
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
