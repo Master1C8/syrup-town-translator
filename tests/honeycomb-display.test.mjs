@@ -143,6 +143,41 @@ test('generated descriptions reject lost, repeated or interpolated control token
   assert.deepEqual(descriptionEdits(candidate.row, candidate.binding, 'Hit {arg1}.'), []);
 });
 
+test('a Honeycomb branch recipe uses the computed selector once and preserves the stock return', () => {
+  const effects = `
+honeycomb.effectArray = [{ index: "maxHealth", describe: function (entry) {
+  return "Gain " + entry.amount() + " maximum health" + (entry.permanent() ? " for the rest of the run." : ".");
+}}];`;
+  const cards = `
+honeycomb.describeEffectArray = entry => honeycomb.effectArray[0].describe(entry);
+honeycomb.cardText = function (resolved) {
+  var generated = honeycomb.describeEffectArray(resolved);
+  return generated;
+};
+honeycomb.cardTextMarkup = function (resolved, live) {
+  var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
+  return markup;
+};`;
+  const [descriptor] = honeycombDescriptionBindings(effects);
+  const hooks = descriptionRendererEdits(effects, cards);
+  const variant = [[1, ' for the rest of the run.', 'Throughout the run, maximum health increases by {arg1}.']];
+  for (const generic of [descriptor.binding.pieces[0].text, '{arg1} HP{arg2}']) {
+    const honeycomb = { escapeText: value => value };
+    const edits = descriptionEdits(descriptor.row, descriptor.binding, generic, variant);
+    runInNewContext(insert(effects, [...hooks.effects, ...edits]) + insert(cards, hooks.cards), { honeycomb });
+    const reads = [];
+    const input = permanent => ({
+      amount: () => (reads.push('amount'), 4),
+      permanent: () => (reads.push('permanent'), permanent),
+    });
+    assert.equal(honeycomb.cardText(input(true)), 'Gain 4 maximum health for the rest of the run.');
+    assert.equal(honeycomb.cardTextMarkup(input(true)), 'Throughout the run, maximum health increases by 4.');
+    assert.equal(honeycomb.cardTextMarkup(input(false)),
+      generic === descriptor.binding.pieces[0].text ? 'Gain 4 maximum health.' : '4 HP.');
+    assert.deepEqual(reads, Array.from({ length: 3 }, () => ['amount', 'permanent']).flat());
+  }
+});
+
 test('display substitution resolves repeated phrases only when exact counts and replacements agree', () => {
   const first = { english: 'Draw 2.', localized: 'Probe 2.' };
   const second = { english: 'Heal 1.', localized: 'Probe 1.' };

@@ -25,6 +25,7 @@ import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleRep
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
+import { honeycombVariantBindings, honeycombVariantReplacement } from './honeycomb-variants.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -497,6 +498,11 @@ for (const { row, binding } of [
   if (row.path !== honeycombEffects) honeycombTextSpans.set(row.path, spans);
 }
 const keywords = authoredKeywordNames(readSource(honeycombCards));
+const honeycombVariants = honeycombVariantBindings(supported);
+for (const entry of honeycombVariants) {
+  supported.set(entry.row.id, entry);
+  for (const { start, end } of entry.binding.staticSpans) honeycombSpans.set(`${start}:${end}`, entry.row.id);
+}
 const authoredCodes = new Set();
 for (const path of authoredTables.keys()) {
   const spans = new Map();
@@ -796,9 +802,22 @@ const honeycombStatusMessages = [];
 const honeycombForecastLabels = [];
 const honeycombIntentLabels = [];
 const localizedModNotices = [];
+const localizedHoneycombVariants = new Map();
+for (const { row, binding } of honeycombVariants) {
+  const translated = targets.get(row.id);
+  if (!translated) continue;
+  validateTextParts(row, binding, translated);
+  const replacement = honeycombVariantReplacement(row, binding, translated[0]);
+  if (replacement) {
+    const variants = localizedHoneycombVariants.get(binding.parent) ?? [];
+    variants.push(replacement);
+    localizedHoneycombVariants.set(binding.parent, variants);
+  }
+}
 for (const [id, { row, binding }] of supported) {
-  if (!targets.has(id)) continue;
-  const translated = targets.get(id);
+  const variants = localizedHoneycombVariants.get(id);
+  if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
+  const translated = targets.get(id) ?? [binding.pieces[0].text];
   if (binding.mode === 'mod-notice') {
     validateTextParts(row, binding, translated);
     const replacement = modNoticeReplacement(row, binding, translated);
@@ -1030,7 +1049,7 @@ for (const [id, { row, binding }] of supported) {
     }
   } else if (binding.mode === 'honeycomb-effect-display') {
     validateTextParts(row, binding, translated);
-    edits = descriptionEdits(row, binding, translated[0]);
+    edits = descriptionEdits(row, binding, translated[0], variants);
     if (edits.length) {
       if (row.context.value) honeycombValues++;
       else if (row.context.subject) honeycombSubjects++;

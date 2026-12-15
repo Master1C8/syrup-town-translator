@@ -342,6 +342,10 @@ The stock `cardShowsDigit` combat check and `cardKeywordArray` tooltip discovery
 
 Synthetic packs covered all 167 message branches on both editions. The builder verified exact protected spans and reproduced output bytes. A separate mock exercised branch selection, operand order, arithmetic and display-only replacement, including a hand-authored note with the same wording. Other subject and keyword vocabulary remains open. Live number styling and keyword highlights still require in-game comparison.
 
+Twenty-six `:variant:` entries give translators a complete sentence for each of 13 embedded branch pairs. They cover wording such as front or back rank, summon side, run-long health changes, and whether a summoned card has Exhaust. The selected branch supplies the wording formerly represented by one operand. Use each placeholder listed for the variant exactly once. A selected variant overrides the generic message for that branch, and branches without a selected variant keep the generic translation or original wording.
+
+Both editions verified the 26-entry variant pack and the combined 8,655-entry pack, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A wrong operand and a stale catalog were rejected before output. The focused audit compared the executable Honeycomb resolver and predicate functions byte for byte. In-game display remains unverified.
+
 ### Honeycomb value and target wording
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.

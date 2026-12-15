@@ -195,8 +195,11 @@ export function vnrHcCapture(values, index, value) {
   return value;
 }
 
-export function vnrHcDescribe(recipe, english, values, frames, stock) {
+export function vnrHcDescribe(recipe, english, values, frames, stock, variants = []) {
   if (frames && values?.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
+    const selected = variants.find(([index, original]) => values[index] === original);
+    const format = selected?.[2] ?? recipe;
+    if (format === null) return english;
     const operands = values.map(String);
     if (frames.phrase && frames.length && stock !== undefined) {
       const spans = [];
@@ -217,28 +220,34 @@ export function vnrHcDescribe(recipe, english, values, frames, stock) {
       }
       frames.length = 0;
     }
-    const localized = recipe.replace(/\{arg([0-9]+)\}/g, (_, index) => operands[Number(index) - 1]);
+    const localized = format.replace(/\{arg([0-9]+)\}/g, (_, index) => operands[Number(index) - 1]);
     frames.push({ english, localized });
   }
   return english;
 }
 
-export function descriptionEdits(row, binding, translated) {
-  if (translated === binding.pieces[0].text) return [];
+export function validateDescriptionPlaceholders(row, binding, translated) {
   const matches = translated.match(/\{arg[0-9]+\}/g) ?? [];
   if (JSON.stringify([...matches].sort()) !== JSON.stringify([...binding.placeholders].sort()) ||
       /[{}⟨⟩]/u.test(translated.replace(/\{arg[0-9]+\}/g, ''))) {
     throw new Error(`Changed Honeycomb format placeholders or injected markup: ${row.id}`);
   }
-  const expression = JSON.stringify(translated).replaceAll('<', '\\u003c');
+}
+
+export function descriptionEdits(row, binding, translated, variants = []) {
+  const changed = translated !== binding.pieces[0].text;
+  if (!changed && !variants.length) return [];
+  if (changed) validateDescriptionPlaceholders(row, binding, translated);
+  const expression = JSON.stringify(changed ? translated : null).replaceAll('<', '\\u003c');
   const stock = JSON.stringify(binding.pieces[0].text).replaceAll('<', '\\u003c');
+  const alternatives = variants.length ? ', ' + JSON.stringify(variants).replaceAll('<', '\\u003c') : '';
   const edits = [{ start: row.start, end: row.start, value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
   for (const [index, { start, end }] of binding.operands.entries()) {
     edits.push({ start, end: start, value: `vnrHcCapture(vnrHcValues, ${index}, (` });
     edits.push({ start: end, end, value: '))' });
   }
   edits.push({ start: row.end, end: row.end,
-    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames, ${stock}); })()` });
+    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames, ${stock}${alternatives}); })()` });
   return edits;
 }
 
