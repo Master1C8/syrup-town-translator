@@ -3,6 +3,7 @@ import { full } from 'acorn-walk';
 import { parseScript } from './source-syntax.mjs';
 import { staticText } from './honeycomb-authored.mjs';
 import { definitions } from './honeycomb-grouped.mjs';
+import { definitionLabelEdits, definitionLabelTables } from './honeycomb-definition-labels.mjs';
 
 const directory = 'scripts/misc/honeycomb';
 const optionResult = '"Choose " + (countWord == null ? entry.pickCount : countWord) + ": " + pieceArray.join(", or ") + "."';
@@ -16,8 +17,9 @@ export const previewSources = [
   [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
   [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
-  [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray', 'effectOptions']],
-  [`${directory}/honeycomb-content-cards.js`, ['keywordArray', 'effectOptions']],
+  [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray', 'relicRarityArray', 'effectOptions']],
+  [`${directory}/honeycomb-content-cards.js`, ['keywordArray', 'cardTypeArray', 'cardTagArray', 'effectOptions']],
+  [`${directory}/honeycomb-state.js`, ['resourceArray']],
   [`${directory}/honeycomb-choices.js`, ['effectOptionFormat']],
 ];
 
@@ -232,6 +234,9 @@ export function previewBindings(path, source, tables, outfitTerms) {
         addRestResult(entry, index);
       } else if (table === 'tooltipTextArray') {
         add(get(entry, 'text'), ['tooltip', index], { key: index });
+      } else if (definitionLabelTables.has(table)) {
+        const { kind, fields } = definitionLabelTables.get(table);
+        for (const field of fields) add(get(entry, field), [kind, index, field], { table, key: index, field });
       } else if (descriptionKinds.has(table)) {
         const kind = descriptionKinds.get(table);
         add(get(entry, 'description'), [kind, index], { kind, key: index, field: 'description' });
@@ -434,6 +439,7 @@ export function previewRendererEdits(readSource, kinds, generated) {
   if (kinds.has('effect-option') || kinds.has('effect-option-format')) addEffectOptionEdits(wrap, kinds);
   if (kinds.has('outfit-name')) addOutfitNameEdits(wrap);
   if (kinds.has('outfit-description')) addOutfitDescriptionEdits(wrap);
+  definitionLabelEdits(wrap, kinds);
   function speech(value, prefix, expected = 1) {
     wrap(runtimeFiles.map, `honeycomb.eventOverlay.say(${value})`, value, prefix, expected);
   }

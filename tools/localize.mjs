@@ -1233,7 +1233,8 @@ const localizedEntities = previewKinds.has('entity-name');
 const optionLists = previewKinds.has('effect-option') || previewKinds.has('effect-option-format');
 const localizedHolders = localizedEntities || previewKinds.has('holder-word');
 const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombFragments || honeycombLists.length || honeycombUnits.length ||
-  localizedConditions || localizedTargets || localizedStatusNames || localizedEntities || previewKinds.has('encounter-name') || optionLists);
+  localizedConditions || localizedTargets || localizedStatusNames || localizedEntities || optionLists ||
+  ['encounter-name', 'card-type-name', 'resource-name'].some(kind => previewKinds.has(kind)));
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0 || localizedHolders;
 if (patchCards || honeycombPreviews.length) {

@@ -10,10 +10,13 @@ const honeycombDataKeys = new Map([
   ['of', 'honeycomb-effect-subject'], ['targetOverride', 'honeycomb-effect-target-key'],
   ['operation', 'honeycomb-effect-operation'], ['replacement', 'honeycomb-saved-card-migration-key'],
 ]);
+const honeycombDesignTables = new Set(['archetypeArray', 'cardUpgradeKindArray', 'cardKindArray']);
 
 export function dataControlReason(row) {
-  const { key, layer } = row.context;
+  const { field, key, layer } = row.context;
   if (layer === 'honeycomb' && /^scripts\/misc\/honeycomb\/honeycomb-content-[a-z-]+\.js$/u.test(row.path)) {
+    if (row.path.endsWith('/honeycomb-content-cards.js') && honeycombDesignTables.has(field) &&
+        (key === 'name' || key === 'description')) return 'honeycomb-design-table-metadata';
     if (key === 'layout' && /^(?:horizontal|vertical)$/u.test(row.raw)) return 'honeycomb-card-art-orientation';
     if (/^[a-zA-Z][\w-]*$/u.test(row.raw)) return honeycombDataKeys.get(key);
   }

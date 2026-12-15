@@ -506,6 +506,10 @@ The outfit descriptions expose each stock hover link as a `{termN}` placeholder.
 
 Both v14 editions verified the combined 772-entry synthetic overlay byte for byte. Full-catalog no-op packs yielded zero changed files. The desktop game served over loopback HTTP displayed `QA Default` with three translated outfit bullets. After the campfire and a treasure node, the enemy sheet showed `QA Loose Spores` over two Sporeling enemies. Option lists and linked outfit descriptions also have focused automated tests.
 
+The shared vocabulary adds 26 entries for card types and tags, relic rarity labels, and resources. Card ribbons and deck filters read the same type alias, and card text measures the visible type label for its line-fit estimate. Generated descriptions resolve type and resource aliases after the canonical names are selected. The stock type and tag keys continue to drive deck filtering. Static renderer probes checked original filter IDs and counts and both singular and plural resource labels. The 980-entry overlay reproduced byte for byte on both editions. Full originals again yielded zero changed files.
+
+The inventories protect 72 design-table entries across `archetypeArray`, `cardUpgradeKindArray` and `cardKindArray`. Outfit weighting uses archetype keys, and the outfit descriptions supply their player-facing copy. The warning code validates upgrade kind IDs. The two stock card-kind consumers read the offerable and grantable flags.
+
 ### Desktop texture replacements
 
 The media registry binds 44 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images and release-note artwork. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
@@ -533,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,307 | 2,340 | 39,789 |
-| Web v14 source snapshot | 24,319 | 2,342 | 39,752 |
+| Desktop v14 archive source snapshot | 24,333 | 2,248 | 39,783 |
+| Web v14 source snapshot | 24,345 | 2,250 | 39,746 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
