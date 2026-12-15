@@ -450,6 +450,12 @@ Each edition has 841 `honeycomb-card-name:` entries for the authored player, ene
 
 Translated headings use the game's one-line scale range and its configured wrapped size. Their mounted fit checks use the same observer lifecycle as translated card rules. Forecast tooltips also use the card aliases. Other rules that assemble card names still need reconciliation. Both editions passed an 841-entry name-only check and a 6,481-entry combined check. Name-only overlays contain no game card definition files.
 
+### Honeycomb progression trees
+
+The catalog adds 659 names and descriptions for progression nodes, Design Review slots, and earlier versions of redesigned nodes. The tree, tooltip, locked-route notice, refund notice, and Design Review use these entries. Each display lookup matches the original field and the node or slot ID. The Design Review still groups nodes using the original records. The tree can split a long unspaced translated label at a locale-aware boundary when the browser provides `Intl.Segmenter`.
+
+Both editions verified the focused progression pack and the combined 9,390-entry overlay, including 24 desktop texture replacements. The focused overlay leaves the character definitions, progression rules and save-state files byte for byte intact. Full-catalog no-op packs emitted zero game files. New markup and stale catalogs were rejected before output. Purchase, refund, and tree layout remain unverified in-game.
+
 ### Honeycomb abilities, events and dialogue
 
 Each edition has 781 `honeycomb-preview:` entries for authored ability descriptions, events and choices, campfire options and dialogue. These include the tutorial, map events and the Lust event table. IDs bind the exact English value to the corresponding ability, event, dialogue position, choice or campfire option. Base and Broken variants can carry separate wording. Provide one string per editable piece and retain the exact multiplicity of placeholders such as `{name}`, `{percent}` and `{text}`. Original line breaks and supported rich-text tags are fixed pieces.

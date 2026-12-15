@@ -17,7 +17,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
     if (bindingId) {
       if (recordedBindings.has(bindingId) &&
           !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list', 'honeycomb-keyword-heading',
-            'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'duelist-card-rule',
+            'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'honeycomb-progression-display', 'duelist-card-rule',
             'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier',
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',
             'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration', 'dynamic-scene',
