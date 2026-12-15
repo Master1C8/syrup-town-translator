@@ -344,7 +344,7 @@ Both editions verified a 119-entry forecast pack and an 8,319-entry combined pac
 
 ### Honeycomb character and enemy displays
 
-The same 81 character and enemy entries supply battle stage and portrait labels, the party and team roster, battle log names, gallery captions, bestiary labels, scout and boss previews, and selected event and equipment displays. Aliases are scoped by definition kind, ID and exact original wording. The battle log keeps its duplicate numbering by entity key. Bestiary order, encounter discovery gates, gallery unlocks and portrait asset resolution use the original definitions and IDs. Authored prose and generated rules that insert names need their own display bindings.
+The same 81 character and enemy entries supply battle stage and portrait labels, the party and team roster, battle log names, gallery captions, bestiary labels, scout and boss previews, and selected event and equipment displays. Aliases are scoped by definition kind, ID and exact original wording. The battle log keeps its duplicate numbering by entity key. Bestiary order, encounter discovery gates, gallery unlocks and portrait asset resolution use the original definitions and IDs.
 
 Both editions verified the 81-entry name pack and the 8,319-entry combined pack. The desktop combined pack again included 22 texture replacements. The catalog matched the previous revision exactly. A static comparison confirmed that the canonical entity lookup, bestiary ordering and gallery page records retained their original implementations. In-game display and progression checks remain pending.
 
@@ -361,6 +361,10 @@ The combined static probe exercised 921 grouped, generated and hand-authored ent
 The catalog adds 659 authored messages across 462 player, enemy and tutorial card definitions, including five enemy intent notes. Base and upgrade text is keyed by the card ID, field and exact source value. Identical wording reused in the same card's variants shares one entry. A different card with the same wording gets its own entry. Dynamic text with no exact recorded source match, such as a changed vial or overheated override, uses the game's normal text.
 
 Use one target string for each editable line. Keep the exact placeholder quantities across the complete message, including numeric modifiers such as `{damage:9}`, dynamic totals such as `{live:0}`, and status-holder references such as `{holderOf:admired}`. Their order can change. The renderer uses the original live-value formatter on the localized text and retains the English structural keyword line from the canonical output. The underlying card fields and original English computation still serve game rules and keyword lookup. Intent notes are replaced only at the original note boundary.
+
+The four Beauty Seeker cards with `{holderOf:admired}` reuse the existing entity alias for the first living status holder. The catalog adds one fallback label for `admired.holderWord`, used before anyone holds the status. Display expansion works with either the source card body or its translation and uses the pack locale when the fallback starts a sentence. Generated summon, promotion, named target and party-join descriptions also reuse entity aliases in their display text. Their underlying description functions still return canonical English to callers outside a display.
+
+Both editions verified separate fallback-only, entity-only, and 86-entry combined probes, plus an 8,320-entry overlay with 22 desktop texture replacements. A pack that changed `{holderOf:admired}` to another status was rejected before output. Native card layout and live progression remain unverified.
 
 On each edition, a combined synthetic pack selected all 659 authored messages and all 167 generated branches. The reproduced overlays matched byte for byte and emitted only the Honeycomb presentation hooks and generated-message instrumentation. No-op packs emitted no game files. A negative probe rejected a missing token before creating an overlay. A synthetic runtime fixture exercised an upgraded card, token and Exhaust headers, changed live values and an independent note. The fixture supplies no game rendering or font evidence.
 
@@ -419,8 +423,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,063 | 3,753 | 46,492 |
-| Web v14 source snapshot | 22,075 | 3,755 | 46,455 |
+| Desktop v14 archive source snapshot | 22,064 | 3,753 | 46,491 |
+| Web v14 source snapshot | 22,076 | 3,755 | 46,454 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

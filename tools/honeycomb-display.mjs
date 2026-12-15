@@ -271,7 +271,31 @@ export function vnrHcRenderNote(original, english, localized) {
   return original.endsWith(ending) ? original.slice(0, -ending.length) + '\n' + localized : original;
 }
 
-export function descriptionRendererEdits(effects, cards, authored = [], { patchCards = true, previews = [], nested = false } = {}) {
+export function holderTokenEdits(cards, locale) {
+  const signature = 'honeycomb.cardTextTokens = function (text, live, markup, resolved';
+  const sentence = 'return startsSentence ? name.charAt(0).toUpperCase() + name.slice(1) : name;';
+  function locate(anchor) {
+    const at = cards.indexOf(anchor);
+    if (at < 0 || at !== cards.lastIndexOf(anchor)) throw new Error(`Unexpected Honeycomb holder token renderer: ${anchor}`);
+    return at;
+  }
+  const signatureEnd = locate(signature) + signature.length;
+  const at = locate(sentence);
+  return [{ start: signatureEnd, end: signatureEnd, value: ', vnrHcDisplayHolder' },
+    { start: at, end: at, value: `if (vnrHcDisplayHolder === true) {
+      const localized = holderArray.length > 0
+        ? honeycomb.vnrHcEntityName?.(holderArray[0]) ?? name
+        : honeycomb.vnrHcPreviewText(["holder-word", statusIndex], name);
+      if (localized !== name) {
+        const head = localized[Symbol.iterator]().next().value;
+        return startsSentence && head ? head.toLocaleUpperCase(${JSON.stringify(locale)}) + localized.slice(head.length) : localized;
+      }
+    }
+    ` }];
+}
+
+export function descriptionRendererEdits(effects, cards, authored = [],
+  { patchCards = true, previews = [], nested = false, holderNames = false, locale = 'en' } = {}) {
   const anchor = 'honeycomb.effectArray = [';
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
@@ -288,7 +312,8 @@ export function descriptionRendererEdits(effects, cards, authored = [], { patchC
   );
   const textAnchor = 'return honeycomb.cardTextLayout(honeycomb.cardTextTokens(resolved.text, live, markup, resolved));';
   const authoredAt = cards.indexOf(textAnchor);
-  if (authored.length && (authoredAt < 0 || authoredAt !== cards.lastIndexOf(textAnchor))) {
+  const captureAuthored = authored.length > 0 || holderNames;
+  if (captureAuthored && (authoredAt < 0 || authoredAt !== cards.lastIndexOf(textAnchor))) {
     throw new Error('Unexpected Honeycomb hand-authored card text renderer');
   }
   if (start < 0 || start !== effects.lastIndexOf(anchor) ||
@@ -333,6 +358,11 @@ honeycomb.vnrHcSetAuthored = function (resolved, live, markup, english) {
   if (vnrHcFrames) {
     const text = vnrHcAuthored.get(JSON.stringify([resolved.index, 'text', resolved.text]));
     if (text !== undefined) vnrHcFrames.authored = { resolved, live, markup, english, text };
+    ${holderNames ? `else if (/\\{holderOf:\\w+\\}/u.test(resolved.text)) {
+      const layout = honeycomb.cardTextLayout(resolved.text);
+      const body = layout.slice(vnrHcKeywordPrefix(layout, honeycomb.cardTextKeywordLineArray || []));
+      vnrHcFrames.authored = { resolved, live, markup, english, text: body };
+    }` : ''}
   }
   return english;
 };
@@ -371,7 +401,7 @@ honeycomb.vnrHcRead = function (read, changed) {
   let translated;
   if (frames.authored) {
     const { resolved, live, markup, english, text } = frames.authored;
-    translated = vnrHcRenderAuthored(original, english, honeycomb.cardTextTokens(text, live, markup, resolved), keywords);
+    translated = vnrHcRenderAuthored(original, english, honeycomb.cardTextTokens(text, live, markup, resolved${holderNames ? ', true' : ''}), keywords);
   } else {
     translated = vnrHcGeneratedText(original, frames.generated, frames, keywords);
     if (frames.note) translated = vnrHcRenderNote(translated, frames.note.english, frames.note.localized);
@@ -385,10 +415,11 @@ honeycomb.vnrHcRead = function (read, changed) {
       { start: from, end: from, value: 'honeycomb.vnrHcRead(() => ' },
       { start: from + call.length, end: from + call.length, value: ', vnrHcChanged)' },
       { start: signature + markupSignature.length, end: signature + markupSignature.length, value: ', vnrHcChanged' },
-      ...(authored.length ? [
+      ...(captureAuthored ? [
         { start: authoredCall, end: authoredCall, value: 'honeycomb.vnrHcSetAuthored(resolved, live, markup, ' },
         { start: authoredEnd, end: authoredEnd, value: ')' },
       ] : []),
+      ...(holderNames ? holderTokenEdits(cards, locale) : []),
     ] : [],
   };
 }

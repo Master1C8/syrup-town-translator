@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
+import { entityNameRendererEdits } from '../tools/honeycomb-previews.mjs';
 
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
 
@@ -215,4 +216,99 @@ honeycomb.cardTextMarkup = function (resolved, live) {
   assert.equal(honeycomb.cardTextMarkup({ index: 'other', text: other.binding.authored }, live), 'Hit ⟨up:14⟩.');
   assert.equal(honeycomb.cardTextMarkup({ index: 'base', text: 'Unknown override.' }, live, assert.fail), 'Unknown override.');
   assert.equal(honeycomb.cardTextMarkup({ index: 'hasNote', noteText: note.binding.authored }, live), 'Generated source.\nNote probe.');
+});
+
+test('holder tokens reuse live entity aliases and a localized fallback only in card markup', () => {
+  const effects = 'honeycomb.effectArray = [];';
+  const cards = `
+honeycomb.cardTextKeywordLineArray = ["Exhaust"];
+honeycomb.cardTextLayout = text => text.replace(/^Exhaust\\. /, "Exhaust.\\n");
+honeycomb.cardText = function (resolved, live, markup) {
+  if (resolved.text != null) return honeycomb.cardTextLayout(honeycomb.cardTextTokens(resolved.text, live, markup, resolved));
+  var generated = honeycomb.describeEffectArray(resolved.effectArray);
+  return generated;
+};
+honeycomb.cardTextMarkup = function (resolved, live) {
+  var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
+  return markup;
+};
+honeycomb.cardTextTokens = function (text, live, markup, resolved) {
+  return text.replace(/\\{holderOf:(\\w+)\\}/g, (whole, statusIndex, offset, full) => {
+    const status = honeycomb.statusArray.find(status => status.index === statusIndex);
+    const holderArray = (live?.entities ?? []).filter(entity => entity.status === statusIndex);
+    let name = holderArray[0]?.name ?? status?.holderWord ?? "them";
+    const startsSentence = /(^|[.!?]\\s+|\\n)$/.test(full.slice(0, offset));
+    return startsSentence ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+  }).replace("{lust:20}", markup ? "⟨up:22⟩" : "22");
+};
+`;
+  const text = 'Exhaust. {holderOf:admired} gains {lust:20}.';
+  const resolved = { index: 'source', text };
+  const authored = { index: 'localized', text };
+  const hooks = descriptionRendererEdits(effects, cards,
+    [[JSON.stringify(['localized', 'text', text]), 'Önce {lust:20} ve {holderOf:admired}.']],
+    { holderNames: true, locale: 'tr', previews: [[JSON.stringify(['holder-word', 'admired', 'her target']), 'işaretli hedef']] });
+  const honeycomb = {
+    statusArray: [{ index: 'admired', holderWord: 'her target' }],
+    escapeText: text => text.replaceAll('&', '&amp;'),
+  };
+  runInNewContext(insert(effects, hooks.effects) + insert(cards, hooks.cards), { honeycomb });
+  const live = { entities: [{ name: 'Other entity', status: 'marked' }, { name: 'Original name', status: 'admired' }] };
+  assert.equal(honeycomb.cardText(resolved, live), 'Exhaust.\nOriginal name gains 22.');
+  assert.equal(honeycomb.cardTextMarkup(resolved, live), 'Exhaust.\nOriginal name gains ⟨up:22⟩.');
+  assert.equal(honeycomb.cardTextMarkup(resolved, {}), 'Exhaust.\nİşaretli hedef gains ⟨up:22⟩.');
+  honeycomb.vnrHcEntityName = entity => entity.name === 'Original name' ? 'Işık & Gölge' : entity.name;
+  assert.equal(honeycomb.cardTextMarkup(resolved, live), 'Exhaust.\nIşık &amp; Gölge gains ⟨up:22⟩.');
+  assert.equal(honeycomb.cardTextMarkup(authored, live), 'Exhaust.\nÖnce ⟨up:22⟩ ve Işık &amp; Gölge.');
+  assert.equal(honeycomb.statusArray[0].holderWord, 'her target');
+});
+
+test('generated summons insert the enemy alias into both source and translated templates', () => {
+  const effects = `
+honeycomb.effectArray = [{ index: "summonEnemy", describe: function (entry) {
+  return "Summon " + entry.count + " " + honeycomb.enemyNameFor(entry.enemy) + ".";
+}}];
+honeycomb.enemyNameFor = function (enemyIndex) {
+  var definition = honeycomb.enemyArray.find(enemy => enemy.index === enemyIndex);
+  return definition == null ? enemyIndex : definition.name;
+};
+function value(definition, value) { return definition.describe(value); }
+function per(definition, value) { return definition.describePer(value); }
+function condition(definition, condition) { return definition.describe(condition); }
+honeycomb.describeEffectArray = function (entry, entryContext) {
+  var definition = honeycomb.effectArray[0];
+  return definition.describe(entry, entryContext);
+};`;
+  const cards = `
+honeycomb.cardText = function (resolved) {
+  var generated = honeycomb.describeEffectArray(resolved);
+  return generated;
+};
+honeycomb.cardTextMarkup = function (resolved, live) {
+  var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
+  return markup;
+};`;
+  const aliases = [];
+  entityNameRendererEdits((path, anchor, expression, prefix, count, suffix = ')') => {
+    if (!path.endsWith('/honeycomb-effects.js') || !effects.includes(anchor)) return;
+    const start = effects.indexOf(anchor) + anchor.indexOf(expression);
+    aliases.push({ start, end: start, value: prefix },
+      { start: start + expression.length, end: start + expression.length, value: suffix });
+  });
+  const hooks = descriptionRendererEdits(effects, cards, [], { nested: true });
+  const [entry] = honeycombDescriptionBindings(effects);
+  for (const translated of [false, true]) {
+    const honeycomb = {
+      enemyArray: [{ index: 'beetle', name: 'Beetle' }],
+      vnrHcDefinitionName: (kind, key, original) => kind === 'enemy' && key === 'beetle' ? '甲虫' : original,
+      escapeText: value => value,
+    };
+    const template = translated ? descriptionEdits(entry.row, entry.binding, '召唤{arg1}只{arg2}。') : [];
+    runInNewContext(insert(effects, [...hooks.effects, ...aliases, ...template]) + insert(cards, hooks.cards), { honeycomb });
+    const effect = { count: 2, enemy: 'beetle' };
+    assert.equal(honeycomb.cardText(effect), 'Summon 2 Beetle.');
+    assert.equal(honeycomb.cardTextMarkup(effect), translated ? '召唤2只甲虫。' : 'Summon 2 甲虫.');
+    assert.equal(honeycomb.enemyNameFor('beetle'), 'Beetle');
+    assert.equal(honeycomb.enemyNameFor('unknown'), 'unknown');
+  }
 });

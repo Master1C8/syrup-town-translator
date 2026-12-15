@@ -968,12 +968,15 @@ const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => 
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
 const localizedTargets = honeycombTargetLabels.length || honeycombTargetPhrases.length || honeycombGrouped.target.length;
 const localizedStatusNames = Boolean(honeycombGrouped.status.length || honeycombStatusMessages.length);
-const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length || localizedConditions || localizedTargets || localizedStatusNames);
+const localizedEntities = previewKinds.has('entity-name');
+const localizedHolders = localizedEntities || previewKinds.has('holder-word');
+const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length ||
+  localizedConditions || localizedTargets || localizedStatusNames || localizedEntities);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
-const patchCards = generatedPreviews || honeycombAuthored.length > 0;
+const patchCards = generatedPreviews || honeycombAuthored.length > 0 || localizedHolders;
 if (patchCards || honeycombPreviews.length) {
   const hooks = descriptionRendererEdits(readSource(honeycombEffects), patchCards ? readSource(honeycombCards) : '',
-    honeycombAuthored, { patchCards, previews: honeycombPreviews, nested: nestedHoneycomb });
+    honeycombAuthored, { patchCards, previews: honeycombPreviews, nested: nestedHoneycomb, holderNames: localizedHolders, locale });
   addRendererEdits(honeycombEffects, hooks.effects);
   if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
 }

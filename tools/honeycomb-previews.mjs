@@ -147,6 +147,8 @@ export function previewBindings(path, source, tables) {
       } else if (descriptionKinds.has(table)) {
         const kind = descriptionKinds.get(table);
         add(get(entry, 'description'), [kind, index], { kind, key: index, field: 'description' });
+        if (table === 'statusArray') add(get(entry, 'holderWord'), ['holder-word', index],
+          { kind: 'holder-word', key: index, field: 'holderWord' });
       } else if (itemTables.has(table)) {
         if (itemKeys.has(index)) throw new Error(`Duplicate Honeycomb item index: ${index}`);
         itemKeys.add(index);
@@ -272,6 +274,29 @@ honeycomb.vnrHcEntityName = function (entity) {
   ]) wrap(path(file), anchor, `${definition}.name`, `honeycomb.vnrHcDefinitionName(${kind}, ${definition}.index, `, expected);
   wrap(path('gallery'), 'honeycomb.escapeText(page.name)', 'page.name',
     'honeycomb.vnrHcDefinitionName("character", page.characterIndex, ', 2);
+  const effects = path('effects');
+  const resolver = 'honeycomb.enemyNameFor = function (enemyIndex) {';
+  wrap(effects, resolver, resolver, `function vnrHcEntityOperand(original, kind, index) {
+  if (vnrHcFrames) {
+    const localized = honeycomb.vnrHcDefinitionName(kind, index, original);
+    if (localized !== original) vnrHcFrames.push({ english: original, localized });
+  }
+  return original;
+}
+
+`, 1, '');
+  for (const [anchor, definition, kind] of [
+    ['return definition == null ? enemyIndex : definition.name;', 'definition', '"enemy"'],
+    ['return into == null ? "" : "Promote it into " + into.name', 'into', '"enemy"'],
+    ['return into == null ? "" : "Every Broken piece stands up as a " + into.name', 'into', '"enemy"'],
+    ['var name = definition == null ? String(entry.enemy != null ? entry.enemy : entry.character) : definition.name', 'definition',
+      'entry.enemy != null ? "enemy" : "character"'],
+    ['"Summon " + (definition == null ? entry.character : definition.name)', 'definition', '"character"'],
+    ['return character == null ? "that party member" : character.name;', 'character', '"character"'],
+    ['var against = enemy == null ? "" : " against " + enemy.name;', 'enemy', '"enemy"'],
+    ['return enemy == null ? enemyIndex : enemy.name;', 'enemy', '"enemy"'],
+    ['(character == null ? entry.character : character.name) + " joins the party."', 'character', '"character"'],
+  ]) wrap(effects, anchor, `${definition}.name`, 'vnrHcEntityOperand(', 1, `, ${kind}, ${definition}.index)`);
 }
 
 export function previewRendererEdits(readSource, kinds, generated) {
