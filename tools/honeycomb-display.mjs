@@ -68,16 +68,16 @@ export function messageFor(node, source, punctuation = false) {
   return { text, staticSpans, operands };
 }
 
-export function honeycombDescriptionBindings(source) {
+function descriptorBindings(source, table, fields, namespace) {
   if (/\bvnrHc/.test(source)) {
     throw new Error('Honeycomb display helper names already exist');
   }
   const definitions = [];
   fullAncestor(parseScript(source), node => {
-    if (node.type === 'AssignmentExpression' && node.operator === '=' && member(node.left, 'honeycomb', 'effectArray') &&
+    if (node.type === 'AssignmentExpression' && node.operator === '=' && member(node.left, 'honeycomb', table) &&
         node.right.type === 'ArrayExpression') definitions.push(...node.right.elements);
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed &&
-        node.callee.property.name === 'push' && member(node.callee.object, 'honeycomb', 'effectArray')) {
+        node.callee.property.name === 'push' && member(node.callee.object, 'honeycomb', table)) {
       definitions.push(...node.arguments);
     }
   });
@@ -86,41 +86,53 @@ export function honeycombDescriptionBindings(source) {
   for (const definition of definitions) {
     if (definition?.type !== 'ObjectExpression') continue;
     const code = definition.properties.find(property => keyOf(property) === 'index')?.value;
-    const describe = definition.properties.find(property => keyOf(property) === 'describe')?.value;
     if (!code || !string(code) || codes.has(code.value)) continue;
     // findDefinition returns the first matching entry, even if it has no descriptor.
     codes.add(code.value);
-    if (describe?.type !== 'FunctionExpression' || describe.async || describe.generator) continue;
-    const candidates = [];
-    fullAncestor(describe.body, (node, _, ancestors) => {
-      if (node.type === 'ReturnStatement' && node.argument &&
-          !ancestors.slice(0, -1).some(ancestor => ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'].includes(ancestor.type))) {
-        candidates.push(...alternatives(node.argument));
-      }
-    });
-    for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
-      const message = messageFor(node, source);
-      if (!message) continue;
-      const id = `honeycomb-effect:${code.value}:${ordinal + 1}`;
-      bindings.push({
-        row: {
-          id, path: honeycombEffects, start: node.start, end: node.end,
-          line: node.loc.start.line, reason: 'honeycomb-effect-display-message', context: { effect: code.value },
-        },
-        binding: {
-          mode: 'honeycomb-effect-display', pieces: [{ text: message.text }], staticSpans: message.staticSpans,
-          operands: message.operands, placeholders: message.operands.map((_, index) => `{arg${index + 1}}`),
-        },
+    for (const field of fields) {
+      const describe = definition.properties.find(property => keyOf(property) === field)?.value;
+      if (describe?.type !== 'FunctionExpression' || describe.async || describe.generator) continue;
+      const candidates = [];
+      fullAncestor(describe.body, (node, _, ancestors) => {
+        if (node.type === 'ReturnStatement' && node.argument &&
+            !ancestors.slice(0, -1).some(ancestor => ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'].includes(ancestor.type))) {
+          candidates.push(...alternatives(node.argument));
+        }
       });
+      for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
+        const message = messageFor(node, source);
+        if (!message) continue;
+        const value = table === 'valueArray';
+        const id = `${namespace}:${code.value}:${value ? `${field}:` : ''}${ordinal + 1}`;
+        bindings.push({
+          row: {
+            id, path: honeycombEffects, start: node.start, end: node.end,
+            line: node.loc.start.line, reason: value ? 'honeycomb-value-display-message' : 'honeycomb-effect-display-message',
+            context: value ? { value: code.value, field } : { effect: code.value },
+          },
+          binding: {
+            mode: 'honeycomb-effect-display', pieces: [{ text: message.text }], staticSpans: message.staticSpans,
+            operands: message.operands, placeholders: message.operands.map((_, index) => `{arg${index + 1}}`),
+          },
+        });
+      }
     }
   }
   return bindings;
 }
 
+export function honeycombDescriptionBindings(source) {
+  return descriptorBindings(source, 'effectArray', ['describe'], 'honeycomb-effect');
+}
+
+export function honeycombValueBindings(source) {
+  return descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value');
+}
+
 // The original card text runs first. Replace only proven, nonoverlapping matches.
 // If English assembly changes or two branches produce indistinguishable English,
 // leave those ranges in their original form.
-export function vnrHcFinish(original, frames) {
+export function vnrHcMatchEdits(original, frames, phrase = false) {
   const groups = new Map();
   for (const frame of frames) {
     if (!frame.english.trim()) continue;
@@ -131,6 +143,7 @@ export function vnrHcFinish(original, frames) {
     } else groups.set(frame.english, { localized: frame.localized, count: 1 });
   }
   const edits = [];
+  const boundary = phrase ? /[\s.,:;!?()[\]'"×+-]/u : /\s/u;
   for (const [english, group] of groups) {
     if (group.ambiguous || english === group.localized) continue;
     const ranges = [];
@@ -140,24 +153,35 @@ export function vnrHcFinish(original, frames) {
       const end = at + english.length;
       offset = end;
       // The descriptor starts on a phrase boundary and ends before the next one.
-      if ((at === 0 || /\s/u.test(original[at - 1])) &&
-          (end === original.length || /\s/u.test(original[end]))) ranges.push({ start: at, end, value: group.localized });
+      if ((at === 0 || boundary.test(original[at - 1])) &&
+          (end === original.length || boundary.test(original[end]))) ranges.push({ start: at, end, value: group.localized });
     }
     if (ranges.length === group.count) edits.push(...ranges);
   }
   edits.sort((a, b) => a.start - b.start || a.end - b.end);
-  let output = '';
-  let cursor = 0;
+  const disjoint = [];
   let overlapEnd = -1;
   for (let index = 0; index < edits.length; index++) {
     const edit = edits[index];
     const overlaps = edit.start < overlapEnd || (edits[index + 1]?.start ?? Infinity) < edit.end;
     overlapEnd = Math.max(overlapEnd, edit.end);
-    if (overlaps) continue;
-    output += original.slice(cursor, edit.start) + edit.value;
-    cursor = edit.end;
+    if (!overlaps) disjoint.push(edit);
+  }
+  return disjoint;
+}
+
+export function vnrHcApplyEdits(original, edits, offset = 0) {
+  let output = '';
+  let cursor = 0;
+  for (const edit of edits) {
+    output += original.slice(cursor, edit.start - offset) + edit.value;
+    cursor = edit.end - offset;
   }
   return output + original.slice(cursor);
+}
+
+export function vnrHcFinish(original, frames, phrase = false) {
+  return vnrHcApplyEdits(original, vnrHcMatchEdits(original, frames, phrase));
 }
 
 export function vnrHcCapture(values, index, value) {
@@ -165,9 +189,29 @@ export function vnrHcCapture(values, index, value) {
   return value;
 }
 
-export function vnrHcDescribe(recipe, english, values, frames) {
+export function vnrHcDescribe(recipe, english, values, frames, stock) {
   if (frames && values?.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
-    const localized = recipe.replace(/\{arg([0-9]+)\}/g, (_, index) => String(values[Number(index) - 1]));
+    const operands = values.map(String);
+    if (frames.phrase && frames.length && stock !== undefined) {
+      const spans = [];
+      let offset = 0;
+      const assembled = stock.split(/(\{arg[0-9]+\})/g).map((part, i) => {
+        const index = i % 2 ? Number(part.slice(4, -1)) - 1 : -1;
+        const text = index >= 0 ? operands[index] : part;
+        const start = offset;
+        offset += text.length;
+        if (index >= 0) spans.push({ index, start, end: offset });
+        return text;
+      }).join('');
+      if (assembled === english) {
+        const edits = vnrHcMatchEdits(english, frames, true);
+        for (const { index, start, end } of spans) {
+          operands[index] = vnrHcApplyEdits(operands[index], edits.filter(edit => edit.start >= start && edit.end <= end), start);
+        }
+      }
+      frames.length = 0;
+    }
+    const localized = recipe.replace(/\{arg([0-9]+)\}/g, (_, index) => operands[Number(index) - 1]);
     frames.push({ english, localized });
   }
   return english;
@@ -181,13 +225,14 @@ export function descriptionEdits(row, binding, translated) {
     throw new Error(`Changed Honeycomb format placeholders or injected markup: ${row.id}`);
   }
   const expression = JSON.stringify(translated).replaceAll('<', '\\u003c');
+  const stock = JSON.stringify(binding.pieces[0].text).replaceAll('<', '\\u003c');
   const edits = [{ start: row.start, end: row.start, value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
   for (const [index, { start, end }] of binding.operands.entries()) {
     edits.push({ start, end: start, value: `vnrHcCapture(vnrHcValues, ${index}, (` });
     edits.push({ start: end, end, value: '))' });
   }
   edits.push({ start: row.end, end: row.end,
-    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames); })()` });
+    value: `); return vnrHcDescribe(${expression}, vnrHcEnglish, vnrHcValues, vnrHcFrames, ${stock}); })()` });
   return edits;
 }
 
@@ -220,7 +265,7 @@ export function vnrHcRenderNote(original, english, localized) {
   return original.endsWith(ending) ? original.slice(0, -ending.length) + '\n' + localized : original;
 }
 
-export function descriptionRendererEdits(effects, cards, authored = [], { patchCards = true, previews = [] } = {}) {
+export function descriptionRendererEdits(effects, cards, authored = [], { patchCards = true, previews = [], nested = false } = {}) {
   const anchor = 'honeycomb.effectArray = [';
   const start = effects.indexOf(anchor);
   const markup = 'var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));';
@@ -250,10 +295,20 @@ export function descriptionRendererEdits(effects, cards, authored = [], { patchC
   const from = at + markup.indexOf(call);
   const authoredCall = authoredAt + 'return '.length;
   const authoredEnd = authoredAt + textAnchor.length - 1;
+  const nestedEdits = [];
+  if (nested) {
+    for (const call of ['definition.describe(value)', 'definition.describePer(value)',
+      'definition.describe(condition)', 'definition.describe(entry, entryContext)']) {
+      const at = effects.indexOf(call);
+      if (at < 0 || at !== effects.lastIndexOf(call)) throw new Error(`Unexpected Honeycomb phrase caller: ${call}`);
+      nestedEdits.push({ start: at, end: at, value: 'vnrHcPhrase(() => ' },
+        { start: at + call.length, end: at + call.length, value: ')' });
+    }
+  }
   return {
-    effects: [{ start, end: start, value: `
+    effects: [...nestedEdits, { start, end: start, value: `
 let vnrHcFrames = null;
-${[vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcKeywordPrefix, vnrHcGeneratedText,
+${[vnrHcMatchEdits, vnrHcApplyEdits, vnrHcFinish, vnrHcCapture, vnrHcDescribe, vnrHcKeywordPrefix, vnrHcGeneratedText,
     vnrHcRenderAuthored, vnrHcRenderNote].map(fn => fn.toString()).join('\n\n')}
 const vnrHcAuthored = new Map(${JSON.stringify(authored).replaceAll('<', '\\u003c')});
 const vnrHcPreviews = new Map(${JSON.stringify(previews).replaceAll('<', '\\u003c')});
@@ -282,13 +337,24 @@ honeycomb.vnrHcSetGenerated = function (text, resolved) {
   const localized = vnrHcAuthored.get(JSON.stringify([resolved.index, 'noteText', english]));
   if (localized !== undefined) vnrHcFrames.note = { english, localized };
 };
-function vnrHcCollect(read) {
+function vnrHcCollect(read, phrase = false) {
   const previous = vnrHcFrames;
   const frames = [];
+  if (phrase) frames.phrase = true;
   vnrHcFrames = frames;
   try { return { original: read(), frames }; }
   finally { vnrHcFrames = previous; }
 }
+${nested ? `function vnrHcPhrase(read) {
+  if (!vnrHcFrames) return read();
+  const { original, frames } = vnrHcCollect(read, true);
+  if (typeof original === 'string' && frames.length) {
+    const localized = vnrHcFinish(original, frames, true);
+    if (localized !== original) vnrHcFrames.push({ english: original, localized });
+  }
+  return original;
+}
+` : ''}
 honeycomb.vnrHcReadPreview = function (read) {
   const { original, frames } = vnrHcCollect(read);
   return vnrHcFinish(original, frames);

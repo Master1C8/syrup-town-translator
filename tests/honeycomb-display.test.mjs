@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
 
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement } from '../tools/honeycomb-authored.mjs';
 
 function insert(source, edits) {
   let output = '';
   let previous = 0;
-  for (const { start, end, value } of edits.slice().sort((a, b) => a.start - b.start)) {
+  for (const { start, end, value } of edits.slice().sort((a, b) => a.start - b.start || (a.order ?? 0) - (b.order ?? 0))) {
     assert.equal(start, end);
     output += source.slice(previous, start) + value;
     previous = end;
@@ -59,6 +60,78 @@ honeycomb.cardTextMarkup = function (resolved, live) {
   assert.equal(honeycomb.cardTextMarkup({ special: true }), 'Static probe.');
   assert.deepEqual(trace, ['a', 'b', 'target', 'a', 'b', 'target']);
   assert.equal(honeycomb.cardText(source), '9 damage to <target>.');
+});
+
+test('nested Honeycomb units, values and subjects compose in translated effects while rules see English', () => {
+  const effects = `
+honeycomb.collectionUnitMap = { hand: { singular: "card in hand", plural: "cards in hand" } };
+honeycomb.describeWho = function (of, fallback) {
+  if (of == "source") return "you";
+  if (of == "target") return "the target";
+  var modeIndex = fallback;
+  return "the " + modeIndex;
+};
+honeycomb.valueArray = [{ index: "count", describe: function (value) {
+  var unit = honeycomb.collectionUnitMap[value.collection];
+  return unit == null ? "the number of " + value.collection : "the number of " + unit.plural;
+}, describePer: function (value) {
+  var unit = honeycomb.collectionUnitMap[value.collection];
+  return unit == null ? null : unit.singular;
+}}];
+honeycomb.describeValue = function (value) {
+  var definition = honeycomb.valueArray[0];
+  return definition.describe(value);
+};
+honeycomb.describePerUnit = function (value) {
+  var definition = honeycomb.valueArray[0];
+  return definition == null || definition.describePer == null ? null : definition.describePer(value);
+};
+honeycomb.describeCondition = function (condition) {
+  var definition = { describe: () => condition };
+  var text = definition.describe(condition);
+  return text;
+};
+honeycomb.effectArray = [{ index: "test", describe: function (entry) {
+  var amount = honeycomb.describeValue(entry.amount);
+  return "Deal " + amount + " damage to " + honeycomb.describeWho(entry.who) + ".";
+}}];
+honeycomb.describeEffectArray = function (entry, entryContext) {
+  var definition = honeycomb.effectArray[0];
+  var text = definition.describe(entry, entryContext);
+  return text;
+};`;
+  const cards = `
+honeycomb.cardText = function (resolved) {
+  var generated = honeycomb.describeEffectArray(resolved);
+  return generated;
+};
+honeycomb.cardTextMarkup = function (resolved, live) {
+  var markup = honeycomb.escapeText(honeycomb.cardText(resolved, live, true));
+  return markup;
+};`;
+  const { entries } = honeycombVocabularyBindings(effects);
+  const values = honeycombValueBindings(effects);
+  const [effect] = honeycombDescriptionBindings(effects);
+  const who = entries.find(({ row }) => row.id === 'honeycomb-subject:target');
+  const count = values.find(({ binding }) => binding.operands[0].expression === 'unit.plural');
+  const hooks = descriptionRendererEdits(effects, cards, [], { nested: true });
+  for (const translateOuter of [false, true]) {
+    const edits = [...hooks.effects,
+      ...descriptionEdits(who.row, who.binding, 'الهدف'),
+      ...descriptionEdits(count.row, count.binding, 'عدد {arg1}'),
+      ...honeycombVocabularyEdits(effects, [['hand:plural', 'البطاقات'], ['hand:singular', 'بطاقة']], true),
+    ];
+    if (translateOuter) edits.push(...descriptionEdits(effect.row, effect.binding, '{arg2}: {arg1} ضرر.'));
+    const honeycomb = { escapeText: value => value };
+    runInNewContext(insert(effects, edits) + insert(cards, hooks.cards), { honeycomb });
+    const amount = { collection: 'hand' };
+    const card = { amount, who: 'target' };
+    assert.equal(honeycomb.cardText(card), 'Deal the number of cards in hand damage to the target.');
+    assert.equal(honeycomb.describePerUnit(amount), 'card in hand');
+    assert.equal(honeycomb.vnrHcReadPreview(() => honeycomb.describePerUnit(amount)), 'بطاقة');
+    assert.equal(honeycomb.cardTextMarkup(card), translateOuter ? 'الهدف: عدد البطاقات ضرر.' : 'Deal عدد البطاقات damage to الهدف.');
+    assert.equal(honeycomb.collectionUnitMap.hand.plural, 'cards in hand');
+  }
 });
 
 test('generated descriptions reject lost, repeated or interpolated control tokens', () => {

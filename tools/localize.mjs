@@ -19,7 +19,8 @@ import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRu
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
-import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
+import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
+import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits,
   duelistStrings, duelistTextSizeSpans, duelistTitle, duelistUiBindings, messageSlots } from './duelist-display.mjs';
@@ -129,6 +130,8 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
   uncertainRows.push({ ...row, role: 'needs-review', reason: 'duelist-animation-display-separator' });
   return false;
 });
+const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
+protectedRows.push(...honeycombVocabulary.preserved);
 const logOwner = logOwnerBinding(readSource(duelistLog));
 const diggyRewards = diggyRewardBindings(readSource(diggySource));
 protectedRows.push(...diggyRewards.preserved);
@@ -380,7 +383,8 @@ for (const { row, binding } of [...generatedRuleBindings(effectSource), ...trigg
 }
 duelistRuleSpans.set(duelistText, duelistEffectSpans);
 const honeycombSpans = new Map();
-for (const { row, binding } of honeycombDescriptionBindings(readSource(honeycombEffects))) {
+for (const { row, binding } of [...honeycombDescriptionBindings(readSource(honeycombEffects)),
+  ...honeycombValueBindings(readSource(honeycombEffects)), ...honeycombVocabulary.entries]) {
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) honeycombSpans.set(`${start}:${end}`, row.id);
 }
@@ -633,6 +637,9 @@ let generatedPassives = 0;
 const generatedTriggerForms = new Set();
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
+let honeycombValues = 0;
+let honeycombSubjects = 0;
+const honeycombUnits = [];
 const honeycombAuthored = [];
 const honeycombNames = [];
 const honeycombPreviews = [];
@@ -641,6 +648,12 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'honeycomb-collection-unit') {
+    validateTextParts(row, binding, translated);
+    const replacement = honeycombUnitReplacement(row, binding, translated[0]);
+    if (replacement) honeycombUnits.push(replacement);
+    continue;
+  }
   if (binding.mode === 'gathering-character-narration') {
     validateTextParts(row, binding, translated);
     gatheringEdits.push(...gatheringLineEdits(row, binding, translated[0], gatheringMarkers));
@@ -797,7 +810,11 @@ for (const [id, { row, binding }] of supported) {
   } else if (binding.mode === 'honeycomb-effect-display') {
     validateTextParts(row, binding, translated);
     edits = descriptionEdits(row, binding, translated[0]);
-    if (edits.length) honeycombDescriptions++;
+    if (edits.length) {
+      if (row.context.value) honeycombValues++;
+      else if (row.context.subject) honeycombSubjects++;
+      else honeycombDescriptions++;
+    }
   } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
   const phone = phoneHelpByDesktopId.get(id);
@@ -831,13 +848,17 @@ if (markers.size || gatheringMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers, diggyReward?.scene));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
-const generatedPreviews = Boolean(honeycombDescriptions || groupedCount);
+const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length);
+const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0;
 if (patchCards || honeycombPreviews.length) {
   const hooks = descriptionRendererEdits(readSource(honeycombEffects), patchCards ? readSource(honeycombCards) : '',
-    honeycombAuthored, { patchCards, previews: honeycombPreviews });
+    honeycombAuthored, { patchCards, previews: honeycombPreviews, nested: nestedHoneycomb });
   addRendererEdits(honeycombEffects, hooks.effects);
   if (hooks.cards.length) addRendererEdits(honeycombCards, hooks.cards);
+}
+if (honeycombUnits.length || honeycombSubjects) {
+  addRendererEdits(honeycombEffects, honeycombVocabularyEdits(readSource(honeycombEffects), honeycombUnits, honeycombSubjects));
 }
 if (honeycombNames.length) {
   for (const [path, edits] of honeycombNameEdits(readSource, honeycombNames)) addRendererEdits(path, edits);
@@ -944,7 +965,7 @@ function spliceSource(original, edits) {
   const reverse = [];
   let cursor = 0;
   let delta = 0;
-  for (const { start, end, value } of edits.sort((a, b) => a.start - b.start || a.end - b.end)) {
+  for (const { start, end, value } of edits.sort((a, b) => a.start - b.start || a.end - b.end || (a.order ?? 0) - (b.order ?? 0))) {
     if (start < cursor || end < start || end > original.length) throw new Error('Overlapping or invalid edit');
     result.push(original.slice(cursor, start), value);
     reverse.push({ start: start + delta, end: start + delta + value.length, value: original.slice(start, end) });
@@ -982,6 +1003,9 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
 const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
+  ...(honeycombValues && { honeycombValues }),
+  ...(honeycombSubjects && { honeycombSubjects }),
+  ...(honeycombUnits.length && { honeycombUnits: honeycombUnits.length }),
   ...(honeycombAuthored.length && { honeycombAuthored: honeycombAuthored.length }),
   ...(honeycombNames.length && { honeycombCardNames: honeycombNames.length }),
   ...(honeycombPreviews.length && { honeycombPreviews: honeycombPreviews.length }),
