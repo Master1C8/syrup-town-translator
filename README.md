@@ -105,6 +105,14 @@ A changed card label also enables whole-run measurement and drawing on the Canva
 
 Calendar choice labels use a plain-text replacement for the branch with an explicit `>` target. The host still parses and records the original block names in `duelistHost.picks`, then sends the label to a button that displays text through `textContent`. Options whose label also serves as the branch key are excluded.
 
+### Duelist authored card rules
+
+Each edition has 872 `duelist-card-rule:` entries across 432 cards. These cover static authored lines and fields from card registrations and the Magica table, including labels, passives, equipment text and choice bullets. Provide one string per editable `text` piece. Quoted card names, original placeholder tokens and the separators that identify a label or bullet are fixed pieces.
+
+The card reader, its `rulesWords` lookups and the original card definitions use the English source. The card panel, detail window and related-card rows look up translations after the source parts have been built and the game has determined highlights, disabled effects and reminders. Each replacement requires an exact authored part or field match for that card code. Dynamically generated wording, merged sentences without an exact authored field match, and rules granted by other cards still need bindings.
+
+On both editions, the combined static probe exercised all 872 entries alongside the 654 Duelist card names and 2,397 Honeycomb entries. The overlay preserved the reader and card data files, reproduced byte for byte, and left the full-catalog no-op pack with zero game-file changes. Injected quote tokens and stale packs were rejected before output. In-game rule display and progression are unverified.
+
 ### Honeycomb generated card descriptions
 
 The catalog includes 167 complete message branches across 119 Honeycomb effect descriptors. These entries have `honeycomb-effect:<effect>:<branch>` IDs. Each entry accepts one complete authored string. The catalog lists `placeholders` and the corresponding `operandSources`. Use every placeholder exactly once. Values may be reordered, for example `{arg2}: {arg1}.`. The script obtains those values from the game's original arithmetic, conditional branches and formatting. A single message can cover several extracted literal fragments, so the inventory counts its source rows separately.
@@ -178,8 +186,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 16,828 | 5,829 | 49,409 |
-| Web v14 source snapshot | 16,840 | 5,831 | 49,372 |
+| Desktop v14 archive source snapshot | 17,700 | 5,829 | 48,967 |
+| Web v14 source snapshot | 17,712 | 5,831 | 48,930 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
