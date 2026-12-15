@@ -218,11 +218,19 @@ The duel animations and Choose One menu reuse the same aliases. Reveal banners, 
 
 ### Duelist animation messages
 
-The 24 `duelist-animation:` entries cover 28 playback locations, including the opening banner, equipment and transformation messages, clash captions, and choice toasts. Each template can reorder named placeholders such as `{from}` and `{to}`. The builder checks their exact multiplicities and uses the original expressions to supply their display values. Thirteen additional `duelist-ui:` dictionary entries cover hand changes, life costs, and other animation labels. `countdown.turnsLeft` still needs locale-aware plurals. Messages shared with the replay exporter need a separate display binding.
+The 24 `duelist-animation:` entries cover 28 playback locations, including the opening banner, equipment and transformation messages, clash captions, and choice toasts. Each template can reorder named placeholders such as `{from}` and `{to}`. The builder checks their exact multiplicities and uses the original expressions to supply their display values. Thirteen additional `duelist-ui:` dictionary entries cover hand changes, life costs, and other animation labels. `countdown.turnsLeft` still needs locale-aware plurals.
 
 Four `: ` string literals used as toast separators are part of the corresponding message templates. That inventory correction applies only to the reviewed `disabled`, `fired`, `countdown` and `chose` calls. It leaves event keys and the animation test table intact.
 
 Both editions verified a 37-entry pack and a combined pack with 7,598 text entries. The desktop pack included 22 texture replacements. Full-catalog no-op packs produced zero changed files. A synthetic fixture checked placeholder reordering and preserved nested display values. Live animation rendering remains unverified.
+
+### Duelist event messages
+
+The 42 `duelist-event:` entries cover combat notifications, Sin Cage captions, and refusals for Redraw and Bound Demon. The animation renderer, combat log and duel controls read aliases from a display lookup. Translate `yours` and `foe` independently. An omitted variant falls back to its original wording. The builder checks the exact placeholder counts in each variant.
+
+The English `DL.S.events` table and `engine/record.js` remain byte-exact. The duel record stores those messages in each action's `result` array for JSON export and report generation. Its source inventory rows are marked protected for that reason. The overlay keeps the event identifiers, visibility conditions and interpolation arguments in the UI calls.
+
+Both editions verified the 42-entry event pack and a combined pack with 7,640 text entries. The desktop pack also included 22 texture replacements. The no-op packs produced zero changed files. Live delivery of the notifications remains unverified.
 
 ### Duelist display bindings
 
@@ -347,8 +355,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,374 | 4,101 | 46,859 |
-| Web v14 source snapshot | 21,386 | 4,103 | 46,822 |
+| Desktop v14 archive source snapshot | 21,416 | 4,101 | 46,735 |
+| Web v14 source snapshot | 21,428 | 4,103 | 46,698 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

@@ -19,7 +19,7 @@ const displayLabels = new Set([
 
 export const messageSlots = text => [...text.matchAll(/\{\w+\}/g)].map(match => match[0]).sort();
 
-function uiDictionary(source) {
+export function uiDictionary(source) {
   const dictionaries = parseScript(source).body.map(statement => statement.expression).filter(expression =>
     expression?.type === 'AssignmentExpression' && expression.operator === '=' &&
     expression.left.type === 'MemberExpression' && !expression.left.computed &&

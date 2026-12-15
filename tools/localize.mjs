@@ -11,6 +11,7 @@ import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView 
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
 import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
+import { duelistEventBindings, duelistEventEdits, duelistEventReplacement, duelistRecord } from './duelist-events.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -132,6 +133,11 @@ protectedRows.push({ ...logOwner.row, id: `${logOwner.row.id}:canonical`,
 const freeDuelDecks = freeDuelDeckBindings(readSource);
 const browserDecks = deckBrowserBindings(readSource, freeDuelDecks);
 const deckSaveSpans = duelistDeckSaveSpans(readSource(duelistStrings));
+const duelistEvents = duelistEventBindings(readSource(duelistStrings));
+const duelistRecordSource = readSource(duelistRecord);
+protectedRows.push(duelistEvents.protectedTable, { id: 'duelist-event:canonical-record', path: duelistRecord,
+  start: 0, end: duelistRecordSource.length, raw: duelistRecordSource,
+  role: 'preserve-exactly', reason: 'canonical-duelist-record-export' });
 const textSizeSpans = duelistTextSizeSpans(readSource(duelistStrings));
 const phoneHelp = duelistPhoneHelp(readSource(duelistStrings));
 const freeDuelDeckSpans = new Map();
@@ -232,6 +238,8 @@ for (const row of loadRows('needs-review.jsonl')) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-text-size' });
   } else if (row.path === duelistStrings && phoneHelp.wordSpans.has(span)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-phone-wording' });
+  } else if (row.path === duelistRecord) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-duelist-record-export' });
   } else {
     uncertainRows.push(row);
   }
@@ -399,6 +407,10 @@ for (const [path, tables] of previewSources) {
 }
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
+for (const { row, binding } of duelistEvents.entries) {
+  supported.set(row.id, { row, binding });
+  uiSpans.set(`${row.start}:${row.end}`, row.id);
+}
 for (const { row, binding } of animationMessagesSource) supported.set(row.id, { row, binding });
 for (const { row, binding } of phoneHelp.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
@@ -582,6 +594,7 @@ for (const [key, code] of freeDuelDecks.inheritedCards) {
 const cardNames = new Map();
 const logCardNames = [];
 const animationMessages = [];
+const eventMessages = [];
 let localizedChoiceToast = false;
 let localizedLogOwner;
 const cardRules = [];
@@ -618,6 +631,12 @@ for (const [id, { row, binding }] of supported) {
     const edits = animationMessageEdits(row, binding, translated[0]);
     animationMessages.push(...edits);
     if (edits.length && row.context.key === 'chose') localizedChoiceToast = true;
+    continue;
+  }
+  if (binding.mode === 'duelist-event-display') {
+    validateTextParts(row, binding, translated);
+    const replacement = duelistEventReplacement(row, binding, translated[0]);
+    if (replacement) eventMessages.push(replacement);
     continue;
   }
   if (binding.mode === 'duelist-phone-help') {
@@ -819,6 +838,9 @@ if (animationMessages.length || logCardNames.length || cardRules.length || gener
 }
 if (cardRules.length) {
   addRendererEdits(duelistDuel, duelistChoiceEdits(readSource(duelistDuel)));
+}
+if (eventMessages.length) {
+  for (const [path, edits] of duelistEventEdits(readSource, eventMessages)) addRendererEdits(path, edits);
 }
 if (cardNames.size || cardRules.length || generatedDuelistDisplay) {
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
