@@ -336,11 +336,17 @@ Both editions verified a 292-entry status pack and an 8,200-entry combined pack.
 
 ### Honeycomb forecast causes
 
-The catalog adds 32 ability names, seven character names, 74 enemy names including the four tutorial enemies, and six fallback cause labels. Forecast tooltips reuse the card and status translations and select the remaining aliases by definition ID and original wording. Ability names also appear in the combat menu, tooltips, battle log and team builder. Entity aliases also appear on the combat medallion. Other entity displays still need reconciliation.
+The catalog adds 32 ability names, seven character names, 74 enemy names including the four tutorial enemies, and six fallback cause labels. Forecast tooltips reuse the card and status translations and select the remaining aliases by definition ID and original wording. Ability names also appear in the combat menu, tooltips, battle log and team builder.
 
 Repeated causes fold using their original names and chance flags. The tooltip displays the alias for the first cause in each folded group. Separate original names stay on separate lines even if a pack translates them identically. Amounts, sorting, damage keys and forecast computation keep their original values. The title screen opens the Quality Lab through `debugActionArray`, and the lab's replay records the source labels through `qualityScreen.noteBeat`. The content warning report uses the source terms and prints to the developer console from `warnings.runOnce`.
 
 Both editions verified a 119-entry forecast pack and an 8,319-entry combined pack, with 22 texture replacements in the desktop build. Full-catalog no-op packs emitted zero game files. Markup in a fallback label and a stale catalog were rejected before output. The forecast tooltips still need in-game verification.
+
+### Honeycomb character and enemy displays
+
+The same 81 character and enemy entries supply battle stage and portrait labels, the party and team roster, battle log names, gallery captions, bestiary labels, scout and boss previews, and selected event and equipment displays. Aliases are scoped by definition kind, ID and exact original wording. The battle log keeps its duplicate numbering by entity key. Bestiary order, encounter discovery gates, gallery unlocks and portrait asset resolution use the original definitions and IDs. Authored prose and generated rules that insert names need their own display bindings.
+
+Both editions verified the 81-entry name pack and the 8,319-entry combined pack. The desktop combined pack again included 22 texture replacements. The catalog matched the previous revision exactly. A static comparison confirmed that the canonical entity lookup, bestiary ordering and gallery page records retained their original implementations. In-game display and progression checks remain pending.
 
 ### Honeycomb grouped card effects
 

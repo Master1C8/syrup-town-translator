@@ -208,6 +208,72 @@ const runtimeFiles = {
   combat: `${directory}/honeycomb-scene-combat.js`,
 };
 
+export function entityNameRendererEdits(wrap) {
+  const path = file => `${directory}/honeycomb-${file}.js`;
+  const canonical = 'honeycomb.entityName = function (entity) {';
+  wrap(path('content-enemies'), canonical, canonical, `honeycomb.vnrHcDefinitionName = function (kind, index, original) {
+  return honeycomb.vnrHcPreviewText(["entity-name", kind, index], original);
+};
+honeycomb.vnrHcEntityName = function (entity) {
+  const found = honeycomb.entityDefinition(entity);
+  return found == null ? "" : honeycomb.vnrHcDefinitionName(found.kind, found.definition.index, found.definition.name);
+};
+
+`, 1, '');
+  for (const [file, anchor] of [
+    ['tooltip', 'var name = honeycomb.entityName(entity);'],
+    ['scene-combat-upright', 'var name = honeycomb.entityName(entity);'],
+  ]) wrap(path(file), anchor, 'honeycomb.entityName(entity)', 'honeycomb.vnrHcEntityName(entity) ?? ', 1, '');
+
+  for (const [file, anchor, definition, kind = '"character"', expected = 1] of [
+    ['scene-combat', 'className: "hcFighterArt",\n\t\talt: definition.name', 'definition', 'found.kind'],
+    ['scene-combat', `hcFighterFeetName">' + honeycomb.escapeText(definition.name)`, 'definition', 'found.kind'],
+    ['ui', 'definition.name + (definition.className == null', 'definition', 'found.kind'],
+    ['ui', 'honeycomb.escapeText(character.name)', 'character'],
+    ['ui', `"item.wornBy", { name: character.name }`, 'character'],
+    ['ui', `hcPartyWindowName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['ui', `hcDetailName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['ui', `honeycomb.escapeAttribute(definition.name + " -- "`, 'definition'],
+    ['ui', '{ alt: definition.name }', 'definition', '"character"', 2],
+    ['ui', 'className: "hcPartyMenuFaceArt", alt: definition == null ? "" : definition.name', 'definition'],
+    ['ui', 'className: "hcShareFace", alt: definition.name', 'definition'],
+    ['ui', 'className: "hcXpFace", alt: definition.name', 'definition'],
+    ['scene-teambuilding', `hcRosterName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['scene-teambuilding', `hcDetailName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['scene-teambuilding', 'title="Drag onto the party strip to place \' + honeycomb.escapeAttribute(definition.name)', 'definition'],
+    ['scene-teambuilding', 'className: "hcTeamPortraitArt", alt: definition.name', 'definition'],
+    ['scene-teambuilding', 'className: "hcWearerFaceArt", alt: definition.name', 'definition'],
+    ['scene-teambuilding', '{ name: definition.name }', 'definition'],
+    ['overlays-partymenu', 'className: "hcPartyCardImage", alt: definition.name', 'definition'],
+    ['overlays-partymenu', `hcPartyCardName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['overlays-combat', 'className: "hcPartyCardImage", alt: definition.name', 'definition', 'found.kind'],
+    ['overlays-combat', `hcPartyCardName">' + honeycomb.escapeText(definition.name)`, 'definition', 'found.kind'],
+    ['overlays-combat', `hcDetailName">' + honeycomb.escapeText(definition.name)`, 'definition', 'found.kind'],
+    ['overlays-combat', `"An ally") : found.definition.name`, 'found.definition', 'found.kind'],
+    ['overlays-broken', `honeycomb.escapeText(character == null ? "" : character.name)`, 'character'],
+    ['overlays-map', `honeycomb.escapeText(character == null ? entry.characterIndex : character.name)`, 'character'],
+    ['overlays-map', `hcShopOutfitWho">' + honeycomb.escapeText(character.name)`, 'character'],
+    ['map', 'return enemy == null ? enemyIndex : enemy.name;', 'enemy', '"enemy"'],
+    ['map', 'bossTitle = boss.name;', 'boss', '"enemy"'],
+    ['scene-title', 'className: "hcTitleFigureArt", alt: definition.name', 'definition'],
+    ['scene-title', '{ alt: enemy.name }', 'enemy', '"enemy"'],
+    ['scene-title', `honeycomb.escapeText(enemy.name) + "</h3>"`, 'enemy', '"enemy"'],
+    ['scene-title', `hcReviewPlateName">' + honeycomb.escapeText(shown.name)`, 'shown', '"enemy"'],
+    ['scene-title', `"review.heirloomOf", { name: heirloomOwner.name }`, 'heirloomOwner'],
+    ['tooltip', `character == null ? "" : character.name)`, 'character'],
+    ['tooltip', `"card.owner", { name: definition.name }`, 'definition'],
+    ['gallery', 'className: "hcGalleryTileArtImage", alt: character.name', 'character', '"character"', 2],
+    ['gallery', `hcGalleryTileName">' + honeycomb.escapeText(character.name)`, 'character'],
+    ['gallery', `honeycomb.escapeText(character.name + ": " + (outfit`, 'character'],
+    ['gallery', `hcRosterName">' + honeycomb.escapeText(definition.name)`, 'definition'],
+    ['gallery', `honeycomb.escapeAttribute(definition.name + "'s scenes")`, 'definition'],
+    ['gallery', 'name: rosterArray[ownerPosition].name, order: ownerPosition', 'rosterArray[ownerPosition]'],
+    ['gallery', 'groupName: rosterArray[position].name, groupOrder:', 'rosterArray[position]'],
+  ]) wrap(path(file), anchor, `${definition}.name`, `honeycomb.vnrHcDefinitionName(${kind}, ${definition}.index, `, expected);
+  wrap(path('gallery'), 'honeycomb.escapeText(page.name)', 'page.name',
+    'honeycomb.vnrHcDefinitionName("character", page.characterIndex, ', 2);
+}
+
 export function previewRendererEdits(readSource, kinds, generated) {
   const output = new Map();
   function wrap(path, anchor, expression, prefix, expected = 1, suffix = ')') {
@@ -240,10 +306,7 @@ export function previewRendererEdits(readSource, kinds, generated) {
       [runtimeFiles.combat, 'honeycomb.escapeText(ability.definition.name)', 'ability.definition'],
     ]) wrap(path, anchor, `${object}.name`, `honeycomb.vnrHcPreviewText(["ability-name", ${object}.index], `);
   }
-  if (kinds.has('entity-name')) {
-    wrap(runtimeFiles.ui, 'definition.name + (definition.className == null', 'definition.name',
-      'honeycomb.vnrHcPreviewText(["entity-name", found.kind, definition.index], ');
-  }
+  if (kinds.has('entity-name')) entityNameRendererEdits(wrap);
   function speech(value, prefix, expected = 1) {
     wrap(runtimeFiles.map, `honeycomb.eventOverlay.say(${value})`, value, prefix, expected);
   }
