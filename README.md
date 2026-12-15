@@ -512,7 +512,7 @@ The inventories protect 72 design-table entries across `archetypeArray`, `cardUp
 
 ### Desktop texture replacements
 
-The media registry binds 44 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images and release-note artwork. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
+The media registry binds 48 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images, release-note artwork and collectible lettering. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 

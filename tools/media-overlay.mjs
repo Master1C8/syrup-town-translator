@@ -56,7 +56,7 @@ export function loadMediaBindings(edition, inventory) {
     if (assets.get(entry.path)?.family !== 'image' || bindings.has(entry.path) || preserved.has(entry.path) ||
         !fingerprint.test(entry.sourceSha256) ||
         !['interface-symbol', 'legacy-brand-mark', 'interface-art', 'unlettered-illustration',
-          'instruction-reference', 'unused-release-artwork'].includes(entry.reason)) {
+          'instruction-reference', 'unused-release-artwork', 'unused-artwork'].includes(entry.reason)) {
       throw new Error(`Invalid or duplicate preserved media path: ${entry.path}`);
     }
     preserved.set(entry.path, entry);

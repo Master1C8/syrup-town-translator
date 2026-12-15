@@ -458,6 +458,35 @@
       "outsideEditableSha256": "d1aeec0469a469d69b80720764ae535b7a8d4b17ab27f2ba70e8325c1c88daba"
     },
     {
+      "path": "images-webp/mesu/magazine1.webp",
+      "sourceSha256": "42ae9dbc0c431e55634628c46e487bf78b3086c1f1b4ea3d57d1f3230ea7c80a",
+      "format": "WEBP",
+      "width": 832,
+      "height": 1216,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/items/inventory.js",
+      "sourceText": "Syrup Town",
+      "editableRegions": [
+        [
+          9,
+          6,
+          269,
+          137
+        ],
+        [
+          532,
+          1,
+          296,
+          136
+        ]
+      ],
+      "outsideEditableSha256": "aab3a44c67e293508510147bc59998ed2422f2ce29086ac0047df8b67ba8a60e"
+    },
+    {
       "path": "images-webp/misc/animated.webp",
       "sourceSha256": "db7d98fc50a9253cab3f24e5356949ff8480b854a8b7dc8ceefb2113940c387c",
       "format": "WEBP",
@@ -482,6 +511,47 @@
           "label": "original Explorer window and folder names"
         }
       ]
+    },
+    {
+      "path": "images-webp/misc/modding/modGuide-2.webp",
+      "sourceSha256": "466bd51fc8f9457105580b6d3373d1a7dfde9597b29cefdd9cd8d52107e9a508",
+      "format": "WEBP",
+      "width": 1353,
+      "height": 725,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/misc/modding.js",
+      "sourceText": "Mouseover or tap fields for more info / Easier than writing the HTML yourself / Add/edit requirements to control when the encounter can appear",
+      "editableRegions": [
+        [
+          225,
+          253,
+          727,
+          58
+        ],
+        [
+          326,
+          379,
+          725,
+          63
+        ],
+        [
+          382,
+          478,
+          646,
+          60
+        ],
+        [
+          408,
+          537,
+          597,
+          56
+        ]
+      ],
+      "outsideEditableSha256": "6bb7107222050bbd826c5a3fbf38625c7a07786f4be098db3619e726f25573d3"
     },
     {
       "path": "images-webp/misc/modding/modGuide-3.webp",
@@ -584,6 +654,52 @@
           "label": "original modding interface panels"
         }
       ]
+    },
+    {
+      "path": "images-webp/mommy/magazine1.webp",
+      "sourceSha256": "7f87f167bb61fa736a2533450c603e862c179fe20fe93267286f43d86dc8db5b",
+      "format": "WEBP",
+      "width": 832,
+      "height": 1216,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/items/inventory.js",
+      "sourceText": "Syrup",
+      "editableRegions": [
+        [
+          37,
+          1030,
+          773,
+          174
+        ]
+      ],
+      "outsideEditableSha256": "c3b394b95ccb39f76f0f650204942c5ec8dd58846e431d2019f7be3370284f99"
+    },
+    {
+      "path": "images-webp/pogs/pogFront.webp",
+      "sourceSha256": "ce4ba19425fe2b9f1b2ad50f7c4a79435209de4acf8ccc1c78193b9dd0106723",
+      "format": "WEBP",
+      "width": 725,
+      "height": 725,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "cc5e8c363616fd87ca12768fe4032b4aa4f1571cc5aca8a1b5effeb37ee35363",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/items/collection/cr-coins.js",
+      "sourceText": "Syrup",
+      "editableRegions": [
+        [
+          319,
+          25,
+          91,
+          51
+        ]
+      ],
+      "outsideEditableSha256": "4f0371e4a07d813983785198d7e4594b8293ee84fe48952763bbb69f8372eb15"
     },
     {
       "path": "images-webp/system/styles/basic.JPG",
@@ -885,6 +1001,21 @@
       "reason": "unused-release-artwork"
     },
     {
+      "path": "images-webp/honeycomb/map/backdrop-vault-causeway.webp",
+      "sourceSha256": "81afd6517f5fbd1c05fc28ff9bd1dff9f93367c8e335c8e68d7b22b9017ddece",
+      "reason": "unused-artwork"
+    },
+    {
+      "path": "images-webp/honeycomb/map/backdrop-vault-showcase.webp",
+      "sourceSha256": "ab7faceddaa3c470eb6b0354e9ae6485c85f1a34253f5e11c48c9470f3c8bcd6",
+      "reason": "unused-artwork"
+    },
+    {
+      "path": "images-webp/honeycomb/map/backdrop-vault-stair.webp",
+      "sourceSha256": "dbd349812580e12d7f9c3d60c75101dac79b873af4bdc53a999cb20e5566848c",
+      "reason": "unused-artwork"
+    },
+    {
       "path": "images-webp/honeycomb/ui/hand/shelfFrontRightEmpty.webp",
       "sourceSha256": "7aeba7ef0c429775dd394d2bebd2cd48a47dd8541191aba8a30806b25fb6be3a",
       "consumer": "scripts/misc/honeycomb/honeycomb-scene-combat.js",
@@ -897,8 +1028,23 @@
       "reason": "interface-art"
     },
     {
+      "path": "images-webp/misc/Museum/overview5.webp",
+      "sourceSha256": "81faac3dc646dc0298899c8ff3385230928754df5e5982822fd9cd2ceeea4e4b",
+      "reason": "unused-artwork"
+    },
+    {
+      "path": "images-webp/misc/masterIndex.webp",
+      "sourceSha256": "c2285f08143609da546a011ec316d7a70a403bab102d670b232122f5cc45995f",
+      "reason": "instruction-reference"
+    },
+    {
       "path": "images-webp/misc/modding/modGuide-1.webp",
       "sourceSha256": "0b80f675887240aa9a81db347531b8ae20d9844b45a5b36ebea762f387506c36",
+      "reason": "instruction-reference"
+    },
+    {
+      "path": "images-webp/misc/modding/modGuide-5.webp",
+      "sourceSha256": "63730e49b43f6f4cb986b3fa45764a95293ea425f9612d6ff16305102094c2b9",
       "reason": "instruction-reference"
     },
     {
@@ -920,6 +1066,11 @@
       "path": "images-webp/misc/modding/modsSprites-4.webp",
       "sourceSha256": "047dd06e41d520512f9f580e216a5616f1d7f983dc23821283e9b80acb2898b9",
       "reason": "instruction-reference"
+    },
+    {
+      "path": "images-webp/system/trophies/collectPog.webp",
+      "sourceSha256": "68d601928b4fb7d344a2be5c2538ecb3410a840929c444677c05c9848f054c63",
+      "reason": "unused-artwork"
     },
     {
       "path": "images-webp/system/ui/buttonBackboard.webp",

@@ -20,7 +20,7 @@ The modding sheet covered all ten images under `images-webp/misc/modding/`. The 
 
 The captions for `modsIntro.webp` and `misc/animated.webp` are editable. Their protected rectangles are in original raster coordinates [left, top, width, height]. The first protects the embedded modding panels [0, 148, 1134, 469]. The second protects the Explorer window [37, 137, 643, 124], including `images-mp4`, `images-webp`, `scripts`, `sound` and `index.html`. Use lossless WebP so these rectangles decode to the exact original pixels. The builder compares their decoded pixel hashes before writing any output.
 
-The `modGuide-1` flowchart is preserved as a reference for the sample scene IDs. The inpainting screenshot and red-circled logbook screenshot are preserved as technical references. The original and background-removed sprite examples contain no labels. The encounter and export captures `modGuide-2` and `modGuide-5` still require review. The vault crop shows `GATE` and `LOWER HALL` at [0, 508, 472, 392] in `backdrop-vault-showcase.webp`. Its remaining lettering and source consumer still require review.
+The `modGuide-1` flowchart is preserved as a reference for the sample scene IDs. The inpainting screenshot and red-circled logbook screenshot are preserved as technical references. The original and background-removed sprite examples contain no labels. The later OCR review below records the encounter and export captures and the alternate vault artwork.
 
 A pack with all 18 image bindings and one text entry verified byte for byte. A full original-image pack changed zero files. A candidate with one changed RGB channel inside the protected Explorer window passed the format and geometry checks and failed at the pixel check. A pack targeting the preserved flowchart failed at target validation.
 
@@ -59,6 +59,16 @@ The full desktop and upright-phone shelf ends contain the same painted End Turn 
 The five Settings style cards contain titles or descriptions baked into RGB JPEGs. Each binding preserves the original dimensions, format and metadata. The review sheet has SHA-256 `8be1001449bc43e3b99a49f21fa8ee5323f5e76471b64d4182442abdb6376575` at 1280×1161. The local desktop Settings screen loaded all five images, including a test JPEG with changed file bytes and the original appearance.
 
 An End Turn fixture that retained the original EXIF and ICC accepted a one-channel change inside the editable rectangle. The corresponding change outside the rectangle and a PNG substituted for the JPEG were rejected before output. A no-op pack with all 31 original textures emitted zero files.
+
+## Collectible lettering and encounter guide
+
+The inventory and collection room display the Mesu and Mommy magazine covers and the front of the collectible coin. Their visible `Syrup Town` and `Syrup` lettering now has editable rectangles. Small unconfirmed marks at the foot of the Mesu cover remain outside those rectangles. The encounter guide `modGuide-2` has four rectangles for the three red captions. The underlying editor fields, example requirement, and arrows retain their original pixels.
+
+The archive's three `backdrop-vault-*` candidates carry diegetic map labels. The pinned region tables request the distinct `map/background-vault` artwork. `overview5` is a placeholder chapter in the pinned encounter script. The `collectPog` trophy path occurs in a commented-out definition. These five paths are preserved as unused artwork. The Master Index screenshot, `modsSprites-4` and `modGuide-5` are preserved as interface references.
+
+The targeted OCR sheet covered 12 assets, with source hashes and crop bounds recorded per tile. The 1240 × 825 WebP80 preview has SHA-256 `195d885c4f739f14167c6203a14275ee37c4156f62563f8469af38cfe43e903b`. The 1024 × 474 preview for the encounter annotations is cropped at [148, 237, 1024, 474] in the original image with SHA-256 `466bd51fc8f9457105580b6d3373d1a7dfde9597b29cefdd9cd8d52107e9a508`. Its WebP80 SHA-256 is `f71e6c35773a428429f4116b66118e3c6de15022561c6ccf159a7763cd597731`.
+
+The 980-entry desktop overlay verified with four one-channel edits inside the new rectangles. The alternate vault asset was rejected as a preserved target. Changing an editor pixel outside the guide captions failed at the protected-pixel check. All 48 original images and the full text catalog yielded zero changed files. These checks exercise byte verification and mask preservation. Localized lettering needs a visual check once language artwork is available.
 
 ## Reproduce the scan
 
