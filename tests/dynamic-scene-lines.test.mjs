@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { dynamicSceneBindings, dynamicSceneEdits } from '../tools/dynamic-scene-lines.mjs';
+import { dynamicSceneBindings, dynamicSceneEdits, dynamicSceneSources } from '../tools/dynamic-scene-lines.mjs';
 import { rendererEdits } from '../tools/localization-adapter.mjs';
 import { textInventory } from '../tools/localization-inventory.mjs';
 
@@ -20,7 +20,8 @@ test('dynamic scene formatter preserves original operands, command, line breaks 
     '  `, "moddingSpace");',
     '}',
   ].join('\r\n');
-  const { entries: [{ row, binding }], preserved } = dynamicSceneBindings(path, scene);
+  const definitions = dynamicSceneSources.get(path).filter(([key]) => key === 'mod-content-count');
+  const { entries: [{ row, binding }], preserved } = dynamicSceneBindings(path, scene, definitions);
   assert.equal(row.id, 'dynamic-scene:mod-content-count');
   assert.deepEqual(binding.pieces, [{ text: 'Total new items: {arg1}' }, { fixed: '<br>' },
     { text: 'Total new locations: {arg2}' }]);
@@ -30,7 +31,7 @@ test('dynamic scene formatter preserves original operands, command, line breaks 
   const inventory = textInventory(fragments, [], preserved, new Map([[row.id, { row, binding }]]),
     new Map(fragments.map(fragment => [fragment.id, row.id])));
   assert.equal(inventory.entries.filter(item => item.status === 'patchable' && item.bindingId === row.id).length, 2);
-  assert.throws(() => dynamicSceneBindings(path, scene.replace('customItems.length', 'customItems.size')),
+  assert.throws(() => dynamicSceneBindings(path, scene.replace('customItems.length', 'customItems.size'), definitions),
     /Missing reviewed dynamic scene line/);
   const markers = new Map();
   assert.deepEqual(dynamicSceneEdits(row, binding, ['Total new items: {arg1}', 'Total new locations: {arg2}'], markers), []);

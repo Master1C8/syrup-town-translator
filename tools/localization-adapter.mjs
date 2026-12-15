@@ -3,6 +3,7 @@ import { parseFragment } from 'parse5';
 import { messageSlots } from './duelist-display.mjs';
 import { gatheringMarkerPrefix } from './gathering-lines.mjs';
 import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
+import { reviewedScenePieces } from './scene-prose-review.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
@@ -76,6 +77,17 @@ function sceneParts(row, prose = false) {
 }
 
 export function classify(row, source, scripts, protectedRows) {
+  const reviewed = reviewedScenePieces(row);
+  if (reviewed && source.slice(row.start, row.end) === row.raw) {
+    let offset = row.start;
+    const valid = reviewed.every(piece => {
+      const start = offset;
+      offset += (piece.text ?? piece.fixed).length;
+      return !piece.text || scripts?.sceneQuasis.some(quasi => quasi.start <= start && offset <= quasi.end) &&
+        !overlaps(protectedRows, start, offset);
+    });
+    if (valid) return { mode: 'scene', pieces: reviewed };
+  }
   if (overlaps(protectedRows, row.start, row.end)) return;
   if (['html-text', 'html-display-attribute'].includes(row.reason) && !row.raw.includes('~~~')) {
     const native = /\.html?$/i.test(row.path) && !Object.keys(row.context).length;

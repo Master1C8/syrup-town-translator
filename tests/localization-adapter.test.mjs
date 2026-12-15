@@ -94,6 +94,30 @@ test('reviewed prose still excludes inline scene directives and retains HTML ent
   assert.equal(classify(wrongDual, source, scripts, []), undefined);
 });
 
+test('reviewed scene fragments retain imported metadata and tutorial command syntax', () => {
+  const path = 'scripts/misc/modding.js';
+  const metadata = 'Mod name: ${storageArray.modName}';
+  const example = 'Like this:<br>sp foxf; emotion sparkle; Wow! And dropdowns can help you write things too!';
+  const source = 'writeHTML(`\nt ' + metadata + '\nt ' + example + '\n`);';
+  const scripts = scriptBindings(path, source, new Set([source.indexOf('`')]));
+  const item = row(path, source, metadata, 'scene-narration', { functionName: 'displayStorageArray' });
+  const operand = [{ start: source.indexOf('${'), end: source.indexOf('}') + 1 }];
+  const binding = classify(item, source, scripts, operand);
+  assert.deepEqual(binding.pieces, [{ text: 'Mod name: ' }, { fixed: '${storageArray.modName}' }, { fixed: '' }]);
+  assert.equal(classify({ ...item, context: { functionName: 'other' } }, source, scripts, operand), undefined);
+  assert.equal(classify(item, source, scripts, [{ start: item.start, end: item.start + 1 }, ...operand]), undefined);
+  const tutorial = row(path, source, example, 'scene-narration', { functionName: 'moddingShortcut' });
+  const tutorialBinding = classify(tutorial, source, scripts, []);
+  const markers = new Map();
+  const edits = [
+    ...buildEdits(item, binding, ['Название &'], markers),
+    ...buildEdits(tutorial, tutorialBinding, ['مثال', 'النص'], markers),
+  ];
+  assert.equal(replace(source, edits),
+    'writeHTML(`\nt __VNRL10N_1__ ${storageArray.modName}\nt __VNRL10N_2__<br>sp foxf; emotion sparkle; __VNRL10N_3__\n`);');
+  assert.equal(markers.get('__VNRL10N_1__'), 'Название &amp;');
+});
+
 test('a literal section heading retains the special scene command and its style', () => {
   const source = 'writeHTML(`\nspecial A chapter<br>Second line\n`);';
   const item = row('scene.js', source, 'A chapter<br>Second line', 'scene-narration',

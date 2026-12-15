@@ -13,6 +13,7 @@ export const dynamicSceneSources = new Map([
   ['scripts/misc/modding.js', [
     ['mod-content-count', 't ', ['Total new items: ', '<br>Total new locations: ', ''],
       ['storageArray.customItems.length', 'storageArray.customLocations.length']],
+    ['new-character-codename', 't ', ['New character created, codename: ', '.'], ['finalCodename']],
   ]],
   ['scripts/misc/test.js', [
     ['grotto-scenes', 'special ', ['You have ', ' out of ', ' scenes within the grotto unlocked.'],

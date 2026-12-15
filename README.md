@@ -165,6 +165,12 @@ The five `dynamic-scene:` entries cover the money-limit dialogue, the gallery un
 
 The original JavaScript still computes and converts every value in the same order. The scene interpreter receives the original command, and the display formatter inserts the results into the localized line. The focused overlay round trips recover the original source bytes in all four files on both editions. Both editions verified the 8,580-entry combined pack, including 24 desktop texture replacements, and emitted zero game files for full-catalog no-op packs. A duplicated operand and stale catalog were rejected before output. The checks covered the static overlay and a synthetic renderer fixture. In-game rendering and other mixed scene lines still require review.
 
+### Reviewed dialogue and narration
+
+Eleven reviewed lines use the same catalog IDs as their source occurrences. The narrator's mode notice, calendar narration, and several dialogue lines retain their HTML and speaker commands. The mod tutorial keeps the literal `sp foxf; emotion sparkle;` example. The imported mod name, author, and dungeon encounter name stay in their original interpolation slots so the scene parser receives the original values. The new-character confirmation uses `dynamic-scene:new-character-codename` with one movable `{arg1}`. The existing character editor validates that value as a lowercase identifier.
+
+Both editions verified the 12-entry pack and the 8,595-entry combined overlay, including 24 desktop texture replacements. The focused audit compared every neighboring source byte in eight scene files. Full-catalog no-op packs emitted zero game files, and a missing codename placeholder and stale catalog were rejected before output. The Grotto's dynamically supplied event title remains under review. In-game rendering and progression remain unverified.
+
 ### Gathering encounter narration
 
 The 32 `gathering-line:` entries cover encounters with a named character while hunting, gathering or fishing, plus the shared bonus-item message. Each complete sentence replaces the old leading fragment in the catalog. Use `{character}` exactly once, anywhere in the translated sentence. The overlay preserves the original `characterTarget.index` expression, its `F` suffix and the scene commands. The original codename resolver supplies the name, and the final formatter inserts it into the HTML-escaped translation.
