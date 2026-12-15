@@ -346,6 +346,10 @@ Twenty-six `:variant:` entries give translators a complete sentence for each of 
 
 Both editions verified the 26-entry variant pack and the combined 8,655-entry pack, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A wrong operand and a stale catalog were rejected before output. The focused audit compared the executable Honeycomb resolver and predicate functions byte for byte. In-game display remains unverified.
 
+Ten additional variants cover sentences that begin with a conditional phrase, including current and maximum resources, debuff counts and stacks, cleansing scope, and resource gains and losses. The formatter captures the original branch and value operands in their evaluation order. The source inventory protects arguments to the amount preview, subject, target and keyword helpers. The format strings returned to combat and the original helper arguments remain byte-for-byte intact.
+
+Both editions verified the ten-entry pack and the 8,665-entry combined overlay, including 24 desktop texture replacements. The focused overlay preserves all 275 resolver and predicate functions. Full-catalog no-op packs emitted zero game files. An incorrect placeholder and a stale catalog were rejected before output.
+
 ### Honeycomb value and target wording
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.

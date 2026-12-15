@@ -26,6 +26,7 @@ import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAi
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { honeycombVariantBindings, honeycombVariantReplacement } from './honeycomb-variants.mjs';
+import { honeycombDescriptorControls } from './honeycomb-descriptor-controls.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -279,6 +280,7 @@ const extractedUncertainRows = loadRows('needs-review.jsonl');
 const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extractedUncertainRows], readSource);
 protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
+const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
 const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
 const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
@@ -294,7 +296,9 @@ const playerRows = extractedPlayerRows.filter(row => {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'scene-heart-symbol' });
     return false;
   }
-  const reason = targetControlReason(row);
+  const reason = targetControlReason(row) ??
+    (row.path === honeycombEffects && row.reason === 'honeycomb-generated-description'
+      ? descriptorControls.get(`${row.start}:${row.end}`) : undefined);
   if (reason) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason });
     return false;
@@ -498,8 +502,8 @@ for (const { row, binding } of [
   if (row.path !== honeycombEffects) honeycombTextSpans.set(row.path, spans);
 }
 const keywords = authoredKeywordNames(readSource(honeycombCards));
-const honeycombVariants = honeycombVariantBindings(supported);
-for (const entry of honeycombVariants) {
+const honeycombVariants = honeycombVariantBindings(supported, readSource(honeycombEffects));
+for (const entry of honeycombVariants.entries) {
   supported.set(entry.row.id, entry);
   for (const { start, end } of entry.binding.staticSpans) honeycombSpans.set(`${start}:${end}`, entry.row.id);
 }
@@ -803,7 +807,7 @@ const honeycombForecastLabels = [];
 const honeycombIntentLabels = [];
 const localizedModNotices = [];
 const localizedHoneycombVariants = new Map();
-for (const { row, binding } of honeycombVariants) {
+for (const { row, binding } of honeycombVariants.entries) {
   const translated = targets.get(row.id);
   if (!translated) continue;
   validateTextParts(row, binding, translated);
@@ -814,7 +818,7 @@ for (const { row, binding } of honeycombVariants) {
     localizedHoneycombVariants.set(binding.parent, variants);
   }
 }
-for (const [id, { row, binding }] of supported) {
+for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents]) {
   const variants = localizedHoneycombVariants.get(id);
   if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];

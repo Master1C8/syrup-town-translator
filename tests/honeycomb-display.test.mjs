@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings,
+  honeycombLeadingDescriptors, honeycombValueBindings, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
+import { honeycombDescriptorControls } from '../tools/honeycomb-descriptor-controls.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
 import { entityNameRendererEdits } from '../tools/honeycomb-previews.mjs';
 
@@ -176,6 +178,40 @@ honeycomb.cardTextMarkup = function (resolved, live) {
       generic === descriptor.binding.pieces[0].text ? 'Gain 4 maximum health.' : '4 HP.');
     assert.deepEqual(reads, Array.from({ length: 3 }, () => ['amount', 'permanent']).flat());
   }
+});
+
+test('leading Honeycomb conditionals retain the original expression and isolate helper selectors', () => {
+  const effects = `
+honeycomb.effectArray = [];
+honeycomb.valueArray = [{ index: 'resource', describe: function (value) {
+  return (value.maximum ? "your total " : "your ") + value.resource;
+}}];
+const sample = () => [
+  honeycomb.describeWho(null, "target"), honeycomb.describeObject(null, "from"),
+  honeycomb.keywordName("lust"), honeycomb.describeAmount(1, null, null, "damage"),
+  unrelated.describeWho(null, "target"), honeycomb.describeObject("from", "unknown"),
+];`;
+  const [descriptor] = honeycombLeadingDescriptors(effects, new Set(['honeycomb-value:resource:describe:1']));
+  assert.deepEqual(honeycombValueBindings(effects), []);
+  assert.equal(descriptor.binding.pieces[0].text, '{arg1}{arg2}');
+  const controls = [...honeycombDescriptorControls(effects)].map(([span, reason]) => {
+    const [start, end] = span.split(':').map(Number);
+    return [effects.slice(start, end), reason];
+  });
+  assert.deepEqual(controls, [
+    ['target', 'honeycomb-subject-selector'],
+    ['from', 'honeycomb-target-preposition-selector'],
+    ['lust', 'honeycomb-keyword-selector'],
+    ['damage', 'honeycomb-preview-amount-kind'],
+  ]);
+  const hooks = descriptionRendererEdits(effects, '', [], { patchCards: false });
+  const edits = descriptionEdits(descriptor.row, descriptor.binding, '{arg1}{arg2}', [[0, 'your total ', '{arg2} — مجموع']]);
+  const honeycomb = {};
+  runInNewContext(insert(effects, [...hooks.effects, ...edits]), { honeycomb });
+  const describe = (maximum, resource) => honeycomb.valueArray[0].describe({ maximum, resource });
+  assert.equal(describe(true, 'gold'), 'your total gold');
+  assert.equal(honeycomb.vnrHcReadPreview(() => describe(true, 'gold')), 'gold — مجموع');
+  assert.equal(honeycomb.vnrHcReadPreview(() => describe(false, 'gold')), 'your gold');
 });
 
 test('display substitution resolves repeated phrases only when exact counts and replacements agree', () => {

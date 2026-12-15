@@ -20,10 +20,13 @@ export function* alternatives(node) {
   }
 }
 
-function stringSpine(node) {
+function stringSpine(node, leadingConditional) {
   if (string(node)) return [node];
+  if (leadingConditional && node.type === 'ConditionalExpression' && string(node.consequent) && string(node.alternate)) {
+    return [node];
+  }
   if (node.type !== 'BinaryExpression' || node.operator !== '+') return;
-  const left = stringSpine(node.left);
+  const left = stringSpine(node.left, leadingConditional);
   if (left) return [...left, node.right];
   // Preserve any arithmetic before the first string conversion as one operand.
   if (string(node.right)) return [node.left, node.right];
@@ -53,7 +56,7 @@ export function messageFor(node, source, punctuation = false) {
       if (node.expressions[index]) addOperand(node.expressions[index]);
     });
   } else {
-    const terms = stringSpine(node);
+    const terms = stringSpine(node, punctuation === 'leading-conditional');
     if (!terms) return;
     for (const term of terms) {
       if (string(term)) addText(term.value, term.start + 1, term.end - 1);
@@ -63,14 +66,15 @@ export function messageFor(node, source, punctuation = false) {
   const text = skeleton.join('');
   const plain = staticText.join('');
   // Keep standalone keyword lines and existing marker syntax on the source path.
-  const separator = punctuation === 'spaces' ? /^ +$/u.test(plain) && operands.length >= 2 :
+  const separator = punctuation === 'leading-conditional' ? operands.length >= 2 :
+    punctuation === 'spaces' ? /^ +$/u.test(plain) && operands.length >= 2 :
     punctuation && plain === ': ' && operands.length === 2;
   if ((!/\p{L}/u.test(plain) && !separator) || /[{}⟨⟩\r\n]/u.test(plain) ||
       /^\s*(?:Token|Instantly Triggers|Innate|Retain|Exhaust|Ephemeral|Overheat)\.\s*$/.test(plain)) return;
   return { text, staticSpans, operands };
 }
 
-function descriptorBindings(source, table, fields, namespace, path = honeycombEffects) {
+function descriptorBindings(source, table, fields, namespace, path = honeycombEffects, leading = new Set()) {
   if (/\bvnrHc/.test(source)) {
     throw new Error('Honeycomb display helper names already exist');
   }
@@ -102,10 +106,10 @@ function descriptorBindings(source, table, fields, namespace, path = honeycombEf
         }
       });
       for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
-        const message = messageFor(node, source);
-        if (!message) continue;
         const kind = table === 'valueArray' ? 'value' : table === 'conditionArray' ? 'condition' : 'effect';
         const id = `${namespace}:${code.value}:${kind !== 'effect' ? `${field}:` : ''}${ordinal + 1}`;
+        const message = messageFor(node, source, leading.has(id) ? 'leading-conditional' : false);
+        if (!message) continue;
         bindings.push({
           row: {
             id, path, start: node.start, end: node.end,
@@ -129,6 +133,13 @@ export function honeycombDescriptionBindings(source) {
 
 export function honeycombValueBindings(source) {
   return descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value');
+}
+
+export function honeycombLeadingDescriptors(source, leading) {
+  return [
+    ...descriptorBindings(source, 'effectArray', ['describe'], 'honeycomb-effect', honeycombEffects, leading),
+    ...descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value', honeycombEffects, leading),
+  ].filter(({ row }) => leading.has(row.id));
 }
 
 export function honeycombConditionBindings(path, source) {

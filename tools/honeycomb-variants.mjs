@@ -1,8 +1,15 @@
 import { parse } from 'acorn';
-import { validateDescriptionPlaceholders } from './honeycomb-display.mjs';
+import { honeycombLeadingDescriptors, validateDescriptionPlaceholders } from './honeycomb-display.mjs';
 
 // The selector is an already evaluated string operand of the original formatter.
-const variants = new Map([
+const leadingVariants = new Map([
+  ['honeycomb-effect:cleanse:1', [1, 'Remove all statuses', 'Remove all negative statuses', 'all', 'negative']],
+  ['honeycomb-effect:gainResource:2', [1, 'Lose ', 'Gain ', 'lose', 'gain']],
+  ['honeycomb-value:resource:describe:1', [1, 'your total ', 'your ', 'maximum', 'current']],
+  ['honeycomb-value:debuffCount:describe:1', [1, 'the debuff stacks on ', 'the number of debuffs on ', 'stacks', 'count']],
+  ['honeycomb-value:debuffCount:describePer:1', [1, 'debuff stack on ', 'debuff on ', 'stacks', 'count']],
+]);
+const embeddedVariants = new Map([
   ['honeycomb-effect:damage:2', [5, ' have ', ' has ', 'you', 'other']],
   ['honeycomb-effect:spreadStatus:1', [1, '', 'part of ', 'all', 'partial']],
   ['honeycomb-effect:swapHealthAndStatus:1', [2,
@@ -19,10 +26,13 @@ const variants = new Map([
   ['honeycomb-condition:onSide:describe:1', [1, 'an ally', 'an enemy', 'ally', 'enemy']],
 ]);
 
-export function honeycombVariantBindings(supported) {
+export function honeycombVariantBindings(supported, source) {
+  const parents = new Map(honeycombLeadingDescriptors(source, new Set(leadingVariants.keys()))
+    .map(entry => [entry.row.id, entry]));
   const entries = [];
-  for (const [parent, [slot, consequent, alternate, trueKey, falseKey]] of variants) {
-    const descriptor = supported.get(parent);
+  for (const [parent, [slot, consequent, alternate, trueKey, falseKey]] of [...embeddedVariants, ...leadingVariants]) {
+    if (supported.has(parent) && parents.has(parent)) throw new Error('Duplicate Honeycomb variant parent: ' + parent);
+    const descriptor = supported.get(parent) ?? parents.get(parent);
     const operand = descriptor?.binding.operands[slot - 1];
     if (!operand) throw new Error('Missing Honeycomb variant descriptor: ' + parent);
     const { expression, start } = operand;
@@ -38,11 +48,13 @@ export function honeycombVariantBindings(supported) {
       const original = descriptor.binding.pieces[0].text.replace(token, () => branch.value);
       const row = { ...descriptor.row, ...span, id: parent + ':variant:' + key,
         reason: 'honeycomb-description-variant', context: { ...descriptor.row.context, parent, variant: key } };
+      const staticSpans = branch === node.consequent && parents.has(parent)
+        ? [span, ...descriptor.binding.staticSpans] : [span];
       entries.push({ row, binding: { mode: 'honeycomb-description-variant', parent, selector: slot - 1,
-        english: branch.value, pieces: [{ text: original }], placeholders, staticSpans: [span] } });
+        english: branch.value, pieces: [{ text: original }], placeholders, staticSpans } });
     }
   }
-  return entries;
+  return { entries, parents };
 }
 
 export function honeycombVariantReplacement(row, binding, text) {
