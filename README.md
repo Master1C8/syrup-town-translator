@@ -456,6 +456,10 @@ The catalog adds 659 names and descriptions for progression nodes, Design Review
 
 Both editions verified the focused progression pack and the combined 9,390-entry overlay, including 24 desktop texture replacements. The focused overlay leaves the character definitions, progression rules and save-state files byte for byte intact. Full-catalog no-op packs emitted zero game files. New markup and stale catalogs were rejected before output. Purchase, refund, and tree layout remain unverified in-game.
 
+The 27 progression interface entries include XP prices, rank summaries, refund notices, refusal reasons, and six labels extracted from generated HTML. Use each listed placeholder once. Translations can reorder the values, and the original expressions still evaluate once in their original order. Refusal translations match both the original reason key and its original wording. The purchase, refund, reset, and pathfinding functions remain byte-for-byte intact.
+
+Both editions verified the 27-entry interface pack and the combined 9,417-entry overlay, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A repeated placeholder and a stale catalog were rejected before output. Route-step wording and in-game progression remain open.
+
 ### Honeycomb abilities, events and dialogue
 
 Each edition has 781 `honeycomb-preview:` entries for authored ability descriptions, events and choices, campfire options and dialogue. These include the tutorial, map events and the Lust event table. IDs bind the exact English value to the corresponding ability, event, dialogue position, choice or campfire option. Base and Broken variants can carry separate wording. Provide one string per editable piece and retain the exact multiplicity of placeholders such as `{name}`, `{percent}` and `{text}`. Original line breaks and supported rich-text tags are fixed pieces.

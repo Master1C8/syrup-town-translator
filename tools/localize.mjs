@@ -32,6 +32,8 @@ import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
 import { honeycombListBindings, honeycombListEdits, honeycombListReplacement } from './honeycomb-lists.mjs';
 import { honeycombKeywordEdits, honeycombKeywordLines, honeycombKeywordReplacement, keywordTooltip } from './honeycomb-keyword-lines.mjs';
 import { progressionContent, progressionDisplayBindings, progressionDisplayEdits, progressionDisplayReplacement } from './honeycomb-progression-display.mjs';
+import { progressionMessagesScreen, progressionRules, progressionMessageBindings, progressionMessageEdits,
+  progressionMessageReplacement } from './honeycomb-progression-messages.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -287,6 +289,12 @@ protectedRows.push(...sceneFragments.preserved);
 const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const descriptorControls = honeycombDescriptorControls(readSource(honeycombEffects));
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
+const progressionMessages = new Map([progressionMessagesScreen, progressionRules].map(path =>
+  [path, progressionMessageBindings(path, readSource(path))]));
+for (const { row } of progressionMessages.get(progressionRules).filter(({ binding }) => binding.refusalIndex !== undefined)) {
+  protectedRows.push({ ...row, id: row.id + ':canonical', raw: readSource(row.path).slice(row.start, row.end),
+    role: 'preserve-exactly', reason: 'canonical-honeycomb-refusal-wording' });
+}
 protectedRows.push(...progressionDisplay.preserved);
 function progressionControlReason(row) {
   if (row.path === progressionContent) return progressionDisplay.controls.get(`${row.start}:${row.end}`);
@@ -615,6 +623,9 @@ for (const entry of progressionDisplay.entries) {
   }
 }
 honeycombTextSpans.set(progressionContent, progressionDisplaySpans);
+for (const entries of progressionMessages.values()) {
+  for (const entry of entries) supported.set(entry.row.id, entry);
+}
 const reconciledUncertain = new Map();
 const uiSpans = new Map();
 for (const { row, binding } of duelistEvents.entries) {
@@ -653,6 +664,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
+  const progressionMessage = progressionMessages.get(row.path)?.find(({ binding }) =>
+    binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ??
@@ -662,7 +675,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
-    freeDuelDeckSpans.get(`${row.path}:${span}`);
+    freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id;
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();
@@ -843,6 +856,7 @@ let honeycombFragments = 0;
 const honeycombLists = [];
 const honeycombHeadingLabels = [];
 const honeycombProgressionLabels = [];
+const localizedProgressionMessages = new Map();
 const honeycombUnits = [];
 let honeycombConditions = 0;
 const conditionWordOverrides = [];
@@ -880,6 +894,16 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     validateTextParts(row, binding, translated);
     const replacement = progressionDisplayReplacement(row, binding, translated);
     if (replacement) honeycombProgressionLabels.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'honeycomb-progression-message') {
+    validateTextParts(row, binding, translated);
+    const replacement = progressionMessageReplacement(row, binding, translated[0]);
+    if (replacement) {
+      const messages = localizedProgressionMessages.get(row.path) ?? [];
+      messages.push(replacement);
+      localizedProgressionMessages.set(row.path, messages);
+    }
     continue;
   }
   if (binding.mode === 'honeycomb-keyword-heading') {
@@ -1197,6 +1221,7 @@ if (honeycombHeadingLabels.length) {
 if (honeycombProgressionLabels.length) {
   for (const [path, edits] of progressionDisplayEdits(readSource, honeycombProgressionLabels, locale)) addRendererEdits(path, edits);
 }
+for (const [path, messages] of localizedProgressionMessages) addRendererEdits(path, progressionMessageEdits(readSource(path), messages));
 if (localizedConditions) {
   for (const [path, edits] of conditionDisplayEdits(readSource, conditionWordOverrides)) addRendererEdits(path, edits);
   addRendererEdits(honeycombEffects, compoundConditionEdits(readSource(honeycombEffects), conditionListOverrides, conditionGrammarOverrides, locale));

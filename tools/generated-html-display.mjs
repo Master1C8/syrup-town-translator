@@ -6,6 +6,7 @@ const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
 const honeycombTitle = 'scripts/misc/honeycomb/honeycomb-scene-title.js';
+const progressionScreen = 'scripts/misc/honeycomb/honeycomb-overlays-progression.js';
 export const cheatGuide = 'scripts/menus/windows.js';
 const reviewedBuilders = new Map([
   ['honeycomb.title.buildButtons', ['markup']],
@@ -13,6 +14,8 @@ const reviewedBuilders = new Map([
   ['honeycomb.title.buildCompletion', ['markup']],
   ['honeycomb.compendium.renderContents', ['markup']],
   ['honeycomb.compendium.renderOverview', ['markup']],
+  ['honeycomb.progressionScreen.renderTab', ['markup']],
+  ['honeycomb.progressionScreen.renderOverviewColumn', ['markup']],
 ]);
 
 export function cheatGuideControls(source) {
@@ -189,7 +192,7 @@ function expressionAtSink(node, ancestors, path) {
       /^(?:beforebegin|afterbegin|beforeend|afterend)$/i.test(node.arguments[0]?.value ?? '')) {
     return node.arguments[1];
   }
-  if (path !== honeycombTitle) return;
+  if (path !== honeycombTitle && path !== progressionScreen) return;
   const owner = ancestors.findLastIndex(part => part.type === 'FunctionExpression' ||
     part.type === 'FunctionDeclaration' || part.type === 'ArrowFunctionExpression');
   const assignment = ancestors[owner - 1];
