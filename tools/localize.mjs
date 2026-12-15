@@ -64,6 +64,7 @@ import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNa
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
 import { modEditorLabels } from './mod-editor-display.mjs';
+import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource } from './diagnostic-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -272,6 +273,8 @@ for (const { row, binding } of navigation.entries) {
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
+const diagnostic = diagnosticBindings(readSource(diagnosticSource));
+protectedRows.push(...diagnostic.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -369,6 +372,10 @@ const playerRows = extractedPlayerRows.filter(row => {
 for (const row of extractedUncertainRows) {
   if (protectedFragments.has(row.id)) continue;
   const span = `${row.start}:${row.end}`;
+  if (row.path === diagnosticSource && row.context.functionName === 'diagnostic' && row.raw === 'renamingRoom') {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-diagnostic-dispatch' });
+    continue;
+  }
   if (row.reason === 'scene-unresolved-command' && scriptedChoices.get(row.path)?.generated.some(
     ({ start, end }) => start <= row.start && row.end <= end)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-scripted-choice-generator' });
@@ -418,6 +425,7 @@ for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
 }
+for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
   if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
@@ -736,6 +744,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
+    (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? displayDialog ?? browserDialog?.row.id ?? scrapbookUi ??
@@ -908,6 +917,7 @@ const gatheringEdits = [];
 const dynamicMarkers = new Map();
 const dynamicEdits = new Map();
 const diggyMessages = [];
+let localizedDiagnostic = false;
 let localizedJunkNames = false;
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
@@ -1237,6 +1247,10 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   if (binding.mode === 'browser-dialog') {
     validateTextParts(row, binding, translated);
     edits = browserDialogEdits(row, binding, translated);
+  } else if (binding.mode === 'diagnostic-display') {
+    validateTextParts(row, binding, translated);
+    edits = diagnosticMessageEdits(row, binding, translated);
+    localizedDiagnostic ||= edits.length > 0;
   } else if (binding.mode === 'duelist-effect-template') {
     validateTextParts(row, binding, translated);
     edits = generatedRuleEdits(row, binding, translated);
@@ -1283,6 +1297,7 @@ function addRendererEdits(path, edits) {
 }
 if (localizedModNotices.length) addRendererEdits(modDialogSource,
   modNoticeEdits(readSource(modDialogSource), localizedModNotices, locale));
+if (localizedDiagnostic) addRendererEdits(diagnosticSource, diagnosticRendererEdits(diagnostic));
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
 for (const [path, edits] of dynamicEdits) addRendererEdits(path, edits);
 const diggyReward = diggyMessages.length || localizedJunkNames ?
