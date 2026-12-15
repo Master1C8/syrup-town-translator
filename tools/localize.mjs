@@ -41,6 +41,7 @@ import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
 import { reviewSceneFragments } from './scene-fragments.mjs';
+import { grottoBindings, grottoEdits, grottoEventSource, grottoReplacement, grottoSource } from './grotto-display.mjs';
 import { scriptedChoiceSources, scriptedSceneChoices } from './scripted-scene-choices.mjs';
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
@@ -230,7 +231,15 @@ for (const { row, controls } of mailbox) {
     raw: readSource(mailboxSource).slice(row.start, row.end), role: 'preserve-exactly', reason: 'canonical-mailbox-table' });
   for (const { start, end } of controls) mailboxControlSpans.add(`${start}:${end}`);
 }
-const navigation = townNavigationBindings(readSource, characterDisplay.keys());
+const grotto = grottoBindings(readSource(grottoSource), readSource(grottoEventSource));
+const grottoPlaces = new Set(grotto.rooms.map(room => room.key));
+const grottoTitleSpans = new Map();
+for (const { row } of grotto.entries) {
+  grottoTitleSpans.set(`${row.start}:${row.end}`, row.id);
+  protectedRows.push({ ...row, id: row.id + ':canonical', raw: readSource(row.path).slice(row.start, row.end),
+    role: 'preserve-exactly', reason: 'canonical-grotto-event-title' });
+}
+const navigation = townNavigationBindings(readSource, characterDisplay.keys(), grotto.rooms);
 const navigationSpans = new Map();
 for (const { row, binding } of navigation.entries) {
   for (const { path, start, end } of binding.staticSpans) {
@@ -274,6 +283,11 @@ const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
 const playerRows = extractedPlayerRows.filter(row => {
+  if (row.path === grottoSource && row.reason === 'scene-narration' &&
+      grotto.orb.start < row.start && row.end < grotto.orb.end) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'grotto-late-bound-event-title' });
+    return false;
+  }
   if (protectedFragments.has(row.id)) return false;
   if (sceneHeartSymbol(row)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'scene-heart-symbol' });
@@ -338,6 +352,7 @@ for (const row of protectedRows) {
   protectedByPath.set(row.path, ranges);
 }
 const supported = new Map();
+for (const entry of grotto.entries) supported.set(entry.row.id, entry);
 for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
@@ -579,6 +594,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
@@ -750,6 +766,8 @@ const duelistReminders = [];
 const inventoryLabels = [];
 const characterLabels = [];
 const navigationLabels = [];
+const grottoLabels = [];
+let localizeGrottoRooms = false;
 const transitionLabels = [];
 const mailboxLabels = [];
 const changelogLabels = [];
@@ -950,7 +968,16 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'town-navigation') {
     validateTextParts(row, binding, translated);
     const replacement = townNavigationReplacement(row, binding, translated);
-    if (replacement) navigationLabels.push(replacement);
+    if (replacement) {
+      navigationLabels.push(replacement);
+      if (row.context.scope === 'place' && grottoPlaces.has(row.context.key)) localizeGrottoRooms = true;
+    }
+    continue;
+  }
+  if (binding.mode === 'grotto-event-title') {
+    validateTextParts(row, binding, translated);
+    const replacement = grottoReplacement(row, binding, translated, markers);
+    if (replacement) grottoLabels.push(replacement);
     continue;
   }
   if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label'].includes(binding.mode)) {
@@ -1160,6 +1187,9 @@ if (characterLabels.length) {
 }
 if (navigationLabels.length) {
   for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
+}
+if (grottoLabels.length || localizeGrottoRooms) {
+  addRendererEdits(grottoSource, grottoEdits(readSource(grottoSource), grottoLabels, localizeGrottoRooms));
 }
 if (transitionLabels.length || mailboxLabels.length) {
   addRendererEdits(sceneRenderer, sceneTransitionEdits(readSource(sceneRenderer), [...transitionLabels, ...mailboxLabels]));

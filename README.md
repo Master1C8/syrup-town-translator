@@ -169,7 +169,13 @@ The original JavaScript still computes and converts every value in the same orde
 
 Eleven reviewed lines use the same catalog IDs as their source occurrences. The narrator's mode notice, calendar narration, and several dialogue lines retain their HTML and speaker commands. The mod tutorial keeps the literal `sp foxf; emotion sparkle;` example. The imported mod name, author, and dungeon encounter name stay in their original interpolation slots so the scene parser receives the original values. The new-character confirmation uses `dynamic-scene:new-character-codename` with one movable `{arg1}`. The existing character editor validates that value as a lowercase identifier.
 
-Both editions verified the 12-entry pack and the 8,595-entry combined overlay, including 24 desktop texture replacements. The focused audit compared every neighboring source byte in eight scene files. Full-catalog no-op packs emitted zero game files, and a missing codename placeholder and stale catalog were rejected before output. The Grotto's dynamically supplied event title remains under review. In-game rendering and progression remain unverified.
+Both editions verified the 12-entry pack and the 8,595-entry combined overlay, including 24 desktop texture replacements. The focused audit compared every neighboring source byte in eight scene files. Full-catalog no-op packs emitted zero game files, and a missing codename placeholder and stale catalog were rejected before output. In-game rendering and progression remain unverified.
+
+### Grotto room names and Orb clues
+
+The catalog includes 25 stock Grotto room names under `town-navigation:` and nine Orb clue titles under `grotto-event-title:`. Room names use the shared location display lookup, including the Grotto progress bar. The Orb matches the event key and original wording, then expands the localized title through the scene renderer. An edited or modded title falls back to its original wording. The stock records, gallery checks, event loops and interpolation bytes remain intact.
+
+Both editions verified the 34-entry Grotto overlay and the 8,629-entry combined pack, including 24 desktop texture replacements. The focused audit recovered the Grotto source byte for byte and confirmed that the scene dialogue, narration and command-fragment categories have zero unresolved rows. Full-catalog no-op packs emitted zero game files. A title containing new markup and a stale pack were rejected before output. Broader inventory review and in-game Grotto progression remain open.
 
 ### Gathering encounter narration
 

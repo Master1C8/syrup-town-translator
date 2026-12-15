@@ -31,7 +31,7 @@ function encounterText(node, owner) {
   }
 }
 
-export function townNavigationBindings(readSource, characterPaths) {
+export function townNavigationBindings(readSource, characterPaths, additionalPlaces = []) {
   const entries = new Map();
   const unbound = [];
   function add(path, scope, key, field, node, original = staticText(node)) {
@@ -71,6 +71,7 @@ export function townNavigationBindings(readSource, characterPaths) {
       }
     }
   }
+  for (const { path, key, name, text } of additionalPlaces) add(path, 'place', key, 'name', name, text);
   for (const path of [encounters, ...characterPaths]) {
     const nodes = declarations(path);
     const initial = path === encounters;
