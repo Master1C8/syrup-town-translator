@@ -18,6 +18,7 @@ import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
+import { statusDisplayBindings, statusDisplayEdits, statusDisplayReplacement } from './honeycomb-statuses.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
@@ -135,6 +136,8 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
 });
 const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombVocabulary.preserved);
+const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuses));
+protectedRows.push(honeycombStatusDisplay.preserved);
 const honeycombTargetDisplay = targetDisplayBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombTargetDisplay.preserved);
 const honeycombAimDisplay = aimDisplayBindings(readSource(honeycombAim));
@@ -451,6 +454,12 @@ for (const { row, binding } of groupedBindings(readSource(honeycombEffects), rea
   if (!spans.has(key)) spans.set(key, row.id);
   if (row.path !== honeycombEffects) honeycombTextSpans.set(row.path, spans);
 }
+const statusSpans = honeycombTextSpans.get(honeycombStatuses) ?? new Map();
+for (const { row, binding } of honeycombStatusDisplay.entries) {
+  supported.set(row.id, { row, binding });
+  for (const { start, end } of binding.staticSpans) statusSpans.set(`${start}:${end}`, row.id);
+}
+honeycombTextSpans.set(honeycombStatuses, statusSpans);
 for (const { row, binding } of honeycombTargetDisplay.entries) {
   supported.set(row.id, { row, binding });
   if (binding.mode === 'honeycomb-target-label' && row.context.side === 'ally') {
@@ -701,9 +710,16 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 const honeycombTargetLabels = [];
 const honeycombTargetPhrases = [];
 const honeycombAimMessages = [];
+const honeycombStatusMessages = [];
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'honeycomb-status-display') {
+    validateTextParts(row, binding, translated);
+    const replacement = statusDisplayReplacement(row, binding, translated[0]);
+    if (replacement) honeycombStatusMessages.push(replacement);
+    continue;
+  }
   if (binding.mode === 'honeycomb-aim-message') {
     validateTextParts(row, binding, translated);
     const replacement = aimDisplayReplacement(row, binding, translated[0]);
@@ -935,7 +951,8 @@ if (markers.size || gatheringMarkers.size || diggyReward?.scene) {
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
 const localizedTargets = honeycombTargetLabels.length || honeycombTargetPhrases.length || honeycombGrouped.target.length;
-const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length || localizedConditions || localizedTargets);
+const localizedStatusNames = Boolean(honeycombGrouped.status.length || honeycombStatusMessages.length);
+const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombUnits.length || localizedConditions || localizedTargets || localizedStatusNames);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0;
 if (patchCards || honeycombPreviews.length) {
@@ -970,6 +987,11 @@ if (localizedTargets) {
 }
 if (honeycombAimMessages.length) {
   addRendererEdits(honeycombAim, aimDisplayEdits(readSource(honeycombAim), honeycombAimMessages));
+}
+if (localizedStatusNames) {
+  for (const [path, edits] of statusDisplayEdits(readSource, honeycombStatusMessages, honeycombGrouped.status)) {
+    addRendererEdits(path, edits);
+  }
 }
 if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
@@ -1116,6 +1138,7 @@ const receipt = {
   ...(honeycombTargetLabels.length && { honeycombTargetLabels: honeycombTargetLabels.length }),
   ...(honeycombTargetPhrases.length && { honeycombTargetPhrases: honeycombTargetPhrases.length }),
   ...(honeycombAimMessages.length && { honeycombAimMessages: honeycombAimMessages.length }),
+  ...(honeycombStatusMessages.length && { honeycombStatusMessages: honeycombStatusMessages.length }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
   ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),

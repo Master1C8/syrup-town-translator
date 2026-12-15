@@ -326,6 +326,14 @@ The 16 `honeycomb-aim:` entries cover the ability and default movement prompts, 
 
 Both editions verified the 246-entry target and aiming pack and a combined pack with 8,076 text entries. The desktop pack included 22 texture replacements. Static comparison confirmed that the target registries, resolution functions, team vocabulary and refusal mappings were byte-for-byte intact. In-game targeting and card layout remain unverified.
 
+### Honeycomb status text
+
+The catalog adds 124 status names and retains the existing IDs for all 146 status descriptions. The other 22 names reuse their existing `honeycomb-group-status:` entries, which also supply ordinary card descriptions and status displays. Keep the exact number placeholders, such as `{damagePerStack}`. The localized description uses the original status formatter, including numeric overrides supplied by equipped items.
+
+Status aliases appear in generated card text, status and keyword panels, party status rows, battle logs and the compendium's starting-status list. Card highlights use the translated name where present. The original status registry, status IDs, hooks, numeric fields and keyword discovery remain intact. Forecast cause labels and diagnostic replay names retain their original text.
+
+Both editions verified a 292-entry status pack and an 8,200-entry combined pack. The desktop combined pack also replaced 22 textures. Static comparison confirmed byte-for-byte equality of the original status registry and number formatter. No-op packs emitted no game files. Invalid names, changed description placeholders, a stale catalog and a protected registry ID were rejected before output. Status rendering in the game remains unverified.
+
 ### Honeycomb grouped card effects
 
 The catalog contains seven grouped sentence and list-item templates, 66 target phrases scoped to the acting side, and 22 debuff names. Group templates expose named slots for the original damage, effects list and target. The game decides when consecutive effects share a target and keeps the original grouping count. The adapter formats the card display and the selected previews below using the original live amounts, temporary status flags and target wording. The original amount markers survive for the existing highlight renderer.
@@ -397,8 +405,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,820 | 3,986 | 46,497 |
-| Web v14 source snapshot | 21,832 | 3,988 | 46,460 |
+| Desktop v14 archive source snapshot | 21,944 | 3,862 | 46,497 |
+| Web v14 source snapshot | 21,956 | 3,864 | 46,460 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
