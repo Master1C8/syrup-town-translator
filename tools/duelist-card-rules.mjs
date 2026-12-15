@@ -109,7 +109,7 @@ export function displayRulePart(words, code, part) {
     options: part.options?.map(text => field('option', text)) };
 }
 
-export function cardRuleRendererEdits(source, words) {
+export function cardRuleRendererEdits(source, words, generated = false) {
   const edits = [];
   function before(anchor, text, offset = 0) {
     const at = source.indexOf(anchor);
@@ -127,6 +127,7 @@ export function cardRuleRendererEdits(source, words) {
   before("if (withText) writeText(txt, { parts: d.parts }, 'info-key');", 'vnrRuleCode: d.vnrRuleCode, ',
     'if (withText) writeText(txt, { '.length);
   before("      if (p.label) ui.el('b', '', line, p.label + ':');",
-    "      line.dir = 'auto';\n      p = displayRulePart(vnrRuleWords, info.vnrRuleCode, p);\n");
+    "      line.dir = 'auto';\n      p = displayRulePart(vnrRuleWords, info.vnrRuleCode, p);\n" +
+    (generated ? '      p = DL.text.vnrRuleDisplay(DL.CARDS[info.vnrRuleCode], p);\n' : ''));
   return edits;
 }

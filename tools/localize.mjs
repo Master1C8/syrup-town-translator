@@ -9,6 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
+import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
@@ -125,6 +126,13 @@ for (const path of sourceFiles.keys()) {
   }
   duelistRuleSpans.set(path, spans);
 }
+const duelistEffectSpans = new Map();
+for (const { row, binding } of generatedRuleBindings(readSource(duelistText))) {
+  if (supported.has(row.id)) throw new Error(`Duplicate Duelist effect binding: ${row.id}`);
+  supported.set(row.id, { row, binding });
+  for (const { start, end } of binding.staticSpans) duelistEffectSpans.set(`${start}:${end}`, row.id);
+}
+duelistRuleSpans.set(duelistText, duelistEffectSpans);
 const honeycombSpans = new Map();
 for (const { row, binding } of honeycombDescriptionBindings(readSource(honeycombEffects))) {
   supported.set(row.id, { row, binding });
@@ -243,6 +251,7 @@ if (images.length) {
 const markers = new Map();
 const cardNames = new Map();
 const cardRules = [];
+let generatedCardRules = 0;
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
@@ -285,7 +294,11 @@ for (const [id, { row, binding }] of supported) {
     continue;
   }
   let edits;
-  if (binding.mode === 'honeycomb-effect-display') {
+  if (binding.mode === 'duelist-effect-template') {
+    validateTextParts(row, binding, translated);
+    edits = generatedRuleEdits(row, binding, translated);
+    if (edits.length) generatedCardRules++;
+  } else if (binding.mode === 'honeycomb-effect-display') {
     validateTextParts(row, binding, translated);
     edits = descriptionEdits(row, binding, translated[0]);
     if (edits.length) honeycombDescriptions++;
@@ -329,7 +342,10 @@ if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }
-if (cardRules.length) addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules));
+if (cardRules.length || generatedCardRules) {
+  addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, Boolean(generatedCardRules)));
+}
+if (generatedCardRules) addRendererEdits(duelistText, generatedRuleRuntimeEdits(readSource(duelistText)));
 
 function spliceSource(original, edits) {
   const result = [];
@@ -379,6 +395,7 @@ const receipt = {
   ...(groupedCount && { honeycombGrouped: groupedCount }),
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
+  ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

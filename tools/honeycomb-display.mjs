@@ -11,7 +11,7 @@ const member = (node, object, property) => node?.type === 'MemberExpression' && 
   node.object.name === object && node.property.name === property;
 const string = node => node.type === 'Literal' && typeof node.value === 'string';
 
-function* alternatives(node) {
+export function* alternatives(node) {
   if (node.type === 'ConditionalExpression') {
     yield* alternatives(node.consequent);
     yield* alternatives(node.alternate);
@@ -29,7 +29,7 @@ function stringSpine(node) {
   if (string(node.right)) return [node.left, node.right];
 }
 
-function messageFor(node, source) {
+export function messageFor(node, source) {
   if (node.type !== 'TemplateLiteral' && !string(node) &&
       !(node.type === 'BinaryExpression' && node.operator === '+')) return;
   const staticSpans = [];
