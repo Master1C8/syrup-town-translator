@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax } from './localization-adapter.mjs';
+import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
 
 import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
+import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
+import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -81,9 +83,24 @@ for (const row of loadRows('javascript-literals.jsonl')) {
   sceneTemplatesByPath.set(row.path, starts);
 }
 const scriptBindingsByPath = new Map();
+const namesByPath = new Map();
+const cardCodes = new Set();
 const playerRows = loadRows('player-text.jsonl');
 for (const row of playerRows) {
   const original = readSource(row.path);
+  if (row.path.startsWith(duelistCards) && row.reason === 'javascript-display-data' && row.context.key === 'name') {
+    if (!namesByPath.has(row.path)) namesByPath.set(row.path, cardNameBindings(original));
+    const name = namesByPath.get(row.path).get(`${row.start}:${row.end}`);
+    if (name) {
+      if (cardCodes.has(name.code)) throw new Error(`Duplicate Duelist card name binding: ${name.code}`);
+      cardCodes.add(name.code);
+      supported.set(row.id, {
+        row: { ...row, reason: 'duelist-card-display-name', context: { ...row.context, code: name.code } },
+        binding: { mode: 'duelist-card-name', code: name.code, pieces: [{ text: name.text }] },
+      });
+      continue;
+    }
+  }
   if ((row.reason === 'javascript-display' || row.context.field === 'innerHTML' || sceneTemplatesByPath.has(row.path)) && !scriptBindingsByPath.has(row.path)) {
     scriptBindingsByPath.set(row.path, scriptBindings(row.path, original, sceneTemplatesByPath.get(row.path) ?? new Set()));
   }
@@ -164,10 +181,17 @@ if (images.length) {
 }
 
 const markers = new Map();
+const cardNames = new Map();
 const editsByPath = new Map();
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
-  const edits = buildEdits(row, binding, targets.get(id), markers);
+  const translated = targets.get(id);
+  if (binding.mode === 'duelist-card-name') {
+    const [original] = validateTextParts(row, binding, translated);
+    if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
+    continue;
+  }
+  const edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
   const changes = editsByPath.get(row.path) ?? [];
   for (const edit of edits) {
@@ -178,13 +202,19 @@ for (const [id, { row, binding }] of supported) {
   }
   editsByPath.set(row.path, changes);
 }
-if (markers.size) {
-  const changes = editsByPath.get(sceneRenderer) ?? [];
-  for (const edit of rendererEdits(readSource(sceneRenderer), markers)) {
-    if (overlaps(protectedByPath.get(sceneRenderer) ?? [], edit.start, edit.end)) throw new Error('Renderer hook overlaps protected source');
-    changes.push(edit);
+function addRendererEdits(path, edits) {
+  for (const edit of edits) {
+    if (overlaps(protectedByPath.get(path) ?? [], edit.start, edit.end)) {
+      throw new Error(`Renderer hook overlaps protected source: ${path}`);
+    }
   }
-  editsByPath.set(sceneRenderer, changes);
+  const changes = editsByPath.get(path) ?? [];
+  editsByPath.set(path, changes.concat(edits));
+}
+if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
+if (cardNames.size) {
+  addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
+  addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }
 
 function spliceSource(original, edits) {
@@ -229,6 +259,7 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
 }
 const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
+  ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

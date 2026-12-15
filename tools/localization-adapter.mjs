@@ -110,12 +110,17 @@ function encodeHtmlFragment(html, quote) {
   return escaped;
 }
 
-export function buildEdits(row, binding, translated, markers) {
+export function validateTextParts(row, binding, translated) {
   const editable = binding.pieces.filter(piece => piece.text?.trim());
   if (translated.length !== editable.length ||
       translated.some(text => typeof text !== 'string' || !text.trim() ||
         /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(text) || text.includes(markerPrefix) ||
         !text.isWellFormed())) throw new Error(`Invalid translated text parts for ${row.id}`);
+  return editable;
+}
+
+export function buildEdits(row, binding, translated, markers) {
+  const editable = validateTextParts(row, binding, translated);
   if (translated.every((text, index) => text === editable[index].text)) return [];
 
   const [text] = translated;
