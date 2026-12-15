@@ -7,6 +7,7 @@ const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
 const honeycombDirectory = 'scripts/misc/honeycomb/';
+const modListBuilders = new Set(['generateModList', 'generateHoneycombModList', 'generateDuelistModList']);
 export const cheatGuide = 'scripts/menus/windows.js';
 // These functions return markup to the named screen, directly or through another markup builder.
 // Only text and approved attributes inside a complete HTML element are editable.
@@ -250,6 +251,14 @@ function expressionAtSink(node, ancestors, path) {
       node.left.type === 'Identifier' && accumulators.includes(node.left.name)) return node.right;
 }
 
+function modListBody(path, node, ancestors) {
+  if (path !== 'scripts/misc/modding.js' || node.type !== 'AssignmentExpression' || node.operator !== '+=' ||
+      node.left.type !== 'Identifier' || node.left.name !== 'body') return;
+  const owner = ancestors.findLast(part => /^(?:Function(?:Expression|Declaration)|ArrowFunctionExpression)$/.test(part.type));
+  // These accumulators feed the body argument to writeSpeech in the same renderer.
+  if (owner?.type === 'FunctionDeclaration' && modListBuilders.has(owner.id.name)) return node.right;
+}
+
 export function generatedHtmlSpans(path, source) {
   if (source.includes(hole)) throw new Error(`Generated HTML placeholder collision: ${path}`);
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
@@ -257,10 +266,11 @@ export function generatedHtmlSpans(path, source) {
   for (const { code, start } of scripts) {
     fullAncestor(parseScript(code), (node, _, ancestors) => {
       const writer = sceneWriterArgument(path, node);
-      const expression = writer ?? expressionAtSink(node, ancestors, path);
+      const modBody = modListBody(path, node, ancestors);
+      const expression = writer ?? modBody ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
       const rendered = variants(expression, code).map(parts => {
-        if (!writer) return { parts, displayed: displaySpans(parts) };
+        if (!writer) return { parts, displayed: displaySpans(modBody ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts) };
         const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));
         const displayed = containsMarkup ? displaySpans([{ text: '<div>' }, ...parts, { text: '</div>' }])
           .filter(span => !span.name && !/[<>`|{}\\]|[!?][a-zA-Z]|\b(?:SCENE|[a-z]\w*[FL])\b/u.test(span.text)) : [];

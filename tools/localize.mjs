@@ -118,17 +118,23 @@ function readSource(path) {
 
 const inventoryById = new Map();
 const inventorySpans = new Map();
+const inventoryMarkupSpans = new Map();
 const inventoryCategories = new Map();
 for (const [path, fields] of inventorySources) {
   const categories = new Set();
   const spans = new Map();
+  const markupSpans = [];
   for (const { row, binding } of inventoryBindings(path, readSource(path), fields, categories)) {
     const prior = inventoryById.get(row.id);
     if (prior && prior.binding.key !== binding.key) throw new Error(`Duplicate inventory binding: ${row.id}`);
     if (!prior) inventoryById.set(row.id, { row, binding });
-    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+    for (const { start, end } of binding.staticSpans) {
+      spans.set(`${start}:${end}`, row.id);
+      if (binding.pieces.some(piece => piece.fixed?.startsWith('<'))) markupSpans.push({ start, end, id: row.id });
+    }
   }
   inventorySpans.set(path, spans);
+  inventoryMarkupSpans.set(path, markupSpans);
   inventoryCategories.set(path, categories);
 }
 const characterDisplay = new Map();
@@ -698,7 +704,11 @@ for (const row of [...playerRows, ...uncertainRows]) {
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const progressionMessage = progressionMessages.get(row.path)?.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
+  // HTML extraction can report separate visible fragments inside a bound inventory field.
+  const inventoryMarkup = row.reason === 'html-text' && inventoryMarkupSpans.get(row.path)?.find(({ start, end }) =>
+    start <= row.start && row.end <= end);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    inventoryMarkup?.id ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??

@@ -240,6 +240,9 @@ export function inventoryRendererEdits(readSource, translations) {
   const jiggyItem = 'var item = card.item || {};';
   wrap(digging, jiggyItem, jiggyItem, '', 1,
     '\n\titem = { ...item, set: vnrInventoryText("collection-set", item.set, "name", item.set, true) };');
+  // The original description decides whether the reward card shows a caption.
+  wrap(digging, 'replaceCodenames(desc) : "";', 'desc',
+    'vnrInventoryText("item", item.index, "desc", item.desc, true)?.split("<br>")[0] ?? ', 1, '');
   display(cards, 'C.esc(c.name)', 'c.name', 'item', 'c.index', 'name', false);
   display(cards, 'C.esc(book().name)', 'book().name', 'collection-set', 'book().name', 'name', false);
   display(cards, 'C.esc(b.name)', 'b.name', 'collection-set', 'b.name', 'name', false);
