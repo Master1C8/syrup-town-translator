@@ -38,7 +38,15 @@ The v14 poster appears through `writeChangelog('v14')` in both the mailbox relea
 
 The prepared WebP preview hashes are `a169f4debd9afe8a8477eff3db1bd34abbe816a27d614a164950450b94145885` for v14 at 1280 × 864 and `2fde82b294fe8cbdf5cfcf877c3f06b68d6f4411f18ff783ce1a57cbd04ec1f9` for the mod-support letter at 832 × 832. The registry pins the original source hashes and edit bounds in raster coordinates.
 
-The RGBA poster needs lossless encoding that preserves transparent RGB. With Pillow, `lossless=True, exact=True` retained every channel outside a one-pixel edit. The default lossless encoding kept alpha identical but changed RGB at transparent pixels, and the builder rejected it. The same pixel checks rejected a changed channel in the version badge and a changed channel outside the mod-support caption. The other 16 paths in the changelog directory remain under review. The original v13 and v13.1 image bytes match, but the v13 text branch renders without an image and v13.1 requests its own path.
+The RGBA poster needs lossless encoding that preserves transparent RGB. With Pillow, `lossless=True, exact=True` retained every channel outside a one-pixel edit. The default lossless encoding kept alpha identical but changed RGB at transparent pixels, and the builder rejected it. The same pixel checks rejected a changed channel in the version badge and a changed channel outside the mod-support caption.
+
+### Older release posters
+
+The `v12` and `v13.1` branches in `scripts/gameplay/scenewriting.js` request their own image paths. The v12 binding covers the title lettering, and the v13.1 binding covers the title and the word `Demo`. The version badges, plus mark and other pixels outside the registered rectangles retain their original values. The v13 and v13.1 assets have identical source bytes. The v13 branch displays text with no image, so the archive's separate `changelog/v13.webp` path is protected as unused release artwork. The other 13 changelog paths remain under review.
+
+The full-frame WebP80 review copies have SHA-256 `cb462f7ee063a11bab3ebc329ee61a8bfba8c7b420af912e38c4e7f4acbed2d3` for v12 at 1280 × 960 and `57e7588b002ca17c66afe08adc3193268a0faadd7c5c0e0417ffdebc89b4ec23` for v13.1 at 1280 × 731. The registry records the original SHA-256 values and editable bounds in original raster coordinates.
+
+The build verified 24 synthetic texture replacements with 8,320 synthetic text entries. Positive fixtures changed one RGB channel inside each new rectangle. Separate fixtures altered a pixel in each version badge and in the plus mark. The builder rejected those three edits, a pack targeting the protected duplicate, and a stale media registry fingerprint before writing output. A pack using every original texture and all original text emitted zero files. These checks cover reinsertion and pixel protection. In-game display of the localized posters remains unverified.
 
 ## Reproduce the scan
 

@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty-two texture paths have replacement bindings. The desktop inventory preserves 18 reviewed UI and guide assets, 5,353 image sidecars and three music editing notes. The 7,114 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty-four texture paths have replacement bindings. The desktop inventory preserves 19 reviewed UI, guide and release assets, 5,353 image sidecars and three music editing notes. The 7,111 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Stock items, wardrobe and collection
 
@@ -398,7 +398,7 @@ The combined synthetic probe selected 2,397 Honeycomb entries on each edition. T
 
 ### Desktop texture replacements
 
-The [media registry](docs/media-bindings.json) binds 22 images to the verified v14 desktop archive, including menu labels, title art, legacy mode buttons, four annotated guide images and two release-note images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. Where the registry gives editable caption rectangles, the builder verifies all decoded pixels outside them. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
+The media registry binds 24 images to the verified v14 desktop archive, including menu labels, title art, legacy mode buttons, four annotated guide images and four release-note images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. Where the registry gives editable caption rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the full raster scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
