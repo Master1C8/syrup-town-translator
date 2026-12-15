@@ -10,6 +10,9 @@ export const previewSources = [
   [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray']],
   [`${directory}/honeycomb-progression.js`, ['restEnding']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
+  [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
+  [`${directory}/honeycomb-content-characters.js`, ['mechanicArray']],
+  [`${directory}/honeycomb-content-cards.js`, ['keywordArray']],
 ];
 
 const keyOf = property => property.type === 'Property' && !property.computed && property.kind === 'init'
@@ -20,8 +23,12 @@ const elements = node => node?.type === 'ArrayExpression' ? node.elements : [];
 const keyTokens = text => (text.match(/\{\w+\}/g) ?? []).sort();
 const hasMarkup = text => /[{}⟨⟩]|<\/?[a-z]/iu.test(text.replace(/\{\w+\}/g, ''));
 const richTags = /<\/?[bi]>|<br\s*\/?>/g;
-const chanceKeys = new Set(['eventChoice.chance', 'eventChoice.chanceNothing']);
 const choiceFields = ['text', 'previewText', 'unmetText'];
+const descriptionKinds = new Map([
+  ['statusArray', 'status-description'],
+  ['mechanicArray', 'mechanic-description'],
+  ['keywordArray', 'keyword-description'],
+]);
 
 function entriesOf(tree, field) {
   const arrays = tree.body.map(statement => statement.expression).filter(expression =>
@@ -123,7 +130,10 @@ export function previewBindings(path, source, tables) {
         for (const field of choiceFields) add(get(entry, field), ['rest', index, field], { restOption: index, field });
         addRestResult(entry, index);
       } else if (table === 'tooltipTextArray') {
-        if (chanceKeys.has(index)) add(get(entry, 'text'), ['tooltip', index], { key: index });
+        add(get(entry, 'text'), ['tooltip', index], { key: index });
+      } else if (descriptionKinds.has(table)) {
+        const kind = descriptionKinds.get(table);
+        add(get(entry, 'description'), [kind, index], { kind, key: index, field: 'description' });
       } else {
         addEvent(entry, index);
         for (const variant of elements(get(entry, 'brokenVariantArray'))) addEvent(variant, index);
@@ -149,6 +159,8 @@ const runtimeFiles = {
   ability: `${directory}/honeycomb-abilities.js`,
   map: `${directory}/honeycomb-overlays-map.js`,
   tooltip: `${directory}/honeycomb-tooltip.js`,
+  entities: `${directory}/honeycomb-entities.js`,
+  status: `${directory}/honeycomb-content-statuses.js`,
   choices: `${directory}/honeycomb-choices.js`,
 };
 
@@ -209,8 +221,24 @@ export function previewRendererEdits(readSource, kinds, generated) {
     wrap(map, 'honeycomb.escapeText(honeycomb.eventOverlay.say(line.speaker))', 'line.speaker',
       'honeycomb.vnrHcPreviewText([...scope, lineIndex, "speaker"], ');
   }
-  if (kinds.has('tooltip')) wrap(runtimeFiles.tooltip, 'return honeycomb.tooltip.textByIndex[index];',
-    'honeycomb.tooltip.textByIndex[index]', 'honeycomb.vnrHcPreviewText(["tooltip", index], ');
+  if (kinds.has('tooltip')) {
+    const tooltip = runtimeFiles.tooltip;
+    wrap(tooltip, 'honeycomb.tooltip.text = function (index, values) {', 'values', '', 1, ', canonical');
+    wrap(tooltip, 'return String(template).replace(', 'template',
+      'canonical === true ? template : honeycomb.vnrHcPreviewText(["tooltip", index], ');
+    // The forced outcome stores this English message in combat state. Its overlay formats it separately.
+    wrap(runtimeFiles.entities, 'honeycomb.tooltip.text("relic.ruined")', '"relic.ruined"', '', 1, ', undefined, true');
+  }
+  for (const [kind, path] of [['status-description', runtimeFiles.status], ['mechanic-description', runtimeFiles.entities]]) {
+    if (kinds.has(kind)) wrap(path, 'return String(definition.description).replace(', 'definition.description',
+      `honeycomb.vnrHcPreviewText(["${kind}", definition.index], `);
+  }
+  if (kinds.has('keyword-description')) {
+    const keyword = 'honeycomb.vnrHcPreviewText(["keyword-description", keyword.index], ';
+    wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description)', 'keyword.description', keyword);
+    wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description == null ? "" : keyword.description)',
+      'keyword.description == null ? "" : keyword.description', keyword);
+  }
   if (generated) {
     const prefix = 'honeycomb.vnrHcReadPreview(() => ';
     const ability = 'honeycomb.describeEffectArray(definition.effectArray, { targetMode: definition.targetMode })';

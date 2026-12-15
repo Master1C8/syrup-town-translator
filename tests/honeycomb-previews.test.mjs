@@ -118,3 +118,64 @@ honeycomb.eventOverlay.renderDialogue = function (event) {
   assert.equal(event.lineArray[0].speaker, '{name}');
   assert.equal(honeycomb.eventOverlay.leadText, '{name} enters.');
 });
+
+test('the tooltip formatter translates display text and keeps the raw dictionary and forced outcome canonical', () => {
+  const prefix = 'scripts/misc/honeycomb/';
+  const tooltip = `
+honeycomb.tooltip = {};
+honeycomb.tooltip.textEntry = function (index) { return templates[index]; };
+honeycomb.tooltip.text = function (index, values) {
+  var template = honeycomb.tooltip.textEntry(index);
+  return String(template).replace(/\\{(\\w+)\\}/g, (_, field) => String(values[field]));
+};
+honeycomb.keywordText = function (keyword) {
+  return honeycomb.escapeText(keyword.description);
+};
+honeycomb.keywordOptional = function (keyword) {
+  return honeycomb.escapeText(keyword.description == null ? "" : keyword.description);
+};`;
+  const entities = `
+honeycomb.setOutcome = function () {
+  return { condition: { index: "ruined", text: honeycomb.tooltip.text("relic.ruined") } };
+};
+honeycomb.mechanicDescription = function (definition) {
+  return String(definition.description).replace(/\\{(\\w+)\\}/g, (_, field) => String(definition[field]));
+};`;
+  const status = `
+honeycomb.statusDescription = function (definition) {
+  return String(definition.description).replace(/\\{(\\w+)\\}/g, (_, field) => String(definition[field]));
+};`;
+  const source = new Map([
+    [prefix + 'honeycomb-tooltip.js', tooltip],
+    [prefix + 'honeycomb-entities.js', entities],
+    [prefix + 'honeycomb-content-statuses.js', status],
+  ]);
+  const rows = [
+    [['tooltip', 'status.turns.many', '{count} turns for {name}'], '{name} × {count}'],
+    [['tooltip', 'relic.ruined', 'The run is over.'], 'Defeat.'],
+    [['mechanic-description', 'charge', 'Costs {amount}.'], '{amount} required.'],
+    [['status-description', 'weak', 'Reduces damage by {percent}%.'], '{percent}% less damage.'],
+    [['keyword-description', 'charge', 'A resource.'], 'A meter.'],
+  ];
+  const effects = 'honeycomb.effectArray = [];';
+  const { effects: [hook] } = descriptionRendererEdits(effects, '', [], {
+    patchCards: false, previews: rows.map(([key, value]) => [JSON.stringify(key), value]),
+  });
+  const modules = previewRendererEdits(path => source.get(path), new Set(rows.map(([key]) => key[0])), false);
+  const honeycomb = { escapeText: text => text };
+  const templates = { 'status.turns.many': '{count} turns for {name}', 'relic.ruined': 'The run is over.' };
+  const patched = Array.from(modules, ([path, edits]) =>
+    edits.toSorted((a, b) => b.start - a.start).reduce((text, { start, value }) =>
+      text.slice(0, start) + value + text.slice(start), source.get(path)));
+  runInNewContext(hook.value + effects + patched.join('\n'), { honeycomb, templates });
+  assert.equal(honeycomb.tooltip.text('status.turns.many', { count: 3, name: 'Mira' }), 'Mira × 3');
+  assert.equal(honeycomb.tooltip.textEntry('status.turns.many'), '{count} turns for {name}');
+  assert.equal(honeycomb.tooltip.text('relic.ruined'), 'Defeat.');
+  assert.equal(JSON.stringify(honeycomb.setOutcome()), '{"condition":{"index":"ruined","text":"The run is over."}}');
+  assert.equal(honeycomb.mechanicDescription({ index: 'charge', description: 'Costs {amount}.', amount: 6 }), '6 required.');
+  assert.equal(honeycomb.statusDescription({ index: 'weak', description: 'Reduces damage by {percent}%.', percent: 25 }), '25% less damage.');
+  assert.equal(honeycomb.keywordText({ index: 'charge', description: 'A resource.' }), 'A meter.');
+  assert.equal(honeycomb.keywordOptional({ index: 'charge' }), '');
+  templates['relic.ruined'] = 'An override.';
+  assert.equal(honeycomb.tooltip.text('relic.ruined'), 'An override.');
+});
