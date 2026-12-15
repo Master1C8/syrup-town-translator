@@ -20,6 +20,7 @@ const promptLibraries = new Set([
 const promptCategoryTables = new Set(['v2PartLadder', 'v2SuffixParts', 'v2SortOrder']);
 const duelistTriggerArgs = new Map([['fireAll', 1], ['fireOn', 2], ['fireTraps', 2], ['on', 1], ['would', 2], ['after', 2]]);
 const duelistEventKeys = new Set(['t', 'kind', 'cause', 'converted', 'why']);
+const duelistEasing = /^(?:linear|ease(?:-in|-out|-in-out)?|cubic-bezier\([\d., -]+\))$/u;
 
 export function dataControlReason(row) {
   const { argument, called, field, functionName, key, layer, variable } = row.context;
@@ -39,6 +40,16 @@ export function dataControlReason(row) {
     if ((called === 'hasFlag' || called === 'isSuper') && argument === 1 || called === 'hasAura' && argument === 2) {
       return 'duelist-card-rule-key';
     }
+  }
+  if (row.path === 'scripts/misc/duelist/engine/js/ui/anim.js') {
+    if (/^[a-zA-Z][\w-]*$/u.test(row.raw)) {
+      if (called === 'ms' && argument === 0) return 'duelist-animation-timing-key';
+      if (called === 'play' && argument === 0) return 'duelist-animation-sound-key';
+      if (called === 'vfx' && (argument === 1 || argument === 3 && key === 'kind') ||
+          called === 'burst' && argument === 2 && key === 'kind') return 'duelist-animation-effect-key';
+    }
+    if ((called === 'animPose' || called === 'play') && argument === 3 && duelistEasing.test(row.raw) ||
+        called === 'play' && argument === 1 && (key === 'transform' || key === 'easing')) return 'duelist-animation-keyframe';
   }
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
   if (row.path === 'scripts/gameplay/scenewriting.js' && functionName === 'checkRequirements' &&

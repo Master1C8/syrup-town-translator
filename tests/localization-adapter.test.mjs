@@ -270,6 +270,12 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(rule('framed', { called: 'emit', argument: 1, key: 'text' }), undefined);
   assert.equal(rule('lifeLost', { called: 'fireAll', argument: 1 }), 'duelist-trigger-key');
   assert.equal(rule('noPending', { called: 'no', argument: 0 }), 'duelist-action-refusal-key');
+  const motion = (raw, context) => dataControlReason({ path: 'scripts/misc/duelist/engine/js/ui/anim.js', raw, context });
+  assert.equal(motion('banish', { called: 'ms', argument: 0 }), 'duelist-animation-timing-key');
+  assert.equal(motion('shuffle', { called: 'play', argument: 0 }), 'duelist-animation-sound-key');
+  assert.equal(motion('scale(1.05)', { called: 'play', argument: 1, key: 'transform' }), 'duelist-animation-keyframe');
+  assert.equal(motion('burst', { called: 'vfx', argument: 1 }), 'duelist-animation-effect-key');
+  assert.equal(motion('Spellbound', { called: 'banner', argument: 1 }), undefined);
   const context = { variable: 'digTreasureArray' };
   assert.equal(dataControlReason({ path: 'scripts/misc/test.js', context }), 'superseded-diggy-table');
   assert.equal(dataControlReason({ path: 'scripts/gameplay/diggy.js', context }), undefined);
