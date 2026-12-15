@@ -17,6 +17,7 @@ import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descrip
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
+import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -60,16 +61,6 @@ if (extraction.status !== 0) throw new Error('Extraction verification failed');
 function loadRows(name) {
   return file(name).split('\n').filter(Boolean).map(line => JSON.parse(line));
 }
-const protectedRows = loadRows('preserve-exactly.jsonl');
-const protectedByPath = new Map();
-for (const row of protectedRows) {
-  const ranges = protectedByPath.get(row.path) ?? [];
-  const last = ranges.at(-1);
-  // The extractor lists spans by start. Merge nested/overlapping spans for lookup.
-  if (last && last.end >= row.start) last.end = Math.max(last.end, row.end);
-  else ranges.push({ start: row.start, end: row.end });
-  protectedByPath.set(row.path, ranges);
-}
 const sourceText = new Map();
 function readSource(path) {
   if (!sourceText.has(path)) {
@@ -80,6 +71,39 @@ function readSource(path) {
   return sourceText.get(path);
 }
 
+const inventoryById = new Map();
+const inventorySpans = new Map();
+const inventoryCategories = new Map();
+for (const [path, fields] of inventorySources) {
+  const categories = new Set();
+  const spans = new Map();
+  for (const { row, binding } of inventoryBindings(path, readSource(path), fields, categories)) {
+    const prior = inventoryById.get(row.id);
+    if (prior && prior.binding.key !== binding.key) throw new Error(`Duplicate inventory binding: ${row.id}`);
+    if (!prior) inventoryById.set(row.id, { row, binding });
+    for (const { start, end } of binding.staticSpans) spans.set(`${start}:${end}`, row.id);
+  }
+  inventorySpans.set(path, spans);
+  inventoryCategories.set(path, categories);
+}
+const uncertainRows = [];
+const protectedRows = loadRows('preserve-exactly.jsonl');
+for (const row of loadRows('needs-review.jsonl')) {
+  if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(`${row.start}:${row.end}`)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'inventory-category-key' });
+  } else {
+    uncertainRows.push(row);
+  }
+}
+protectedRows.sort((a, b) => a.path.localeCompare(b.path, 'en') || a.start - b.start || a.end - b.end);
+const protectedByPath = new Map();
+for (const row of protectedRows) {
+  const ranges = protectedByPath.get(row.path) ?? [];
+  const last = ranges.at(-1);
+  if (last && last.end >= row.start) last.end = Math.max(last.end, row.end);
+  else ranges.push({ start: row.start, end: row.end });
+  protectedByPath.set(row.path, ranges);
+}
 const supported = new Map();
 const excluded = {};
 const sceneTemplatesByPath = new Map();
@@ -116,6 +140,10 @@ for (const row of playerRows) {
   else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
 }
 const directCount = supported.size;
+for (const [id, record] of inventoryById) {
+  if (supported.has(id)) throw new Error(`Duplicate inventory localization ID: ${id}`);
+  supported.set(id, record);
+}
 const duelistRuleSpans = new Map();
 for (const path of sourceFiles.keys()) {
   if (!path.startsWith(duelistCards) || !path.endsWith('.js')) continue;
@@ -183,7 +211,6 @@ for (const { row, binding } of duelistReminderBindings) {
   supported.set(row.id, { row, binding });
   uiSpans.set(`${row.start}:${row.end}`, row.id);
 }
-const uncertainRows = loadRows('needs-review.jsonl');
 for (const row of uncertainRows) {
   if (row.path !== duelistStrings) continue;
   const bindingId = uiSpans.get(`${row.start}:${row.end}`);
@@ -193,7 +220,8 @@ const textBindings = new Map(reconciledUncertain);
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
   const span = `${row.start}:${row.end}`;
-  const id = spans?.get(span) ?? (row.path === duelistStrings ? uiSpans.get(span) : undefined);
+  const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
@@ -263,6 +291,7 @@ const cardRules = [];
 const triggerRules = [];
 let duelistOwnTurn;
 const duelistReminders = [];
+const inventoryLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -300,6 +329,12 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = reminderReplacement(row, binding, translated);
     if (replacement) duelistReminders.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'inventory-display') {
+    validateTextParts(row, binding, translated);
+    const replacement = inventoryReplacement(row, binding, translated);
+    if (replacement) inventoryLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -399,6 +434,9 @@ if (duelistReminders.length || generatedLabels) {
   addRendererEdits(duelistCardView, hooks.card);
   addRendererEdits(duelistCreatorView, hooks.creator);
 }
+if (inventoryLabels.length) {
+  for (const [path, edits] of inventoryRendererEdits(readSource, inventoryLabels)) addRendererEdits(path, edits);
+}
 
 function spliceSource(original, edits) {
   const result = [];
@@ -453,6 +491,7 @@ const receipt = {
   ...((generatedTriggerForms.size || duelistOwnTurn !== undefined) &&
     { cardDisplayTriggerForms: generatedTriggerForms.size + Number(duelistOwnTurn !== undefined) }),
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
+  ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

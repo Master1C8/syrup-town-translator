@@ -17,7 +17,8 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
     if (bindingId) {
       if (recordedBindings.has(bindingId) &&
           !['honeycomb-effect-display', 'honeycomb-authored-display', 'honeycomb-preview', 'duelist-card-rule',
-            'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier'].includes(supported.get(bindingId)?.binding.mode)) {
+            'duelist-effect-template', 'duelist-trigger-label', 'duelist-turn-qualifier',
+            'inventory-display'].includes(supported.get(bindingId)?.binding.mode)) {
         throw new Error(`Multiple source rows bound to ${bindingId}`);
       }
       recordedBindings.add(bindingId);

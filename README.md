@@ -97,6 +97,18 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory. Images and sidecars without reviewed bindings stay marked for asset review. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
+### Stock items, wardrobe and collection
+
+Each edition has 579 `inventory-display:` entries for stock items and collectables, garments and named variants, preset outfits, shop categories and museum descriptions. A shared entry can cover matching definitions in several source files. Item names derived from Diggy's treasure text use the original name and item ID at lookup time.
+
+The inventory, shop, wardrobe, collection and Diggy displays use aliases scoped to the original ID and exact value. The save data, item-use arguments, prices, filter keys, unlock conditions and Diggy template interpolations retain their original values. Wardrobe search accepts both the original and the localized name. Supported source tags and substitutions such as `SET` stay fixed. Translated text is escaped when inserted into HTML. Custom shop copy and collection set headings still need separate bindings.
+
+The inventory classifies 539 previously unresolved stock category fields on each edition as protected keys. These values drive the inventory and shop filters, collectible families and wardrobe slots. Display labels such as the shop category names have their own entries.
+
+Both editions verified a 579-entry inventory-only pack, a 4,926-entry combined pack and a full-catalog no-op. Stale packs and packs with injected item markup failed before output. In-game item use, wardrobe interactions and rendering remain unverified.
+
+### Duelist display bindings
+
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
 
 The source at `engine/js/core/strings.js` feeds the combat log through `ui/log.js`, the card-face diagnostics through `ui/faces.js`, and the phone help through `ui/dom.js`. The `decks` group stays outside this adapter because `engine/save.js` compares the saved starter deck's name with a dictionary value. Other mixed-use keys remain open for consumer review. The rule parser still reads the original English definitions and matches `rulesWords` exactly. The catalog includes 654 name occurrences from literal stock card registrations. Each entry carries its card code. A pack supplies a visual alias for the card's placeholder art, detail heading, and the visible label for its alternate face. The localized lookup lives in the HTML/Canvas presentation path. It leaves the canonical name, card code, art links, rule strings, and save values in their original files. Dynamically constructed card definitions and other consumers such as the combat log, deck lists and quoted names in card text need separate bindings.
@@ -212,8 +224,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 18,124 | 5,829 | 48,459 |
-| Web v14 source snapshot | 18,136 | 5,831 | 48,422 |
+| Desktop v14 archive source snapshot | 18,703 | 5,530 | 47,800 |
+| Web v14 source snapshot | 18,715 | 5,532 | 47,763 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
