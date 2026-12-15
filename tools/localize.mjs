@@ -8,6 +8,7 @@ import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRen
 import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
+import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -108,6 +109,9 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const logOwner = logOwnerBinding(readSource(duelistLog));
+protectedRows.push({ ...logOwner.row, id: `${logOwner.row.id}:canonical`,
+  role: 'preserve-exactly', reason: 'canonical-duelist-log-format' });
 const freeDuelDecks = freeDuelDeckBindings(readSource);
 const browserDecks = deckBrowserBindings(readSource, freeDuelDecks);
 const deckSaveSpans = duelistDeckSaveSpans(readSource(duelistStrings));
@@ -264,6 +268,7 @@ for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { ro
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
+supported.set(logOwner.row.id, logOwner);
 for (const path of [duelistTitle, duelistDom]) {
   const menuRows = new Map([...playerRows, ...uncertainRows].filter(row => row.path === path)
     .map(row => [`${row.start}:${row.end}`, row]));
@@ -556,6 +561,8 @@ for (const [key, code] of freeDuelDecks.inheritedCards) {
   deckCards.set(code, related);
 }
 const cardNames = new Map();
+const logCardNames = [];
+let localizedLogOwner;
 const cardRules = [];
 const triggerRules = [];
 let duelistOwnTurn;
@@ -580,6 +587,11 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'duelist-log-owner') {
+    validateTextParts(row, binding, translated);
+    localizedLogOwner = logOwnerReplacement(row, binding, translated[0]);
+    continue;
+  }
   if (binding.mode === 'duelist-phone-help') {
     const [original] = validateTextParts(row, binding, translated);
     if (translated[0] !== original.text) {
@@ -611,6 +623,7 @@ for (const [id, { row, binding }] of supported) {
     if (translated[0] !== original.text) {
       const label = translated[0].trim();
       cardNames.set(binding.code, label);
+      logCardNames.push([JSON.stringify([binding.code, original.text]), label]);
       for (const key of deckCards.get(binding.code) ?? []) localizedDeckCopy.push([JSON.stringify([key, 'name', original.text]), label]);
       for (const [ref, code] of browserDecks.inheritedCards) {
         if (code === binding.code) localizedBrowserDeckCopy.push([JSON.stringify([ref, 'name', original.text]), label]);
@@ -760,6 +773,12 @@ if (cardNames.size) {
 }
 const generatedLabels = Boolean(generatedTriggerForms.size || triggerRules.length || duelistOwnTurn !== undefined);
 const generatedDuelistDisplay = Boolean(generatedCardRules || generatedLabels);
+if (logCardNames.length || cardRules.length || generatedDuelistDisplay || localizedLogOwner !== undefined) {
+  addRendererEdits(duelistLog, duelistLogEdits(readSource(duelistLog), {
+    names: logCardNames, words: cardRules, generated: generatedDuelistDisplay, triggers: triggerRules,
+    owner: localizedLogOwner,
+  }));
+}
 if (cardNames.size || cardRules.length || generatedDuelistDisplay) {
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }

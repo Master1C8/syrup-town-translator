@@ -208,6 +208,12 @@ The adapter parses HTML assembled at `innerHTML` and `insertAdjacentHTML` call s
 
 Each edition gained 343 entries, including Save/Load controls, changelog copy, collection prompts, and Honeycomb title buttons. The changelog's 21 cheat descriptions are editable. Their exact input prefixes are separately protected, including case and punctuation. The overlay rejects packs targeting a protected cheat key. Both editions passed full-catalog no-op checks and byte-for-byte verification with all 343 new entries and a 5,640-entry combined pack. The synthetic labels exercised quotes, angle brackets, ampersands, backticks and interpolation syntax. In-game display and interaction remain unverified.
 
+### Duelist combat log
+
+The live combat log reuses the existing card-name, authored rule, generated rule and trigger translations. It applies aliases only in the display formatter. The original visibility checks control when the viewer can read a card, and effect deduplication compares the original text even when localizations coincide. A chosen option uses the alias for the exact original option at the recorded index. The new `duelist-log:owner` entry controls how an opponent's name appears in possessive phrases around `{name}`. The original English rules and replay export paths remain intact.
+
+Both editions verified a scoped 13-entry pack and a combined pack with 7,561 text entries and 22 desktop texture replacements. A synthetic log fixture checked hidden effects, duplicate events and distinct events with identical translated prose. Full-catalog no-op packs emitted zero changed files. A duplicated owner placeholder and a stale pack failed before output. Live duel and replay presentation remain unverified.
+
 ### Duelist display bindings
 
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
@@ -331,8 +337,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,336 | 4,101 | 46,898 |
-| Web v14 source snapshot | 21,348 | 4,103 | 46,861 |
+| Desktop v14 archive source snapshot | 21,337 | 4,101 | 46,898 |
+| Web v14 source snapshot | 21,349 | 4,103 | 46,861 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
