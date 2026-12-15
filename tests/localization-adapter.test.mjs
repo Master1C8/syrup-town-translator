@@ -235,6 +235,27 @@ test('mod editor tooltips preserve command examples, flags and markup', () => {
   parseScript(patched);
 });
 
+test('mod editor command hints localize display and preserve the accepted keys and option logic', () => {
+  const source = String.raw`const tooltipArray = [];
+    const tabConfig = {};
+    function processLine(command) {
+      const suggestionData = { message: 'semicolon' };
+      let tooltipText = '';
+      if (command === 'finish') tooltipText = "FINISH command creates a button labeled \"Finish\".";
+      else if (suggestionData.message.includes('semicolon')) tooltipText = 'Use a finish command.<br>Try passTime() or (sp).';
+      suggestionData.tooltip = tooltipText;
+      return suggestionData;
+    }`;
+  const { entries, preserved } = modEditorTooltips(source);
+  assert.equal(entries.length, 2);
+  assert.deepEqual(preserved.map(row => row.raw), ['FINISH', 'finish', '<br>', 'passTime()', '(sp)']);
+  const texts = [['создаёт кнопку «Завершить».'], ['Введите команду', 'без аргументов.', 'Попробуйте', 'или', '.']];
+  const edits = entries.flatMap(({ row, binding }, index) => buildEdits(row, binding, texts[index], new Map()));
+  const process = runInNewContext(replace(source, edits) + '\nprocessLine');
+  assert.deepEqual({ ...process('finish') }, { message: 'semicolon', tooltip: 'FINISH создаёт кнопку «Завершить».' });
+  assert.equal(process('other').tooltip, 'Введите команду finish без аргументов.<br>Попробуйте passTime() или (sp).');
+});
+
 test('generated HTML separates an adjacent attribute from its label', () => {
   const source = 'box.innerHTML = `<button onclick="choose(1)"style="` + buttonStyle + `">Option</button>`;';
   const syntax = [];
