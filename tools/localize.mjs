@@ -39,6 +39,7 @@ import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
+import { scriptedChoiceSources, scriptedSceneChoices } from './scripted-scene-choices.mjs';
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
@@ -204,7 +205,9 @@ for (const span of freeDuelFormats.spans) {
   protectedRows.push({ ...span, id: `free-duel-format-source:${span.start}`, path: calendarHost,
     role: 'preserve-exactly', reason: 'canonical-free-duel-format' });
 }
-const sceneTransitions = sceneTransitionBindings(protectedRows);
+const scriptedChoices = new Map(scriptedChoiceSources.map(path => [path, scriptedSceneChoices(path, readSource(path))]));
+for (const { preserved } of scriptedChoices.values()) protectedRows.push(...preserved);
+const sceneTransitions = sceneTransitionBindings(protectedRows, [...scriptedChoices.values()].flatMap(value => value.records));
 const mailbox = mailboxBindings(readSource(mailboxSource));
 const changelog = changelogBindings(readSource(sceneRenderer));
 const mailboxSpans = new Map();
@@ -273,6 +276,11 @@ const playerRows = extractedPlayerRows.filter(row => {
 });
 for (const row of loadRows('needs-review.jsonl')) {
   const span = `${row.start}:${row.end}`;
+  if (row.reason === 'scene-unresolved-command' && scriptedChoices.get(row.path)?.generated.some(
+    ({ start, end }) => start <= row.start && row.end <= end)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-scripted-choice-generator' });
+    continue;
+  }
   const reason = targetControlReason(row);
   if (reason) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason });
@@ -547,7 +555,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
-    navigationSpans.get(`${row.path}:${span}`) ??
+    navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
     freeDuelDeckSpans.get(`${row.path}:${span}`);
   if (id) textBindings.set(row.id, id);

@@ -141,6 +141,10 @@ Both editions verified the 193-entry navigation pack and a 6,674-entry combined 
 
 Each edition has 182 `scene-transition:` entries covering the labels of 593 literal `trans` and `mtrans` commands. Commands with the same type, target and exact label share a binding. The inventory records all 593 display occurrences as well as the original protected command spans. The stock interpreter evaluates requirements, resolves the original target and prepares the click action. The overlay supplies the translated label at the call to the button renderer. Existing formatting and character substitutions stay in place.
 
+The same lookup covers 30 scripted choices, adding 20 catalog entries and reusing an existing Fox reward entry. It covers the Fox requirement lists, Tink's item and artifact choices, direct title and inventory buttons, the jiggy completion button, and both mod-thumbnail states. The default cancel label has its own entry. The original tables, item keys, conditional expressions and generated commands remain byte-for-byte intact. The renderer matches a display label against its command, original handler or target, and exact source wording.
+
+Both editions verified the 20-entry scripted-choice pack and the 8,505-entry combined overlay. The desktop build included 24 texture replacements. Comparing the emitted interpreter with the source confirmed that the localized label calls are its only changes in the focused overlay. Full-catalog no-op packs emitted zero files. A changed codename and a stale pack were rejected before output. In-game route and button behavior remain unverified.
+
 Another 66 entries cover literal `special` headings and notifications. They use the existing scene text renderer. The `special` command and its display style stay in place.
 
 A static pack with all 248 new bindings verified for both editions. A combined pack with 6,922 text entries and all 20 desktop texture bindings passed desktop verification. Web verification covered the same number of text entries. Full-catalog no-op packs emitted zero files, and injected codenames and stale packs failed before output. In-game route selection and heading layout remain unverified.
@@ -443,8 +447,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,229 | 3,715 | 46,491 |
-| Web v14 source snapshot | 22,241 | 3,717 | 46,454 |
+| Desktop v14 archive source snapshot | 22,249 | 3,703 | 46,477 |
+| Web v14 source snapshot | 22,261 | 3,705 | 46,440 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
