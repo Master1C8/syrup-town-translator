@@ -26,6 +26,8 @@ function reviewedDomMessage(path, scope, node) {
       object.type === 'CallExpression' && object.callee.object?.name === 'document' &&
       object.callee.property?.name === 'getElementById' && object.arguments[0]?.name === 'buttonName' &&
       ['LOAD', 'DELETE'].includes(node.right.value)) return { argument: node.right, html: true };
+  if (path === 'scripts/gameplay/savedata.js' && scope === 'saveTXT' && property.name === 'innerHTML' &&
+      object.name === 'downloadLink' && node.right.value === 'Download File') return { argument: node.right, html: true };
   if (path === 'scripts/gameplay/diggy.js' && scope === 'diggyPowerTick' && property.name === 'textContent' &&
       object.name === 'chip' && node.right.type === 'ConditionalExpression') return { argument: node.right.consequent, html: false };
 }

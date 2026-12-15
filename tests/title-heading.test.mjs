@@ -33,15 +33,20 @@ function generateTitle(redraw) {
     .reduce((code, edit) => code.slice(0, edit.start) + edit.value + code.slice(edit.end), source);
   let portrait = false;
   const holder = { innerHTML: '' };
-  const context = { holder, window: { matchMedia: () => ({ matches: portrait }) } };
+  const sizesById = new Map();
+  const context = { holder, window: { matchMedia: () => ({ matches: portrait }) },
+    document: { getElementById: id => ({ style: { set fontSize(value) { sizesById.set(id, value); } } }) } };
   runInNewContext(patched, context);
   for (portrait of [false, true]) {
+    sizesById.clear();
     context.generateTitle(portrait);
     const spans = parseFragment(holder.innerHTML).childNodes;
     assert.equal(spans.length, 13);
     assert.equal(spans.map(span => span.childNodes[0]?.value).join(''), input.join('') + 'v14');
     assert.ok(spans[0].attrs[0].value.includes(portrait ? 'left:10%' : 'left:20%'));
-    assert.ok(spans[0].attrs[0].value.includes('font-size:'));
+    assert.equal(sizesById.size, 12);
+    assert.match(sizesById.get('titleLetter0'), /vw$/u);
+    assert.equal(sizesById.has('titleLetter12'), false);
     assert.equal(spans.at(-1).attrs[0].value, "generateWindow('changelog')");
     assert.equal(context.titleResult.at(-1), (portrait ? context.mobileResult : context.landscapeResult).at(-1));
   }

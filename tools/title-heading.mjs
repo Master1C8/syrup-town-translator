@@ -64,12 +64,16 @@ export function titleHeadingEdits(source, translated, locale) {
   const values = JSON.stringify(translated.map(text => text.trim())).replaceAll('<', '\\u003c');
   const selection = "titleResult = window.matchMedia('(orientation: portrait)').matches ? mobileResult : landscapeResult;";
   const start = unique(source, selection) + selection.length;
-  const css = 'rotate:20deg;';
-  const letter = unique(source, css + '\">`+titleResult[x][0]+`</span>') + css.length;
-  const at = unique(source, 'function generateTitle(redraw) {');
+  const generator = parseScript(source).body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'generateTitle');
+  const loop = generator?.body.body.find(node => node.type === 'ForStatement' &&
+    source.slice(node.test?.start, node.test?.end) === 'x < titleResult.length');
+  if (!loop) throw new Error('Missing v14 title letter loop');
   return [
-    { start: at, end: at, value: vnrTitleLayout.toString() + '\n\n' },
+    { start: generator.start, end: generator.start, value: vnrTitleLayout.toString() + '\n\n' },
     { start, end: start, value: `\n\ttitleResult = vnrTitleLayout(titleResult, ${values}, ${JSON.stringify(locale)}, titleResult === mobileResult);` },
-    { start: letter, end: letter, value: '`+(titleResult[x][4] == null ? "" : "font-size:"+titleResult[x][4]+"vw;")+`' },
+    { start: loop.end, end: loop.end, value: `
+\tfor (const [index, slot] of titleResult.entries()) {
+\t\tif (slot[4] != null) document.getElementById('titleLetter' + index).style.fontSize = slot[4] + 'vw';
+\t}` },
   ];
 }

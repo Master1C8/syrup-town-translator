@@ -9,6 +9,7 @@ test('town display aliases preserve navigation keys, time state and saved progre
   const storyFile = 'scripts/gameplay/data.story.js';
   const windowsFile = 'scripts/menus/windows.js';
   const saveFile = 'scripts/gameplay/savedata.js';
+  const titleFile = 'scripts/gameplay/title.js';
   const hyenaFile = 'scripts/characters/hyena.js';
   const sources = new Map([
     [townLocations, `
@@ -58,6 +59,13 @@ function showSavedDate(datePrint) {
   const buttonName = 'saveDate';
   document.getElementById(buttonName).innerHTML += datePrint;
 }`],
+    [titleFile, `function showTaste(disabledCount, characterTotal, vegetarian) {
+  if (vegetarian) {
+    document.getElementById('buttonArea').innerHTML += \`<p class = "centeredText">\`+disabledCount+\` of \`+characterTotal+\` characters have been disabled, and will not appear!</p>\`;
+  } else {
+    document.getElementById('buttonArea').innerHTML += \`<p class = "centeredText">\`+disabledCount+\` of \`+characterTotal+\` characters have been disabled, and will not appear!</p>\`;
+  }
+}`],
     [storyFile, `
 function back() {
   printEncounterButton("fashionista", "statusQuoNo", "Go Back", 65, 15);
@@ -79,6 +87,8 @@ function back() {
   const gallery = find('encounter', 'Gallery');
   assert.equal(gallery.binding.staticSpans.length, 2);
   const map = find('format', '{location} - {encounter}');
+  const taste = find('format', '{disabled} of {total} characters have been disabled, and will not appear!');
+  assert.equal(taste.binding.staticSpans.length, 4);
   const translation = [
     [find('place', 'Town & Hall'), ['Place & Hall']],
     [find('location-button', 'Home'), ['Maison']],
@@ -92,6 +102,7 @@ function back() {
     [find('period', 'Morning'), ['Morning label']],
     [find('period', 'Evening'), ['Evening label']],
     [find('format', '{found} of {total} scenes'), ['Scenes {found}/{total}']],
+    [taste, ['Всего {total}, скрыто {disabled}']],
     [find('house-back', 'Go Back'), ['Retour maison']],
   ].map(([{ row, binding }, text]) => townNavigationReplacement(row, binding, text));
   assert.throws(() => townNavigationReplacement(map.row, map.binding, ['{location} {location}']), /placeholders/);
@@ -102,8 +113,9 @@ function back() {
   const calls = [];
   const titleDay = {};
   const saveDate = { innerHTML: '' };
+  const buttonArea = { innerHTML: '' };
   const sandbox = { calls, number: 0, locationIndex: 0, data: { player: { location: 'town', day: 2, time: 'Morning' } },
-    document: { getElementById: id => id === 'titleDay' ? titleDay : saveDate },
+    document: { getElementById: id => ({ titleDay, saveDate, buttonArea })[id] },
     countAllScenes: () => [1, 2],
     globalEncounterArray: [{ character: 'system', index: 'visit', name: 'Visit' }],
     writeFunction: (command, label) => calls.push([command, label]) };
@@ -141,4 +153,7 @@ function back() {
   assert.equal(saveDate.innerHTML, 'date<br>Scenes 1/2 (V)');
   sandbox.showSavedDate('a mod date');
   assert.ok(saveDate.innerHTML.endsWith('a mod date'));
+  sandbox.showTaste(2, 17, true);
+  sandbox.showTaste(0, 17, false);
+  assert.equal(buttonArea.innerHTML, '<p class = "centeredText">Всего 17, скрыто 2</p><p class = "centeredText">Всего 17, скрыто 0</p>');
 });

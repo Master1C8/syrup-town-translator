@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 25,792 | 793 | 34,632 |
-| Web v14 source snapshot | 25,804 | 795 | 34,595 |
+| Desktop v14 archive source snapshot | 25,794 | 785 | 34,632 |
+| Web v14 source snapshot | 25,806 | 787 | 34,595 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -577,6 +577,8 @@ The HTML coverage pass accounts for 1,754 earlier review rows per edition. It ve
 The animated title uses a single glossary-linked heading for its two rows. A localized heading creates display positions and sizes from the corresponding stock orientation layout. Both original layouts, title art paths, animation handlers and the clickable version entry remain available to the existing renderer. A static fixture checked the portrait and landscape paths and the original changelog action.
 
 The 17 stock first names use their approved glossary records in the town dialogue, Logbook, gallery and embedded Duelist cast. The display lookup checks the character ID and the exact stored name. A different name from a save remains the displayed name, and the original names and rename fields stay in the save format. The gallery caption uses the same display name and exposes a single reorderable argument.
+
+The character creator exposes both counters in the excluded-character caption. The save export exposes the download link label and retains the original filename and payload. The localized title applies glyph sizing after its existing HTML loop so its changes can be combined with protected title markup.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 

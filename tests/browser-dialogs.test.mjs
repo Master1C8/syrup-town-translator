@@ -63,3 +63,22 @@ function createGenericCard(config, isOrphan, targetIndex) {
   assert.equal(context.createGenericCard({ key: 'events' }, true, 'houseIntro'), 'scene and entry');
   assert.deepEqual(asked, ['Entry type: events', 'Scene houseIntro will be orphaned']);
 });
+
+test('save export link localizes its label and retains the download data', () => {
+  const source = `function saveTXT(data) {
+    const downloadLink = {};
+    downloadLink.download = 'Syrup.noodle';
+    downloadLink.innerHTML = 'Download File';
+    downloadLink.href = encode(data);
+    return downloadLink;
+  }`;
+  const { entries } = browserDialogBindings('scripts/gameplay/savedata.js', source);
+  assert.equal(entries.length, 1);
+  const [{ row, binding }] = entries;
+  const [{ start, end, value }] = browserDialogEdits(row, binding, ['Скачать & сохранить']);
+  const run = runInNewContext(source.slice(0, start) + value + source.slice(end) + '\nsaveTXT', { encode: JSON.stringify });
+  const save = { player: { day: 3 } };
+  assert.deepEqual({ ...run(save) }, {
+    download: 'Syrup.noodle', innerHTML: 'Скачать &amp; сохранить', href: JSON.stringify(save),
+  });
+});

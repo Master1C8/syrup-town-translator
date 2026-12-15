@@ -19,12 +19,17 @@ const promptLibraries = new Set([
 ].map(file => `scripts/webui/libraries/${file}`));
 
 export function dataControlReason(row) {
-  const { argument, called, field, key, layer, variable } = row.context;
+  const { argument, called, field, functionName, key, layer, variable } = row.context;
   // The adjacent classic diggy.js script replaces these globals before any gameplay consumer reads them.
   if (row.path === 'scripts/misc/test.js' && replacedDiggyTables.has(variable)) return 'superseded-diggy-table';
   if (promptLibraries.has(row.path)) return 'canonical-image-prompt-library';
   if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
   if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
+  if (row.path === 'scripts/gameplay/title.js' && functionName === 'introFunction' &&
+      ((called === 'drawPlayer' && argument === 0 && row.raw === 'playerSelf;expression:happy;') ||
+        (called === 'drawCharacter' && argument === 1 && ['class: thumbnailImage syrup;emotion:', ';'].includes(row.raw)))) {
+    return 'character-preview-renderer-options';
+  }
   if (layer === 'honeycomb' && /^scripts\/misc\/honeycomb\/honeycomb-content-[a-z-]+\.js$/u.test(row.path)) {
     if (row.path.endsWith('/honeycomb-content-cards.js') && honeycombDesignTables.has(field) &&
         (key === 'name' || key === 'description')) return 'honeycomb-design-table-metadata';
