@@ -3,8 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
-import { sceneMarkerPattern } from './scene-markers.mjs';
+import { buildEdits, buildPlayerFormEdits, classify, scriptBindings, overlaps, rendererEdits, sceneAllowsPlayerForms, sceneHeartSymbol, sceneRenderer, validateSyntax, validateTextParts } from './localization-adapter.mjs';
+import { sceneGrammarMarkerPrefix, sceneMarkerPattern } from './scene-markers.mjs';
+import { sceneCodenames } from './scene-codenames.mjs';
 
 import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
@@ -875,6 +876,25 @@ for (const row of [...playerRows, ...uncertainRows]) {
 for (const [path, rows] of protectedMarkup) {
   protectedByPath.set(path, mergedRanges([...(protectedByPath.get(path) ?? []), ...rows]));
 }
+const playerGrammar = new Set([...sceneCodenames(readSource(sceneRenderer))].filter(token => token.startsWith('*')));
+for (const { row, binding } of supported.values()) {
+  if (!sceneAllowsPlayerForms(row, binding)) continue;
+  const original = readSource(row.path);
+  const tokens = [];
+  let start = row.start;
+  for (const [piece, { fixed, text }] of binding.pieces.entries()) {
+    const end = start + (fixed ?? text).length;
+    if (playerGrammar.has(fixed)) {
+      const before = start > row.start ? original[start - 1] : '';
+      const after = end < row.end ? original[end] : '';
+      const pronoun = /^\*[hH](?:e|im|is)$/u.test(fixed) && /[ .']/u.test(after) &&
+        (fixed.startsWith('*H') || before === ' ');
+      tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
+    }
+    start = end;
+  }
+  if (tokens.length) binding.playerFormTokens = tokens;
+}
 const unresolved = uncertainRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id)).length;
 const excluded = {};
 const excludedRows = playerRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id));
@@ -888,6 +908,7 @@ if (action === 'catalog') {
     id: row.id, path: row.path, line: row.line, reason: row.reason, context: row.context,
     pieces: binding.pieces, placeholders: binding.placeholders,
     ...(binding.operands && { operandSources: binding.operands.map(({ expression }) => expression) }),
+    ...(binding.playerFormTokens && { playerFormTokens: binding.playerFormTokens }),
   }));
   writeFileSync(destination, jsonText({ ...header, excluded, unresolved, entries }), { flag: 'wx' });
   console.log(`${edition}: ${entries.length} patchable occurrences; ${excludedCount} excluded; ${unresolved} unresolved.`);
@@ -943,11 +964,20 @@ if (pack.schemaVersion !== header.schemaVersion || typeof pack.locale !== 'strin
   throw new Error('Invalid, empty or stale localization pack');
 }
 const targets = new Map();
+const playerForms = new Map();
 for (const entry of pack.entries) {
-  if (!supported.has(entry.id) || targets.has(entry.id) || !Array.isArray(entry.text)) {
+  if (!supported.has(entry.id) || targets.has(entry.id) || playerForms.has(entry.id)) {
     throw new Error(`Unknown, duplicate or malformed localization target: ${entry.id}`);
   }
-  targets.set(entry.id, entry.text);
+  if (entry.forms !== undefined && entry.text === undefined) {
+    const { row, binding } = supported.get(entry.id);
+    if (!sceneAllowsPlayerForms(row, binding)) throw new Error(`Player forms require scene text: ${entry.id}`);
+    playerForms.set(entry.id, entry.forms);
+  } else if (entry.forms === undefined && Array.isArray(entry.text)) {
+    targets.set(entry.id, entry.text);
+  } else {
+    throw new Error(`Expected text or player forms for ${entry.id}`);
+  }
 }
 
 let media;
@@ -960,6 +990,7 @@ if (images.length) {
 }
 
 const markers = new Map();
+const grammarMarkers = new Map();
 const gatheringMarkers = new Map();
 const gatheringEdits = [];
 const dynamicMarkers = new Map();
@@ -1043,7 +1074,7 @@ for (const { row, binding } of honeycombVariants.entries) {
 }
 for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents]) {
   const variants = localizedHoneycombVariants.get(id);
-  if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
+  if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !playerForms.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];
   if (binding.mode === 'honeycomb-progression-display') {
     validateTextParts(row, binding, translated);
@@ -1328,6 +1359,8 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
       else if (row.context.condition || row.context.conditionFormat) honeycombConditions++;
       else honeycombDescriptions++;
     }
+  } else if (playerForms.has(id)) {
+    edits = buildPlayerFormEdits(row, binding, playerForms.get(id), markers, grammarMarkers);
   } else edits = buildEdits(row, binding, translated, markers);
   if (!edits.length) continue;
   const phone = phoneHelpByDesktopId.get(id);
@@ -1362,9 +1395,9 @@ for (const [path, edits] of dynamicEdits) addRendererEdits(path, edits);
 const diggyReward = diggyMessages.length || localizedJunkNames ?
   diggyRewardEdits(readSource(diggySource), diggyMessages, locale, localizedJunkNames) : null;
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
-if (markers.size || gatheringMarkers.size || dynamicMarkers.size || diggyReward?.scene) {
+if (markers.size || gatheringMarkers.size || dynamicMarkers.size || grammarMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,
-    diggyReward?.scene, dynamicMarkers));
+    diggyReward?.scene, dynamicMarkers, grammarMarkers));
 }
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const localizedConditions = honeycombConditions || conditionWordOverrides.length || conditionListOverrides.length || conditionGrammarOverrides.length;
@@ -1552,7 +1585,9 @@ const output = new Map();
 const transforms = new Map();
 for (const [path, edits] of editsByPath) {
   const original = readSource(path);
-  if (sceneMarkerPattern.test(original)) throw new Error(`Marker collision: ${path}`);
+  if (sceneMarkerPattern.test(original) || grammarMarkers.size && original.includes(sceneGrammarMarkerPrefix)) {
+    throw new Error(`Marker collision: ${path}`);
+  }
   const { result, reverse } = spliceSource(original, edits);
   if (spliceSource(result, reverse).result !== original) throw new Error(`Source round trip differs: ${path}`);
   validateSyntax(path, result);
@@ -1574,7 +1609,7 @@ for (const [path, { bytes }] of mediaFiles ?? []) {
   output.set(path, bytes);
 }
 const receipt = {
-  ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
+  ...header, locale, packSha256: sha256(packText), selected: targets.size + playerForms.size, markers: markers.size,
   ...(honeycombDescriptions && { honeycombDescriptions }),
   ...(honeycombValues && { honeycombValues }),
   ...(honeycombSubjects && { honeycombSubjects }),

@@ -6,7 +6,7 @@ import { dynamicSceneMarkerPrefix } from './dynamic-scene-lines.mjs';
 import { reviewedScenePieces } from './scene-prose-review.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 import { sceneWriterArgument } from './scene-writer-display.mjs';
-import { addSceneMarker, sceneMarkerPattern, sceneMarkerPrefix } from './scene-markers.mjs';
+import { addSceneMarker, sceneGrammarMarkerPrefix, sceneMarkerPattern, sceneMarkerPrefix } from './scene-markers.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
 const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 'calendar-choice']);
@@ -166,6 +166,61 @@ export function validateTextParts(row, binding, translated) {
   return editable;
 }
 
+export function sceneAllowsPlayerForms(row, binding) {
+  return sceneText.has(row.reason) && ['scene', 'scene-plain'].includes(binding.mode);
+}
+
+export function buildPlayerFormEdits(row, binding, forms, markers, grammarMarkers) {
+  if (!sceneAllowsPlayerForms(row, binding) || !forms || Object.keys(forms).length !== 2) {
+    throw new Error(`Invalid player forms: ${row.id}`);
+  }
+  const grammar = binding.playerFormTokens ?? [];
+  const forbidden = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
+  function validGrammar(text) {
+    return typeof text === 'string' && text.isWellFormed() && !forbidden.test(text) &&
+      !text.includes(sceneMarkerPrefix) && !text.includes(sceneGrammarMarkerPrefix);
+  }
+  for (const key of ['masc', 'fem']) {
+    const form = forms[key];
+    if (!form || !Array.isArray(form.text) || !Array.isArray(form.grammar) ||
+        form.grammar.length !== grammar.length || !form.grammar.every(validGrammar) ||
+        form.text.some(text => typeof text === 'string' && text.includes(sceneGrammarMarkerPrefix))) {
+      throw new Error(`Invalid ${key} player form or grammar slots: ${row.id}`);
+    }
+    validateTextParts(row, binding, form.text);
+  }
+  const edits = [];
+  const render = binding.mode === 'scene-plain' ? text => text.trim() : text => escapeHtml(text.trim());
+  let offset = row.start;
+  let textIndex = 0;
+  let grammarIndex = 0;
+  for (const [index, piece] of binding.pieces.entries()) {
+    const original = piece.text ?? piece.fixed;
+    const end = offset + original.length;
+    if (piece.text?.trim()) {
+      const { masc, fem } = forms;
+      const male = masc.text[textIndex];
+      const female = fem.text[textIndex++];
+      if (male !== original || female !== original) {
+        const leading = original.match(/^\s*/u)[0];
+        const trailing = original.match(/\s*$/u)[0];
+        const marker = addSceneMarker(markers, { masc: render(male), fem: render(female), original: render(original) });
+        edits.push({ start: offset, end, value: leading + marker + trailing });
+      }
+    } else if (grammar[grammarIndex]?.piece === index) {
+      const { nickname, pronoun } = grammar[grammarIndex];
+      const id = grammarMarkers.size + 1;
+      const base = sceneGrammarMarkerPrefix + id;
+      grammarMarkers.set(id, { masc: render(forms.masc.grammar[grammarIndex]), fem: render(forms.fem.grammar[grammarIndex]), nickname, pronoun });
+      grammarIndex++;
+      // The original token remains between the delimiters for the stock form and nickname expansion.
+      edits.push({ start: offset, end: offset, value: base + 'A__' }, { start: end, end, value: base + 'Z__' });
+    }
+    offset = end;
+  }
+  return edits;
+}
+
 export function buildEdits(row, binding, translated, markers) {
   const editable = validateTextParts(row, binding, translated);
   if (translated.every((text, index) => text === editable[index].text)) return [];
@@ -242,13 +297,14 @@ export function buildEdits(row, binding, translated, markers) {
   return edits;
 }
 
-export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false, dynamicMarkers = new Map()) {
+export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false, dynamicMarkers = new Map(), grammarMarkers = new Map()) {
   const tree = parseScript(source);
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
   if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
       last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(sceneMarkerPrefix) ||
-      source.includes(gatheringMarkerPrefix) || source.includes('__VND__') || source.includes(dynamicSceneMarkerPrefix)) {
+      source.includes(gatheringMarkerPrefix) || source.includes('__VND__') || source.includes(dynamicSceneMarkerPrefix) ||
+      source.includes(sceneGrammarMarkerPrefix)) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const dictionary = jsString(Object.fromEntries(markers));
@@ -274,9 +330,26 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map(), dig
     patterns.push('__VND__');
     branches.push('if (marker === "__VND__" && typeof vnrDiggySceneText === "string") return vnrDiggySceneText;');
   }
+  if (grammarMarkers.size) {
+    dictionaries.push(`const vnRevivalPlayerGrammar = ${jsString(Object.fromEntries(grammarMarkers))};`);
+    patterns.push(`${sceneGrammarMarkerPrefix}(?<grammar>\\d+)A__(?<stockForm>[\\s\\S]*?)${sceneGrammarMarkerPrefix}\\k<grammar>Z__`);
+    branches.push('if (groups.grammar) {\n' +
+      '      const form = vnRevivalPlayerGrammar[groups.grammar];\n' +
+      '      if (!form || (form.nickname && data.player.nickname != null)) return groups.stockForm;\n' +
+      '      const gender = data.player.gender;\n' +
+      '      if (gender !== "masc" && gender !== "fem") return groups.stockForm;\n' +
+      '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return "";\n' +
+      '      return form[gender];\n' +
+      '    }');
+  }
+  const hasForms = [...markers.values()].some(value => typeof value === 'object');
+  const ordinary = hasForms ? 'const label = vnRevivalLines[marker];\n' +
+    '    if (!label || typeof label === "string") return label ?? marker;\n' +
+    '    return data.player.gender === "fem" ? label.fem : data.player.gender === "masc" ? label.masc : label.original;'
+    : 'return vnRevivalLines[marker] ?? marker;';
   const display = `text.replace(/${patterns.join('|')}/g, (marker, ...captures) => {\n` +
     `    const groups = captures.at(-1);\n    ${branches.join('\n    ')}\n` +
-    '    return vnRevivalLines[marker] ?? marker;\n  })';
+    `    ${ordinary}\n  })`;
   return [
     { start: renderer.start, end: renderer.start, value: dictionaries.join('\n') + '\n\n' },
     { start: last.argument.start, end: last.argument.end, value: display },

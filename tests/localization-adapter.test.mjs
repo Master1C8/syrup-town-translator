@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import { full } from 'acorn-walk';
-import { buildEdits, classify, overlaps, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
+import { buildEdits, buildPlayerFormEdits, classify, overlaps, rendererEdits, sceneHeartSymbol, scriptBindings, validateTextParts } from '../tools/localization-adapter.mjs';
 import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits, duelistTextSizeSpans,
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
@@ -103,6 +103,60 @@ test('scene markers survive the stock uWu filter before translated text expands'
   assert.equal(display('Leave ' + token), 'Weave Вернись. OwO');
   settings.uwu = false;
   assert.equal(display('Leave ' + token), 'Leave Вернись.');
+});
+
+test('player forms preserve the stock grammar tokens and use renamed nicknames at display time', () => {
+  const binding = { mode: 'scene', pieces: [
+    { text: 'Ask ' }, { fixed: '*He' }, { text: ' now? ' }, { fixed: '<br>' }, { fixed: '*Master' }, { text: '.' },
+  ], playerFormTokens: [{ piece: 1, pronoun: true }, { piece: 4, nickname: true }] };
+  const original = binding.pieces.map(piece => piece.text ?? piece.fixed).join('');
+  const item = { id: 'forms', reason: 'scene-dialogue', start: 0, end: original.length };
+  const forms = {
+    masc: { text: ['Сказал', 'сейчас? ', '.'], grammar: ['ему', 'Хозяин'] },
+    fem: { text: ['Сказала', 'сейчас? ', '.'], grammar: ['ей', 'Хозяйка'] },
+  };
+  const markers = new Map(), grammar = new Map();
+  assert.throws(() => buildPlayerFormEdits(item, binding, { masc: forms.masc }, markers, grammar), /Invalid player forms/);
+  assert.throws(() => buildPlayerFormEdits(item, binding,
+    { ...forms, fem: { ...forms.fem, grammar: ['ей'] } }, markers, grammar), /grammar slots/);
+  const edits = buildPlayerFormEdits(item, binding, forms, markers, grammar);
+  const patched = replace(original, edits);
+  assert.ok(patched.includes('*He') && patched.includes('*Master') && patched.includes('<br>'));
+  const fixture = `function replaceCodenames(text) {
+    if (data.player.nickname != null) text = text.replace('*Master', data.player.nickname);
+    if (data.player.gender === 'masc') text = text.replace('*He', 'He').replace('*Master', 'Master');
+    if (data.player.gender === 'fem') text = text.replace('*He', 'She').replace('*Master', 'Mistress');
+    if (data.player.uwu) text = text.replace('<br>', 'TESTTHING').replace(/[lrLR]/g, 'w').replace('TESTTHING', '<br>') + ' OwO';
+    return text;
+  }`;
+  const context = { data: { player: { gender: 'masc' } } };
+  const expand = runInNewContext(replace(fixture, rendererEdits(fixture, markers, new Map(), false, new Map(), grammar)) + '\nreplaceCodenames', context);
+  assert.equal(expand(patched), 'Сказал ему сейчас? <br>Хозяин.');
+  context.data.player.gender = 'fem';
+  assert.equal(expand(patched), 'Сказала ей сейчас? <br>Хозяйка.');
+  context.data.player.nickname = 'June';
+  context.data.player.pronouns = true;
+  assert.equal(expand(patched), 'Сказала  сейчас? <br>June.');
+  context.data.player.uwu = true;
+  assert.equal(expand(patched), 'Сказала  сейчас? <br>June. OwO');
+});
+
+test('paired prose supports Russian agreement with no English grammar token', () => {
+  const row = { id: 'narration', reason: 'scene-narration', start: 0, end: 9 };
+  const binding = { mode: 'scene', pieces: [{ text: 'I went in' }] };
+  const markers = new Map();
+  const edits = buildPlayerFormEdits(row, binding, {
+    masc: { text: ['Я вошёл'], grammar: [] }, fem: { text: ['Я вошла'], grammar: [] },
+  }, markers, new Map());
+  const fixture = 'function replaceCodenames(text) { return text; }';
+  const context = { data: { player: { gender: 'fem' } } };
+  const expand = runInNewContext(replace(fixture, rendererEdits(fixture, markers)) + '\nreplaceCodenames', context);
+  const patched = replace('I went in', edits);
+  assert.equal(expand(patched), 'Я вошла');
+  context.data.player.gender = 'masc';
+  assert.equal(expand(patched), 'Я вошёл');
+  context.data.player.gender = '';
+  assert.equal(expand(patched), 'I went in');
 });
 
 test('codename discovery retains scene variables and leaves uWu spellings available to translate', () => {

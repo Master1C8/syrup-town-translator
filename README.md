@@ -95,6 +95,24 @@ A pack uses this structure. Copy the generated catalog's entire `source` object 
 
 Provide one string for each nonblank `text` piece in order. The tool inserts the catalog's `fixed` pieces in place, including original markup and recognized substitutions such as the player name. An omitted occurrence keeps its original English. Exact no-op values emit no replacement file. To use an overlay for an authorized local runtime trial, take a separate full copy of the matching original game and compare the listed `originalSha256` values with its files. Merge only the files listed in `localization-receipt.json` at their original relative paths. The receipt is for verification and can stay with the overlay.
 
+### Player agreement in scenes
+
+A scene entry can use `forms` in place of its top-level `text` array. Supply both `masc` and `fem`. Each form has the usual `text` array and a `grammar` array in the order listed by the entry's `playerFormTokens`. Use `grammar: []` for a scene without such tokens. A grammar slot can be an empty string when the surrounding prose supplies the agreement.
+
+For a line with one editable piece followed by `*him`, a Russian entry can use these forms.
+
+```json
+{
+  "id": "<catalog occurrence ID>",
+  "forms": {
+    "masc": { "text": ["Скажи"], "grammar": ["ему"] },
+    "fem": { "text": ["Скажи"], "grammar": ["ей"] }
+  }
+}
+```
+
+The renderer selects the form from the existing save. The original tokens still pass through the stock substitutions, and `*Master` and `*master` display the saved nickname when present. Applicable pronoun tokens follow the stock pronoun setting. The catalog's fixed tags, ordinary name substitutions, and surrounding scene commands keep their source bytes.
+
 ### Inventory and Duelist bindings
 
 The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
