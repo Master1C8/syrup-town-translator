@@ -117,6 +117,14 @@ The display lookup uses the original character ID, achievement ID where applicab
 
 Both editions passed byte-for-byte verification with a 206-entry character pack and a 5,287-entry combined pack. The character pack changed only `scripts/menus/trophies.js` and `scripts/menus/logbook.js`. Full-catalog no-op overlays changed zero files. Stale packs and added character substitutions failed before output. In-game unlocks, branching and rendering remain unverified.
 
+### Town navigation and encounter labels
+
+Each v14 edition has 193 `town-navigation:` entries for stock place names, doors and exits, encounter captions and alternate names, the home shortcut, and map encounter prefixes. The same museum labels appear on exterior and interior routes. Duplicate entries share a binding when their destination and exact label match. Location names, scene IDs, click targets, requirements, character substitutions and saved shortcuts keep their canonical values.
+
+The shortcut format has a `{location}` placeholder. The map encounter format has `{location}` and `{encounter}`, both required exactly once. The order and surrounding prose are editable. Aliases are resolved at display time against the exact original value. The existing route selection, completion crowns, encounter eligibility and map ordering apply before the relevant label is drawn.
+
+Both editions verified the 193-entry navigation pack and a 6,674-entry combined pack. Full-catalog no-op packs emitted zero files. A malformed map format and a stale pack were rejected before output. A synthetic route fixture checked that the displayed caption can move ahead of its location while the original route ID and scene ID reach the renderer. In-game route selection and layout remain unverified.
+
 ### Scrapbook and generation sidecars
 
 Ten `scrapbook-ui:` entries cover the scrapbook selection label, save notifications, missing notes, detail controls and the magazine page's accessible save label. Existing HTML bindings cover the window title and empty state. The scrapbook reads stock image notes from `scripts/misc/image-list.js` and renders them verbatim as text. Both editions record all 3,329 image keys and 3,329 generation prompts as protected spans with stable IDs. The image paths double as save keys and existence checks. The prompts preserve the original generation instructions.
@@ -265,8 +273,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 20,258 | 4,329 | 47,348 |
-| Web v14 source snapshot | 20,270 | 4,331 | 47,311 |
+| Desktop v14 archive source snapshot | 20,451 | 4,258 | 47,198 |
+| Web v14 source snapshot | 20,463 | 4,260 | 47,161 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

@@ -23,6 +23,7 @@ import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapb
 import { cheatGuide, cheatGuideControls, generatedHtmlSpans } from './generated-html-display.mjs';
 import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
+import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -100,6 +101,17 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const navigation = townNavigationBindings(readSource, characterDisplay.keys());
+const navigationSpans = new Map();
+for (const { row, binding } of navigation.entries) {
+  for (const { path, start, end } of binding.staticSpans) {
+    const span = `${path}:${start}:${end}`;
+    if (navigationSpans.has(span)) throw new Error(`Duplicate town navigation span: ${span}`);
+    navigationSpans.set(span, row.id);
+    protectedRows.push({ id: `town-navigation-source:${span}`, path, start, end,
+      raw: readSource(path).slice(start, end), role: 'preserve-exactly', reason: 'canonical-navigation-source' });
+  }
+}
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
@@ -187,6 +199,7 @@ for (const { entries } of characterDisplay.values()) {
     supported.set(row.id, { row, binding });
   }
 }
+for (const { row, binding } of navigation.entries) supported.set(row.id, { row, binding });
 const duelistRuleSpans = new Map();
 for (const path of sourceFiles.keys()) {
   if (!path.startsWith(duelistCards) || !path.endsWith('.js')) continue;
@@ -272,7 +285,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi;
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
+    navigationSpans.get(`${row.path}:${span}`);
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();
@@ -404,6 +418,7 @@ let duelistOwnTurn;
 const duelistReminders = [];
 const inventoryLabels = [];
 const characterLabels = [];
+const navigationLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -454,6 +469,12 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = characterDisplayReplacement(row, binding, translated);
     if (replacement) characterLabels.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'town-navigation') {
+    validateTextParts(row, binding, translated);
+    const replacement = townNavigationReplacement(row, binding, translated);
+    if (replacement) navigationLabels.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -573,6 +594,9 @@ if (inventoryLabels.length) {
 if (characterLabels.length) {
   for (const [path, edits] of characterRendererEdits(readSource, characterLabels)) addRendererEdits(path, edits);
 }
+if (navigationLabels.length) {
+  for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -633,6 +657,7 @@ const receipt = {
   ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
   ...(inventoryLabels.length && { inventoryLabels: inventoryLabels.length }),
   ...(characterLabels.length && { characterLabels: characterLabels.length }),
+  ...(navigationLabels.length && { navigationLabels: navigationLabels.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

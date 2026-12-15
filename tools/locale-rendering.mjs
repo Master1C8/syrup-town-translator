@@ -13,10 +13,11 @@ export function localeRenderingEdits(readSource, locale) {
     [styles, [{ start: end, end, value: `
 /* Localized text blocks determine direction from their own text. */
 :where(.rawText, .specialText, .centeredText, .textName, .textContent > p,
-       .choiceText, .choiceTextPersona, .choiceTextLobotomy, .hcCardNameText, .hcCardTextBody) {
+       .choiceText, .choiceTextPersona, .choiceTextLobotomy, .pictureButton, .textContentSyrup.switch,
+       .hcCardNameText, .hcCardTextBody) {
   unicode-bidi: plaintext;
 }
-:where(.rawText, .specialText, .centeredText, .textContent > p) {
+:where(.rawText, .specialText, .centeredText, .textContent > p, .pictureButton, .textContentSyrup.switch) {
   overflow-wrap: anywhere;
 }
 ` }]],
