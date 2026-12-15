@@ -65,18 +65,20 @@ import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNa
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
 import { modEditorLabels, modEditorSource, modEditorTooltips } from './mod-editor-display.mjs';
-import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource } from './diagnostic-display.mjs';
+import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource, diagnosticTabBindings,
+  diagnosticTabSource } from './diagnostic-display.mjs';
 import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
 import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
 import { titleHeadingBinding, titleHeadingEdits, titleSource } from './title-heading.mjs';
 import { storyNameBindings, storyNameEdits } from './story-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
-const commands = ['catalog', 'inventory', 'build', 'verify'];
-const reportOnly = ['catalog', 'inventory'].includes(action);
+const commands = ['catalog', 'inventory', 'check', 'build', 'verify'];
+const hasOverlayOutput = action === 'build' || action === 'verify';
 if (!commands.includes(action) || !gameRoot || !exportRoot || !packPath || extra.length ||
-    (reportOnly ? outputPath : !outputPath)) {
+    hasOverlayOutput !== Boolean(outputPath)) {
   throw new Error('Usage: npm run localize -- catalog|inventory <source-root> <export> <report.json>\n' +
+    '       npm run localize -- check <source-root> <export> <pack.json>\n' +
     '       npm run localize -- build|verify <source-root> <export> <pack.json> <overlay>');
 }
 const root = realpathSync(gameRoot);
@@ -92,7 +94,7 @@ function safeDestination(path) {
   }
   return destination;
 }
-const destination = safeDestination(outputPath ?? packPath);
+const destination = action === 'check' ? undefined : safeDestination(outputPath ?? packPath);
 const extractor = fileURLToPath(new URL('./extract.mjs', import.meta.url));
 const sha256 = input => createHash('sha256').update(input).digest('hex');
 const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
@@ -281,11 +283,13 @@ const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
 const diagnostic = diagnosticBindings(readSource(diagnosticSource));
+const diagnosticTabs = diagnosticTabBindings(readSource(diagnosticTabSource), diagnostic.codes);
 const rooby = roobyBindings(readSource(roobySource));
 const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
 const titleHeading = titleHeadingBinding(readSource(titleSource));
 const storyNames = storyNameBindings(readSource, characterDisplay.keys());
-protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved, ...titleHeading.preserved, ...storyNames.preserved);
+protectedRows.push(...diagnostic.preserved, ...diagnosticTabs.preserved, ...rooby.preserved, ...eggDialogue.preserved,
+  ...titleHeading.preserved, ...storyNames.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -327,6 +331,10 @@ for (const { path } of sourceFiles.values()) {
 }
 function dataOrDomControl(row) {
   if (duelistDisplaySites.get(row.path)?.controls.has(`${row.start}:${row.end}`)) return 'duelist-dom-tag-or-class';
+  if (row.path === diagnosticTabSource) {
+    const tabControl = diagnosticTabs.preserved.find(({ start, end }) => start <= row.start && row.end <= end);
+    if (tabControl) return tabControl.reason;
+  }
   return dataControlReason(row);
 }
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
@@ -441,6 +449,7 @@ for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
 }
 for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
+for (const entry of diagnosticTabs.entries) supported.set(entry.row.id, entry);
 for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
@@ -777,6 +786,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
+    (row.path === diagnosticTabSource ? diagnosticTabs.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
     (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
     storyNames.aliases.get(`${row.path}:${span}`) ??
@@ -963,6 +973,7 @@ if (pack.schemaVersion !== header.schemaVersion || typeof pack.locale !== 'strin
     Object.entries(source).some(([key, value]) => pack.source?.[key] !== value)) {
   throw new Error('Invalid, empty or stale localization pack');
 }
+if (action === 'check' && images.length) throw new Error('Static check requires a text-only localization pack');
 const targets = new Map();
 const playerForms = new Map();
 for (const entry of pack.entries) {
@@ -1596,6 +1607,7 @@ for (const [path, edits] of editsByPath) {
     end: edit.end, delta: reverse[index].end - edit.end,
   })));
 }
+let protectedSpansChecked = 0;
 for (const row of protectedRows) {
   const transform = transforms.get(row.path);
   if (!transform) continue;
@@ -1603,6 +1615,7 @@ for (const row of protectedRows) {
   if (output.get(row.path).slice(row.start + delta, row.end + delta) !== row.raw) {
     throw new Error(`Protected source changed after reinsertion: ${row.id}`);
   }
+  protectedSpansChecked++;
 }
 for (const [path, { bytes }] of mediaFiles ?? []) {
   if (output.has(path)) throw new Error(`Overlapping text and media paths: ${path}`);
@@ -1650,6 +1663,11 @@ const receipt = {
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
   })),
 };
+if (action === 'check') {
+  console.log(JSON.stringify({ source, locale, packSha256: receipt.packSha256, selected: receipt.selected,
+    textFiles: receipt.files.length, protectedSpansChecked }, null, 2));
+  process.exit(0);
+}
 output.set('localization-receipt.json', jsonText(receipt));
 
 function* overlayFiles(folder, base = folder) {

@@ -66,12 +66,15 @@ Use Node.js 22 or later. The localization tool reads the verified v14 source sna
 ```sh
 npm run localize -- catalog 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-catalog.json
 npm run localize -- inventory 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-inventory.json
+npm run localize -- check 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json
 npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm test
 ```
 
 For the web snapshot, use `inputs/web-v14` and `extracted/v14-web` consistently. Each catalog includes its edition and fingerprints. Packs for the desktop and web snapshots must reference the matching catalog. The build needs a new output directory and its existing parent. The extraction and source trees are read-only inputs.
+
+The `check` command validates text packs by applying the same reinsertion, syntax and protected-span checks in memory. It prints the source and pack fingerprints and the counts of selected entries, affected text files and protected spans.
 
 A pack uses this structure. Copy the generated catalog's entire `source` object and use exact occurrence IDs from that same catalog.
 
