@@ -214,6 +214,8 @@ The live combat log reuses the existing card-name, authored rule, generated rule
 
 Both editions verified a scoped 13-entry pack and a combined pack with 7,561 text entries and 22 desktop texture replacements. A synthetic log fixture checked hidden effects, duplicate events and distinct events with identical translated prose. Full-catalog no-op packs emitted zero changed files. A duplicated owner placeholder and a stale pack failed before output. Live duel and replay presentation remain unverified.
 
+The duel animations and Choose One menu reuse the same aliases. Reveal banners, animation name tags and effect toasts use the display text. The Choose One menu still returns the original option index, preview card code and availability. When the overlay patches the choice toast, it suppresses a face-down opponent choice, matching the combat log and card information panel. Animation test names and executable rule arguments retain their original values. These bindings add no catalog entries. Synthetic fixtures cover the display and visibility conditions. In-game rendering and interaction still require runtime verification.
+
 ### Duelist display bindings
 
 Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.

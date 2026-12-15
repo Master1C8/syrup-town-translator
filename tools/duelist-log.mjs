@@ -59,7 +59,17 @@ export function duelistLogEdits(source, { names = [], words = [], generated = fa
     ${generated ? 'part = DL.text.vnrRuleDisplay(DL.CARDS[code], part, original);' : ''}
     return displayTriggerLabel(vnrLogTriggers, original, part);
   }
+  function vnrLogChoice(code, index, option, original) {
+    if (index < 0 || typeof original !== 'string' || !vnrLogWords.size) return original;
+    const definition = DL.CARDS[code];
+    if (!definition) return original;
+    const part = DL.text.parts(definition).find(part =>
+      (part.effects || []).indexOf(index) >= 0 && part.options?.[option] === original);
+    return part ? vnrLogPart(code, part).options?.[option] ?? original : original;
+  }
 `);
+  insert('return { add: add, ', 'return { add: add, '.length,
+    'displayCard: vnrLogName, displayPart: vnrLogPart, displayChoice: vnrLogChoice, ');
   if (names.length) {
     insert(nameReturn, 'return '.length, 'vnrLogName(code, ');
     insert(nameReturn, nameReturn.length - 1, ')');
@@ -76,11 +86,9 @@ export function duelistLogEdits(source, { names = [], words = [], generated = fa
   const recorded = "said[e.uid + '|' + line.text] = true;";
   insert(recorded, recorded.length, '\n        line.text = vnrDisplayText;');
   if (words.length) {
-    insert(chosenReturn, 0, `const vnrChoicePart = DL.text.parts(d).find(part =>
-        (part.effects || []).indexOf(e.idx) >= 0 && part.options?.[e.option] === lines[e.option]);
-      const vnrChosen = vnrChoicePart && vnrLogPart(e.code, vnrChoicePart).options?.[e.option];
-      `);
-    insert(chosenReturn, chosenReturn.indexOf('lines[e.option]'), 'vnrChosen ?? ');
+    const option = chosenReturn.indexOf('lines[e.option]');
+    insert(chosenReturn, option, 'vnrLogChoice(e.code, e.idx, e.option, ');
+    insert(chosenReturn, option + 'lines[e.option]'.length, ')');
   }
   return edits;
 }

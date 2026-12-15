@@ -9,6 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } from './duelist-log.mjs';
+import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -778,6 +779,16 @@ if (logCardNames.length || cardRules.length || generatedDuelistDisplay || locali
     names: logCardNames, words: cardRules, generated: generatedDuelistDisplay, triggers: triggerRules,
     owner: localizedLogOwner,
   }));
+}
+if (logCardNames.length || cardRules.length || generatedDuelistDisplay) {
+  addRendererEdits(duelistAnimations, duelistAnimationEdits(readSource(duelistAnimations), {
+    names: logCardNames.length > 0,
+    rules: cardRules.length > 0 || generatedDuelistDisplay,
+    choices: cardRules.length > 0,
+  }));
+}
+if (cardRules.length) {
+  addRendererEdits(duelistDuel, duelistChoiceEdits(readSource(duelistDuel)));
 }
 if (cardNames.size || cardRules.length || generatedDuelistDisplay) {
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
