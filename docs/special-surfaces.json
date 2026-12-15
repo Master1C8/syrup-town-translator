@@ -1,0 +1,76 @@
+[
+  {
+    "id": "syrup-scene-language",
+    "title": "Scene commands, character references, and generated dialogue",
+    "anchors": {
+      "scripts/gameplay/scenewriting.js": ["function writeHTML(", "function checkRequirements(", "function replaceCodenames(", "function fuseSpiritLines("],
+      "scripts/gameplay/encounters.js": ["function writeScene(", "function writeEvent("]
+    },
+    "reasons": ["scene-dialogue", "scene-requirement", "scene-local-alias", "scene-speaker-label", "scene-unresolved-command", "javascript-interpolation"],
+    "invariant": "Keep dispatch keys, conditions, embedded code and resource names byte-for-byte. A scene can branch from player state, attach spirit lines to a shared portrait and replace codenames and pronouns at display time.",
+    "route": "Localize extracted payloads and display labels through a renderer adapter. Keep the original interpreter inputs, branch identifiers and placeholders for later replay.",
+    "checks": ["A choice shows localized text and reaches the same exact scene ID.", "An unsatisfied condition suppresses the same line and the same speaker sprites remain attached to their dialogue.", "An invalid branch key fails the original guard."]
+  },
+  {
+    "id": "calendar-duel-branches",
+    "title": "No Nut November calendar choices, decks and duel outcomes",
+    "anchors": {
+      "scripts/misc/duelist/nnn2026-days.js": ["nnn2026Day(7,", "nnn2026Day(15,"],
+      "scripts/misc/duelist/duelist-host.js": ["duelistHost.sceneFromText", "duelistHost.picks.push(name)", "case \"credits\":"]
+    },
+    "reasons": ["calendar-choice", "calendar-dual-use-choice-key", "scene-credits"],
+    "invariant": "Calendar days, right-hand choice targets, saved picks, duel results, deck keys and block names determine execution and stay stable. Text-only choices without an explicit target are dual use.",
+    "route": "Localize the label through a separate display field and preserve the old target. Keep each episode and its result branches together.",
+    "checks": ["Each translated Day 7 starter label selects the same original deck key.", "Win and loss routes still enter their distinct named blocks.", "A locked day and a rejected choice remain inaccessible."]
+  },
+  {
+    "id": "duelist-executable-card-english",
+    "title": "Duelist card text compiled as rules",
+    "anchors": {
+      "scripts/misc/duelist/engine/js/data/cards/_table.js": ["rulesWords:"],
+      "scripts/misc/duelist/engine/js/engine/text.js": ["if (d.words) return d.words.map(wordsPart)"],
+      "scripts/misc/duelist/engine/js/engine/reader.js": ["var shown = DL.text.lines(d), rw = d.rulesWords"]
+    },
+    "reasons": ["duelist-english-rule-grammar"],
+    "invariant": "Duelist reads some printed English back through the rule parser. The original English rule bodies, mapping keys, quoted card references and punctuation can affect compiled behavior.",
+    "route": "Leave the canonical English grammar and parser-bound card names in place. Localize post-rule display, thumbnails and derived explanations using stable card and rule IDs.",
+    "checks": ["A card with words-only rules compiles to the same effects with localized display.", "A card with rulesWords continues to find the source line under the exact original key.", "A malformed English rule continues to fail before display."]
+  },
+  {
+    "id": "honeycomb-generated-rules",
+    "title": "Honeycomb generated ability copy and markup",
+    "anchors": {
+      "scripts/misc/honeycomb/honeycomb-effects.js": ["honeycomb.describeEffectArray = function", "honeycomb.cardTextMarkup"],
+      "scripts/misc/honeycomb/honeycomb-state.js": ["nameArray.map(function (name)"]
+    },
+    "reasons": [],
+    "invariant": "Displayed card and status wording is assembled from effect data, names and dynamic values. Highlight markers and game rule keys retain their runtime semantics.",
+    "route": "Localize at the description renderer or a display dictionary. Preserve effect operands, tooltip lookup keys and mixed text markup.",
+    "checks": ["Compare single-target and group descriptions with the same stored effects.", "Zero, singular and plural values render correctly with original markup and tooltip links.", "Extraction leaves an unknown effect identifier untouched."]
+  },
+  {
+    "id": "diagnostic-input-phrases",
+    "title": "Cheat prompt and help text",
+    "anchors": {
+      "scripts/index.js": ["function diagnostic(n)", "case \"pool noodle\":"],
+      "scripts/menus/windows.js": ["pool noodle - Unlocks"]
+    },
+    "reasons": [],
+    "invariant": "Exact input phrases match the diagnostic switch. Their display hints can be reworded but must continue to communicate a working input phrase.",
+    "route": "Translate help around the original code phrases. Separate any requested localized aliases from the original switch values.",
+    "checks": ["The original documented code reaches the same switch branch.", "A similarly spelled unknown command does not unlock content."]
+  },
+  {
+    "id": "art-and-generated-title",
+    "title": "Title art, rendered card faces and other visual text",
+    "anchors": {
+      "scripts/gameplay/title.js": ["var title = \"Syrup Town\"", "function generateTitle("],
+      "scripts/misc/duelist/engine/js/data/cards/_table.js": ["cards/art/<codename>"],
+      "scripts/css/style.css": ["--font-title"]
+    },
+    "reasons": [],
+    "invariant": "Exact art paths, card code names, orientation-specific title assets and layout geometry are tied to gameplay and title rendering. Some visible words may live only in raster artwork.",
+    "route": "Review the media inventory for baked text and verify each affected renderer, font and orientation prior to translation delivery.",
+    "checks": ["Render the same card and title in desktop and narrow layouts.", "Verify art references and fallback geometry after switching language.", "Mark visual text that cannot be read as unresolved."]
+  }
+]
