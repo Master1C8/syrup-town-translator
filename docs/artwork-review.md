@@ -10,7 +10,15 @@ Two sheets covered the 32 paths under `images-webp/system/ui/`. The original RGB
 
 - The media registry now covers save, settings, inventory, logbook, trophy and scrapbook labels, the two title images and the three legacy controls. The scrapbook image has partially covered Logbook lettering. No Fur, Furry and the large Settings button are archive assets with no source consumer verified in this audit.
 - Thirteen unlettered controls and decorative assets or legacy SV marks are explicitly preserved by path and source hash. The two audio-symbol controls retain their existing replacement bindings.
-- The reduced sheets leave the fine detail in `titleEmpty.webp`, `titleLandscape.webp` and `titlePortrait.webp` under review. Other artwork directories also require review.
+- The three title backgrounds were reviewed separately at full composition and in source-pixel crops. The title text is rendered independently over these backgrounds. `titleLandscape` and `titlePortrait` have painted mailbox panels and door fixtures. `titleEmpty` has a small painted mark on the mailbox flag with no reliably readable words. The audit preserves the three backgrounds. Other artwork directories still require review.
+
+The 1280 × 568 WebP80 composition preview has SHA-256 `274c94c93e48c7f2786b5edf68321345a618d3baf135ba28ecd1887aeb7f8a28`. The 850 × 690 WebP80 detail preview has SHA-256 `f5ad5eaaf543d9228553b3011165e92fdafd2b635b1780fc36568ddf25b8a429`. Crop bounds are [left, top, width, height] in the original raster.
+
+| Background | Source SHA-256 | Mailbox | Door | Runtime consumer |
+| --- | --- | --- | --- | --- |
+| `titleEmpty.webp` | `cc70a72141f51350e1d42da72fe2f0378b58d4fc03560751ddf920293e7a150f` | `[246, 670, 130, 130]` | `[553, 527, 107, 65]` | `title.js`, `index.js`, `scenewriting.js` |
+| `titleLandscape.webp` | `fa025c8e81138c1f7fe849c1e8dbe64d65d737bb0485b2d771b37eb9d64685f1` | `[356, 1140, 250, 236]` | `[1190, 1020, 180, 134]` | `style.css` landscape background |
+| `titlePortrait.webp` | `2384c21bc001366a9ed0b991095391cba180afbcd3c44b359df534b91eceb413` | `[0, 1820, 135, 290]` | `[702, 1380, 196, 156]` | `style.css` portrait background |
 
 The delivered mechanism permits an opaque RGB WebP replacement for `titleFull.webp`. The registry requires matching mode, dimensions, frame count and metadata for each replacement. RGBA assets also require the original decoded alpha mask. All 16 source images round-tripped as an empty overlay, and a pack with 16 synthetic replacements and one text entry verified byte for byte. These pack checks exercise format and reinsertion. In-game display and typography remain unverified.
 

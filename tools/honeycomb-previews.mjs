@@ -8,18 +8,21 @@ import { definitionLabelEdits, definitionLabelTables } from './honeycomb-definit
 const directory = 'scripts/misc/honeycomb';
 const optionResult = '"Choose " + (countWord == null ? entry.pickCount : countWord) + ": " + pieceArray.join(", or ") + "."';
 const optionFormat = 'Choose {count}: {options}.';
+const summonLimit = 'honeycomb.tuning.chessmaster.regularSlotCount';
+const collectionFormat = '{group} {rarity}';
 export const previewSources = [
   [`${directory}/honeycomb-content-abilities.js`, ['abilityArray']],
   [`${directory}/honeycomb-content-enemies.js`, ['enemyArray', 'encounterArray']],
   [`${directory}/honeycomb-content-map.js`, ['eventArray', 'restOptionArray']],
   [`${directory}/honeycomb-content-tutorial.js`, ['tutorialEventArray', 'enemyArray', 'encounterArray']],
   [`${directory}/honeycomb-content-lust-events.js`, ['lustEventContentArray', 'encounterArray']],
-  [`${directory}/honeycomb-progression.js`, ['restEnding']],
+  [`${directory}/honeycomb-progression.js`, ['restEnding', 'collectionFormat']],
   [`${directory}/honeycomb-text-tooltips.js`, ['tooltipTextArray']],
   [`${directory}/honeycomb-content-statuses.js`, ['statusArray']],
   [`${directory}/honeycomb-content-characters.js`, ['characterArray', 'mechanicArray', 'relicArray', 'equipmentArray', 'relicRarityArray', 'effectOptions']],
   [`${directory}/honeycomb-content-cards.js`, ['keywordArray', 'cardTypeArray', 'cardTagArray', 'effectOptions']],
   [`${directory}/honeycomb-state.js`, ['resourceArray']],
+  [`${directory}/honeycomb-tuning.js`, ['displayTuning']],
   [`${directory}/honeycomb-choices.js`, ['effectOptionFormat']],
 ];
 
@@ -38,6 +41,30 @@ const descriptionKinds = new Map([
   ['mechanicArray', 'mechanic-description'],
   ['keywordArray', 'keyword-description'],
 ]);
+
+function matchingNode(tree, predicate, label) {
+  const matches = [];
+  full(tree, node => { if (predicate(node)) matches.push(node); });
+  if (matches.length !== 1) throw new Error(`Unexpected Honeycomb ${label}`);
+  return matches[0];
+}
+
+function summonDescription(source, tree = parseScript(source)) {
+  const summon = entriesOf(tree, 'keywordArray').find(entry => get(entry, 'index')?.value === 'summonPiece');
+  const description = get(summon, 'description');
+  function read(node) {
+    const text = staticText(node);
+    if (text) return text;
+    if (source.slice(node.start, node.end) === summonLimit) return { value: '{count}', spans: [] };
+    if (node.type !== 'BinaryExpression' || node.operator !== '+') throw new Error('Unexpected Summon description operand');
+    const left = read(node.left);
+    const right = read(node.right);
+    return { value: left.value + right.value, spans: [...left.spans, ...right.spans] };
+  }
+  const message = read(description);
+  if (message.value.split('{count}').length !== 2) throw new Error('Unexpected Summon description limit');
+  return { description, message };
+}
 
 function outfitLines(text) {
   return text.split(/\.\s+(?=[A-Z0-9+\-])/).map(line => line.trim()).filter(Boolean)
@@ -163,6 +190,21 @@ export function previewBindings(path, source, tables, outfitTerms) {
     }
   }
   for (const table of tables) {
+    if (table === 'displayTuning') {
+      const labels = matchingNode(tree, node => keyOf(node) === 'cardCollectionLabels', 'collection labels').value;
+      for (const field of ['starter', 'broken', 'other', 'neutral']) {
+        add(get(labels, field), ['collection-label', field], { table: 'cardCollectionLabels', field });
+      }
+      const rarities = get(labels, 'rarityArray');
+      for (const field of ['starter', 'common', 'uncommon', 'rare', 'special']) {
+        add(get(rarities, field), ['collection-rarity', field], { table: 'cardCollectionLabels.rarityArray', field });
+      }
+      const ranks = matchingNode(tree, node => keyOf(node) === 'exposureRankArray', 'exposure ranks').value;
+      for (const rank of elements(ranks)) {
+        add(get(rank, 'name'), ['exposure-rank-name'], { table: 'exposureRankArray', rank: get(rank, 'rank')?.value });
+      }
+      continue;
+    }
     if (table === 'effectOptionFormat') {
       const matches = [];
       full(tree, node => {
@@ -197,6 +239,13 @@ export function previewBindings(path, source, tables, outfitTerms) {
       const ending = restEnding(tree);
       for (const field of choiceFields) add(get(ending, field), ['rest-exit', field], { restOption: 'exit', field });
       addRestResult(ending, 'exit');
+      continue;
+    }
+    if (table === 'collectionFormat') {
+      const join = matchingNode(tree, node => node.type === 'BinaryExpression' &&
+        source.slice(node.start, node.end) === 'group.label + " " + suffix', 'collection heading format');
+      add(join, ['collection-format'], { table: 'cardCollectionLabels', field: 'format' }, false,
+        { value: collectionFormat, spans: staticText(join.left.right).spans });
       continue;
     }
     const isEntity = table === 'enemyArray' || table === 'characterArray';
@@ -239,7 +288,22 @@ export function previewBindings(path, source, tables, outfitTerms) {
         for (const field of fields) add(get(entry, field), [kind, index, field], { table, key: index, field });
       } else if (descriptionKinds.has(table)) {
         const kind = descriptionKinds.get(table);
-        add(get(entry, 'description'), [kind, index], { kind, key: index, field: 'description' });
+        const context = { kind, key: index, field: 'description' };
+        if (table === 'keywordArray' && index === 'summonPiece') {
+          const { description, message } = summonDescription(source, tree);
+          add(description, ['summon-description-format'], context, false, message);
+        } else {
+          add(get(entry, 'description'), [kind, index], context);
+        }
+        if (table === 'mechanicArray') {
+          for (const orb of elements(get(entry, 'orbArray'))) {
+            const key = get(orb, 'index')?.value;
+            if (typeof key !== 'string') continue;
+            for (const field of ['name', 'description']) {
+              add(get(orb, field), ['mechanic-orb', index, key, field], { mechanic: index, orb: key, field });
+            }
+          }
+        }
         if (table === 'statusArray') add(get(entry, 'holderWord'), ['holder-word', index],
           { kind: 'holder-word', key: index, field: 'holderWord' });
       } else if (itemTables.has(table)) {
@@ -439,6 +503,10 @@ export function previewRendererEdits(readSource, kinds, generated) {
   if (kinds.has('effect-option') || kinds.has('effect-option-format')) addEffectOptionEdits(wrap, kinds);
   if (kinds.has('outfit-name')) addOutfitNameEdits(wrap);
   if (kinds.has('outfit-description')) addOutfitDescriptionEdits(wrap);
+  if (['outfit-name', 'collection-label', 'collection-rarity', 'collection-format'].some(kind => kinds.has(kind))) {
+    addCollectionEdits(wrap, kinds);
+  }
+  if (kinds.has('exposure-rank-name')) addExposureRankEdits(wrap);
   definitionLabelEdits(wrap, kinds);
   function speech(value, prefix, expected = 1) {
     wrap(runtimeFiles.map, `honeycomb.eventOverlay.say(${value})`, value, prefix, expected);
@@ -486,11 +554,35 @@ export function previewRendererEdits(readSource, kinds, generated) {
     if (kinds.has(kind)) wrap(path, 'return String(definition.description).replace(', 'definition.description',
       `honeycomb.vnrHcPreviewText(["${kind}", definition.index], `);
   }
-  if (kinds.has('keyword-description')) {
-    const keyword = 'honeycomb.vnrHcPreviewText(["keyword-description", keyword.index], ';
+  if (kinds.has('keyword-description') || kinds.has('summon-description-format')) {
+    let keyword = 'honeycomb.vnrHcPreviewText(["keyword-description", keyword.index], ';
+    if (kinds.has('summon-description-format')) {
+      keyword = 'honeycomb.vnrHcKeywordDescription(keyword, ';
+      const anchor = 'honeycomb.tooltip.keywordPanel = function (keyword) {';
+      const template = summonDescription(readSource(`${directory}/honeycomb-content-cards.js`)).message.value;
+      wrap(runtimeFiles.tooltip, anchor, anchor, `honeycomb.vnrHcKeywordDescription = function (keyword, original) {
+  if (keyword.index === "summonPiece") {
+    const template = ${JSON.stringify(template)};
+    const count = String(${summonLimit});
+    if (template.replace("{count}", () => count) === original) {
+      return honeycomb.vnrHcPreviewText(["summon-description-format"], template).replace("{count}", () => count);
+    }
+  }
+  return honeycomb.vnrHcPreviewText(["keyword-description", keyword.index], original);
+};
+
+`, 1, '');
+    }
     wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description)', 'keyword.description', keyword);
     wrap(runtimeFiles.tooltip, 'honeycomb.escapeText(keyword.description == null ? "" : keyword.description)',
       'keyword.description == null ? "" : keyword.description', keyword);
+  }
+  if (kinds.has('mechanic-orb')) {
+    for (const [field, anchor] of [
+      ['name', 'honeycomb.tooltip.heading(orb.name, definition.colorHint, definition.name)'],
+      ['description', 'honeycomb.escapeText(orb.description)'],
+    ]) wrap(runtimeFiles.tooltip, anchor, `orb.${field}`,
+      `honeycomb.vnrHcPreviewText(["mechanic-orb", definition.index, orb.index, "${field}"], `);
   }
   if (kinds.has('item')) addItemEdits(wrap, kinds);
   if (generated) {
@@ -505,6 +597,52 @@ export function previewRendererEdits(readSource, kinds, generated) {
       'honeycomb.describeEffectArray(entry.effectArray)', prefix);
   }
   return output;
+}
+
+function addCollectionEdits(wrap, kinds) {
+  const path = `${directory}/honeycomb-progression.js`;
+  wrap(path, 'honeycomb.cardCollectionGroup = function (card) {', '(card', '', 1, ', vnrHcDisplay');
+  wrap(path, 'honeycomb.cardCollectionHeading = function (card) {', '(card', '', 1, ', vnrHcDisplay');
+  if (kinds.has('collection-label')) {
+    for (const field of ['starter', 'broken', 'other', 'neutral']) {
+      const label = `labels.${field}`;
+      wrap(path, `label: ${label}`, label, `vnrHcDisplay ? honeycomb.vnrHcPreviewText(["collection-label", "${field}"], `,
+        1, `) : ${label}`);
+    }
+    const neutral = 'honeycomb.tuning.ui.cardCollectionLabels.neutral';
+    wrap(runtimeFiles.review, `index: "neutral", name: ${neutral}`, neutral,
+      'honeycomb.vnrHcPreviewText(["collection-label", "neutral"], ');
+  }
+  if (kinds.has('outfit-name')) {
+    const outfit = 'outfitArray[scanIndex]';
+    wrap(path, `label: ${outfit}.name`, `${outfit}.name`,
+      `vnrHcDisplay ? honeycomb.vnrHcPreviewText(["outfit-name", ${outfit}.index], `, 1, `) : ${outfit}.name`);
+  }
+  const base = 'var group = honeycomb.cardCollectionGroup(card);';
+  wrap(path, base, base, '', 1, '\n\tconst vnrHcLabel = vnrHcDisplay ? honeycomb.cardCollectionGroup(card, true).label : group.label;');
+  // Group boundaries and early exits still use the original labels. Format only the displayed heading.
+  wrap(path, 'return group.label;', 'group.label', 'vnrHcDisplay ? vnrHcLabel : ', 1, '');
+  const result = 'suffix == null ? group.label : group.label + " " + suffix';
+  const template = `honeycomb.vnrHcPreviewText(["collection-format"], ${JSON.stringify(collectionFormat)})`;
+  const rarity = kinds.has('collection-rarity') ?
+    'honeycomb.vnrHcPreviewText(["collection-rarity", card.rarity], suffix)' : 'suffix';
+  wrap(path, `return ${result};`, result,
+    `vnrHcDisplay ? (suffix == null ? vnrHcLabel : ${template}.replace(/\\{(group|rarity)\\}/g, (_, key) => key === "group" ? vnrHcLabel : ${rarity})) : `,
+    1, '');
+  wrap(runtimeFiles.ui, 'honeycomb.escapeText(groupLabel)', 'groupLabel', 'honeycomb.cardCollectionHeading(card, true) ?? ', 1, '');
+}
+
+function addExposureRankEdits(wrap) {
+  for (const [file, anchor, expression = 'rank.name'] of [
+    ['gallery', 'queueEntry.rank : rank.name'],
+    ['overlays-map', 'rank == null ? null : rank.name'],
+    ['tooltip', '"weakness.noRankAside") : rank.name'],
+    ['tooltip', 'rankName: rank.name'],
+    ['tooltip', 'honeycomb.tooltip.heading(rank.name, honeycomb.tuning.ui.tooltipColor.lust'],
+    ['lust-events', '"Rank " + rankNumber : rank.name'],
+    ['ui', 'rank: source.rankOf.rank', 'source.rankOf.rank'],
+  ]) wrap(`${directory}/honeycomb-${file}.js`, anchor, expression,
+    'honeycomb.vnrHcPreviewText(["exposure-rank-name"], ');
 }
 
 function addEffectOptionEdits(wrap, kinds) {
