@@ -942,11 +942,12 @@ for (const { row, binding } of supported.values()) {
   for (const [piece, { fixed, text }] of binding.pieces.entries()) {
     const end = start + (fixed ?? text).length;
     const compound = compoundGrammar.get(fixed);
-    if (playerGrammar.has(fixed) || compound) {
+    const spacedPronoun = row.path !== duelistTutorialSource && fixed === ' I ';
+    if (playerGrammar.has(fixed) || compound || spacedPronoun) {
       const before = start > begin ? original[start - 1] : '';
       const after = end < limit ? original[end] : '';
-      const pronoun = row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is|imself)$/u.test(fixed) && /[ .']/u.test(after) &&
-        (fixed.startsWith('*H') || before === ' ');
+      const pronoun = spacedPronoun || row.path !== duelistTutorialSource && /^\*[hH](?:e|im|is|imself)$/u.test(fixed) &&
+        /[ .']/u.test(after) && (fixed.startsWith('*H') || before === ' ');
       tokens.push({ piece, token: fixed, nickname: fixed === '*Master' || fixed === '*master', pronoun });
       const id = `player-compound:${row.path}:${start}`;
       if (compound && !displayOnly && !compoundControls.has(id)) {

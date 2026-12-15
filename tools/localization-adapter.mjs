@@ -240,7 +240,10 @@ export function buildPlayerFormEdits(row, binding, forms, markers, grammarMarker
       const { nickname, pronoun } = grammar[grammarIndex];
       const id = grammarMarkers.size + 1;
       const base = sceneGrammarMarkerPrefix + id;
-      grammarMarkers.set(id, { masc: render(forms.masc.grammar[grammarIndex]), fem: render(forms.fem.grammar[grammarIndex]), nickname, pronoun });
+      const spaced = original === ' I ';
+      const grammarText = text => spaced ? ' ' + (text.trim() ? `${render(text)} ` : '') : render(text);
+      grammarMarkers.set(id, { masc: grammarText(forms.masc.grammar[grammarIndex]), fem: grammarText(forms.fem.grammar[grammarIndex]),
+        nickname, pronoun, ...(spaced && { hidden: ' ' }) });
       grammarIndex++;
       // The original token remains between the delimiters for the stock form and nickname expansion.
       edits.push({ start: offset, end: offset, value: base + 'A__' }, { start: end, end, value: base + 'Z__' });
@@ -431,7 +434,7 @@ function sceneDisplayLookup(markers, { gatheringMarkers, diggyScene, dynamicMark
         '      if (!form) return groups.stockForm;\n') +
       `      const gender = ${gender};\n` +
       '      if (gender !== "masc" && gender !== "fem") return groups.stockForm;\n' +
-      (town ? '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return "";\n' : '') +
+      (town ? '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return form.hidden ?? "";\n' : '') +
       `      return ${voiced('form[gender]')};\n` +
       '    }');
   }

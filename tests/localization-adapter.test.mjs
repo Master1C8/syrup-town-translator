@@ -186,6 +186,27 @@ test('paired prose supports Russian agreement with no English grammar token', ()
   assert.equal(expand(patched), 'I went in');
 });
 
+test('a stock first-person pronoun retains its original bytes and the spoken gap after suppression', () => {
+  const original = 'Play? Pshh. I <i>engineered</i>.';
+  const item = { id: 'first-person', reason: 'scene-dialogue', start: 0, end: original.length };
+  const binding = { mode: 'scene', pieces: [{ text: 'Play? Pshh.' }, { fixed: ' I ' }, { fixed: '<i>' },
+    { text: 'engineered' }, { fixed: '</i>' }, { text: '.' }], playerFormTokens: [{ piece: 1, pronoun: true }] };
+  const lines = new Map(), grammar = new Map();
+  const form = { text: ['Играть? Пф.', 'спроектировала', '.'], grammar: ['Я'] };
+  const patched = replace(original, buildPlayerFormEdits(item, binding, { masc: form, fem: form }, lines, grammar));
+  assert.ok(patched.includes('A__ I __'));
+  const stock = `function replaceCodenames(text) {
+    if (data.player.pronouns) text = text.replace(' I ', '');
+    return text;
+  }`;
+  const context = { data: { player: { gender: 'masc' } } };
+  const display = runInNewContext(replace(stock, rendererEdits(stock, lines, new Map(), false, new Map(), grammar, 'ru')) +
+    '\nreplaceCodenames', context);
+  assert.equal(display(patched), 'Играть? Пф. Я <i>спроектировала</i>.');
+  context.data.player.pronouns = true;
+  assert.equal(display(patched), 'Играть? Пф. <i>спроектировала</i>.');
+});
+
 test('linked choice and achievement displays expand the saved form without changing their source keys', () => {
   const markers = new Map(), grammar = new Map();
   const original = "Ask wolfF to be your *boyfriend<br>Reward";
