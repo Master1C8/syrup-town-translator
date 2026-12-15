@@ -40,6 +40,7 @@ import { localeRenderingEdits } from './locale-rendering.mjs';
 import { localizedCardFitEdits } from './honeycomb-card-fit.mjs';
 import { townNavigationBindings, townNavigationEdits, townNavigationReplacement } from './town-navigation.mjs';
 import { sceneTransitionBindings, sceneTransitionEdits } from './scene-transitions.mjs';
+import { reviewSceneFragments } from './scene-fragments.mjs';
 import { scriptedChoiceSources, scriptedSceneChoices } from './scripted-scene-choices.mjs';
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
@@ -264,11 +265,16 @@ for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRo
 for (const row of cheatControls) protectedRows.push(row);
 protectedRows.push(...legacyRelease.controls);
 const extractedPlayerRows = loadRows('player-text.jsonl');
+const extractedUncertainRows = loadRows('needs-review.jsonl');
+const sceneFragments = reviewSceneFragments([...extractedPlayerRows, ...extractedUncertainRows], readSource);
+protectedRows.push(...sceneFragments.preserved);
+const protectedFragments = new Set(sceneFragments.preserved.map(row => row.id));
 const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
 const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
 const playerRows = extractedPlayerRows.filter(row => {
+  if (protectedFragments.has(row.id)) return false;
   if (sceneHeartSymbol(row)) {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'scene-heart-symbol' });
     return false;
@@ -289,7 +295,8 @@ const playerRows = extractedPlayerRows.filter(row => {
   protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'release-history-version-key' });
   return false;
 });
-for (const row of loadRows('needs-review.jsonl')) {
+for (const row of extractedUncertainRows) {
+  if (protectedFragments.has(row.id)) continue;
   const span = `${row.start}:${row.end}`;
   if (row.reason === 'scene-unresolved-command' && scriptedChoices.get(row.path)?.generated.some(
     ({ start, end }) => start <= row.start && row.end <= end)) {
@@ -331,6 +338,7 @@ for (const row of protectedRows) {
   protectedByPath.set(row.path, ranges);
 }
 const supported = new Map();
+for (const [id, entry] of sceneFragments.entries) supported.set(id, entry);
 for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
 }
@@ -345,6 +353,7 @@ const scriptBindingsByPath = new Map();
 const namesByPath = new Map();
 const cardCodes = new Set();
 for (const row of playerRows) {
+  if (sceneFragments.aliases.has(row.id)) continue;
   if (row.path === gatheringSource && gatheringSpans.has(`${row.start}:${row.end}`)) continue;
   if (dynamicSceneId(row)) continue;
   const original = readSource(row.path);
@@ -556,6 +565,7 @@ for (const row of uncertainRows) {
   if (bindingId) reconciledUncertain.set(row.id, bindingId);
 }
 const textBindings = new Map(reconciledUncertain);
+for (const [occurrence, id] of sceneFragments.aliases) textBindings.set(occurrence, id);
 for (const [occurrence, id] of speakerLabels.bindings) textBindings.set(occurrence, id);
 for (const { parent, row } of speakerLabels.dialogueRows) {
   if (supported.has(row.id)) textBindings.set(parent, row.id);

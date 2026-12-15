@@ -145,6 +145,10 @@ The same lookup covers 30 scripted choices, adding 20 catalog entries and reusin
 
 Both editions verified the 20-entry scripted-choice pack and the 8,505-entry combined overlay. The desktop build included 24 texture replacements. Comparing the emitted interpreter with the source confirmed that the localized label calls are its only changes in the focused overlay. Full-catalog no-op packs emitted zero files. A changed codename and a stale pack were rejected before output. In-game route and button behavior remain unverified.
 
+Three `scene-fragment-label:` entries cover the purchase confirmation's Continue button and the mod editor's Author Name and New Character's Codename fields. The overlay edits only their display spans. The original shop handler, input IDs, interpolated values, and surrounding markup are protected. The remaining command fragments resolved to known dispatch, flag, shortcut, portrait, resource, form, and diagnostic source. Each is recorded as protected with its reason. Both editions now have zero unresolved rows in the `scene-unresolved-command` category. Other dialogue and narration categories still contain rows for review.
+
+The three-label overlay recovered the original bytes around every label on both editions. Both editions verified the combined 8,583-entry pack, with 24 desktop texture replacements, and produced empty full-catalog no-op overlays. Multiline label input and a stale pack were rejected before output. The purchase and mod form checks remain unrun in-game.
+
 Another 66 entries cover literal `special` headings and notifications. They use the existing scene text renderer. The `special` command and its display style stay in place.
 
 A static pack with all 248 new bindings verified for both editions. A combined pack with 6,922 text entries and all 20 desktop texture bindings passed desktop verification. Web verification covered the same number of text entries. Full-catalog no-op packs emitted zero files, and injected codenames and stale packs failed before output. In-game route selection and heading layout remain unverified.
