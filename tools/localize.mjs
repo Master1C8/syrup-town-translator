@@ -19,6 +19,7 @@ import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
+import { scrapbookMenuBindings, scrapbookProtectedRows, scrapbookRecords, scrapbookSource } from './scrapbook-source.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -95,6 +96,9 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const scrapbook = readSource(scrapbookSource);
+const scrapbookIndex = scrapbookRecords(scrapbook);
+for (const row of scrapbookProtectedRows(scrapbook, scrapbookIndex)) protectedRows.push(row);
 for (const row of loadRows('needs-review.jsonl')) {
   const span = `${row.start}:${row.end}`;
   if (row.context.key === 'category' && inventoryCategories.get(row.path)?.has(span)) {
@@ -150,6 +154,11 @@ for (const row of playerRows) {
   else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
 }
 const directCount = supported.size;
+const scrapbookMenuSpans = new Map();
+for (const { row, binding } of scrapbookMenuBindings(readSource)) {
+  supported.set(row.id, { row, binding });
+  scrapbookMenuSpans.set(`${row.path}:${row.start}:${row.end}`, row.id);
+}
 for (const [id, record] of inventoryById) {
   if (supported.has(id)) throw new Error(`Duplicate inventory localization ID: ${id}`);
   supported.set(id, record);
@@ -238,8 +247,9 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const span = `${row.start}:${row.end}`;
   const character = characterDisplay.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
+  const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id;
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi;
   if (id) textBindings.set(row.id, id);
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
@@ -261,11 +271,16 @@ if (action === 'catalog') {
 
 if (action === 'inventory') {
   const text = textInventory(playerRows, uncertainRows, protectedRows, supported, textBindings);
-  const assets = assetInventory(root, edition, sourceFiles);
+  const assets = assetInventory(root, edition, sourceFiles, scrapbookIndex);
   const media = loadMediaBindings(edition, assets);
   assets.mediaBindingsSha256 = media.sha256;
+  assets.counts = {};
   for (const entry of assets.entries) {
-    if (media.bindings.has(entry.path)) entry.binding = 'static-replacement';
+    if (media.bindings.has(entry.path)) {
+      entry.status = 'patchable';
+      entry.binding = 'static-replacement';
+    }
+    assets.counts[entry.status] = (assets.counts[entry.status] ?? 0) + 1;
   }
   writeFileSync(destination, jsonText({ ...header, text, assets }), { flag: 'wx' });
   console.log(JSON.stringify({ text: text.counts, assets: assets.status, assetPaths: assets.entries.length }, null, 2));
@@ -298,7 +313,7 @@ let media;
 let mediaFiles;
 if (images.length) {
   if (edition !== 'desktop-v14') throw new Error('The web source snapshot does not contain verified image originals');
-  media = loadMediaBindings(edition, assetInventory(root, edition, sourceFiles));
+  media = loadMediaBindings(edition, assetInventory(root, edition, sourceFiles, scrapbookIndex));
   if (pack.mediaBindingsSha256 !== media.sha256) throw new Error('Missing or stale media binding fingerprint');
   mediaFiles = buildMedia(packPath, images, media.bindings);
 }

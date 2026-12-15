@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory. Images and sidecars without reviewed bindings stay marked for asset review. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Five texture paths use static replacement bindings. The desktop inventory preserves 5,353 image sidecars and three music editing notes. The remaining 7,149 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Stock items, wardrobe and collection
 
@@ -116,6 +116,25 @@ Each edition has 206 `character-display:` entries. They cover the names and desc
 The display lookup uses the original character ID, achievement ID where applicable, field and exact text. It runs after the existing eligibility and branch checks. The source character tables retain unlock conditions, save IDs, image commands and their original references. Name substitutions and `<br>` breaks stay fixed. The bindings fall back to the original copy when an exact match is absent.
 
 Both editions passed byte-for-byte verification with a 206-entry character pack and a 5,287-entry combined pack. The character pack changed only `scripts/menus/trophies.js` and `scripts/menus/logbook.js`. Full-catalog no-op overlays changed zero files. Stale packs and added character substitutions failed before output. In-game unlocks, branching and rendering remain unverified.
+
+### Scrapbook and generation sidecars
+
+Ten `scrapbook-ui:` entries cover the scrapbook selection label, save notifications, missing notes, detail controls and the magazine page's accessible save label. Existing HTML bindings cover the window title and empty state. The scrapbook reads stock image notes from `scripts/misc/image-list.js` and renders them verbatim as text. Both editions record all 3,329 image keys and 3,329 generation prompts as protected spans with stable IDs. The image paths double as save keys and existence checks. The prompts preserve the original generation instructions.
+
+The archive's image text sidecars are preserved as production metadata. The stock game's scrapbook reads the generated JavaScript index, while the mod loader imports sidecars from user-provided mod packages. Each desktop sidecar with a matching index key links to that protected record by ID. Of the 5,353 image text sidecars, 2,793 match the runtime field exactly, 394 match after trimming, 132 differ and 2,034 have no matching key. The discrepancy report records a SHA-256 for every raw sidecar, including the 13 SVGs and three music notes. SVGs still require a lettering review.
+
+Reproduce the comparison after verifying the archive with `node tools/download.mjs verify`. Use a fresh extraction directory.
+
+```sh
+audit=extracted/desktop-sidecar-comparison
+mkdir "$audit"
+node -e 'for (const file of require("./inputs/desktop-v14/archive-inventory.json").files) if (file.family === "media-sidecar") console.log("Syrup Town/" + file.path)' > "$audit/paths.txt"
+tar --no-same-owner --no-same-permissions -xf 'inputs/Syrup Town v14 WEBP.rar' -C "$audit" -T "$audit/paths.txt"
+node tools/audit-media-sidecars.mjs inputs/desktop-v14/archive-inventory.json 'inputs/desktop-v14/Syrup Town' "$audit/Syrup Town" "$audit/comparison.json"
+shasum -a 256 "$audit/comparison.json"
+```
+
+The expected comparison digest is `5af5369f43e8a3cd625e20c0b0a5d7847923b514eaf52f179c7ee8e17b2a7071`. Both editions verified the 10 scrapbook entries on their own and in a 5,297-entry combined pack. The desktop pack also verified with one synthetic image replacement. Attempts to translate a protected prompt and use a previous catalog fingerprint failed before output. In-game scrapbook interaction and rendering remain unverified.
 
 ### Duelist display bindings
 
@@ -234,8 +253,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 19,064 | 5,434 | 47,364 |
-| Web v14 source snapshot | 19,076 | 5,436 | 47,327 |
+| Desktop v14 archive source snapshot | 19,074 | 5,433 | 47,358 |
+| Web v14 source snapshot | 19,086 | 5,435 | 47,321 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 

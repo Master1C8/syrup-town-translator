@@ -35,7 +35,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
   return { counts, entries };
 }
 
-export function assetInventory(root, edition, sourceFiles) {
+export function assetInventory(root, edition, sourceFiles, scrapbookIndex) {
   if (edition === 'web-v14') return { status: 'web-source-only', entries: [] };
   const path = join(dirname(root), 'archive-inventory.json');
   const bytes = readFileSync(path);
@@ -49,6 +49,14 @@ export function assetInventory(root, edition, sourceFiles) {
     const sourceFile = sourceFiles.get(file.path);
     if (file.sha256 && sourceFile?.sha256 !== file.sha256) {
       throw new Error(`Archive inventory differs from extracted source: ${file.path}`);
+    }
+    if (file.family === 'media-sidecar' && /^images-webp\/.*\.txt$/.test(file.path)) {
+      const key = file.path.slice('images-webp/'.length, -'.txt'.length);
+      return { ...file, status: 'protected', reason: 'original-image-generation-sidecar',
+        ...(scrapbookIndex.has(key) && { relatedRecord: `scrapbook-generation-prompt:${key}` }) };
+    }
+    if (file.family === 'media-sidecar' && /^sound\/music\/(?:combat1|map|title\.mp3)\.txt$/.test(file.path)) {
+      return { ...file, status: 'protected', reason: 'original-music-editing-notes' };
     }
     const status = file.family === 'text-source' ? 'text-inventory' :
       file.family === 'font' ? 'renderer-review' : 'asset-review';
