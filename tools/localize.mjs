@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax } from './localization-adapter.mjs';
 
 import { assetInventory, textInventory } from './localization-inventory.mjs';
+import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -121,6 +122,11 @@ if (action === 'catalog') {
 if (action === 'inventory') {
   const text = textInventory(playerRows, uncertainRows, protectedRows, supported, reconciledUncertain);
   const assets = assetInventory(root, edition, sourceFiles);
+  const media = loadMediaBindings(edition, assets);
+  assets.mediaBindingsSha256 = media.sha256;
+  for (const entry of assets.entries) {
+    if (media.bindings.has(entry.path)) entry.binding = 'static-replacement';
+  }
   writeFileSync(destination, jsonText({ ...header, text, assets }), { flag: 'wx' });
   console.log(JSON.stringify({ text: text.counts, assets: assets.status, assetPaths: assets.entries.length }, null, 2));
   process.exit(0);
@@ -128,6 +134,7 @@ if (action === 'inventory') {
 
 const packText = readFileSync(packPath, 'utf8');
 const pack = JSON.parse(packText);
+const images = pack.images === undefined ? [] : pack.images;
 let locale;
 try {
   [locale] = Intl.getCanonicalLocales(pack.locale);
@@ -135,7 +142,7 @@ try {
   throw new Error('Invalid pack locale');
 }
 if (pack.schemaVersion !== header.schemaVersion || typeof pack.locale !== 'string' || locale !== pack.locale ||
-    locale === 'en' || !Array.isArray(pack.entries) || !pack.entries.length ||
+    locale === 'en' || !Array.isArray(pack.entries) || !Array.isArray(images) || (!pack.entries.length && !images.length) ||
     Object.entries(source).some(([key, value]) => pack.source?.[key] !== value)) {
   throw new Error('Invalid, empty or stale localization pack');
 }
@@ -145,6 +152,15 @@ for (const entry of pack.entries) {
     throw new Error(`Unknown, duplicate or malformed localization target: ${entry.id}`);
   }
   targets.set(entry.id, entry.text);
+}
+
+let media;
+let mediaFiles;
+if (images.length) {
+  if (edition !== 'desktop-v14') throw new Error('The web source snapshot does not contain verified image originals');
+  media = loadMediaBindings(edition, assetInventory(root, edition, sourceFiles));
+  if (pack.mediaBindingsSha256 !== media.sha256) throw new Error('Missing or stale media binding fingerprint');
+  mediaFiles = buildMedia(packPath, images, media.bindings);
 }
 
 const markers = new Map();
@@ -207,10 +223,15 @@ for (const row of protectedRows) {
     throw new Error(`Protected source changed after reinsertion: ${row.id}`);
   }
 }
+for (const [path, { bytes }] of mediaFiles ?? []) {
+  if (output.has(path)) throw new Error(`Overlapping text and media paths: ${path}`);
+  output.set(path, bytes);
+}
 const receipt = {
   ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
+  ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
-    path, originalSha256: sourceFiles.get(path).sha256, sha256: sha256(contents),
+    path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
   })),
 };
 output.set('localization-receipt.json', jsonText(receipt));

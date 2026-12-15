@@ -1,0 +1,71 @@
+{
+  "edition": "desktop-v14",
+  "archiveSha256": "1dff491f14cd13dde9807927e169302c1f46f518e3a3fe6b5944316f4b2e2bc8",
+  "bindings": [
+    {
+      "path": "images-webp/system/ui/button-mods.webp",
+      "sourceSha256": "6eda20e2b0656ba2378ce051846175ed17a2eb095cf55df7c94cc9cb47db72c2",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/title.js"
+    },
+    {
+      "path": "images-webp/system/ui/buttonContinue.webp",
+      "sourceSha256": "5bad00976ef28e2bbe8b836e31462f5b6b5f8daa0712e4181d93d4968d7c16b9",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/title.js"
+    },
+    {
+      "path": "images-webp/system/ui/buttonHush.webp",
+      "sourceSha256": "439be074f148cfe1e609f7d134d97663286bb08ed25e966b8780c196e10cedd7",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "c148460720cde452f4997db2e739ce425688396576a7c19787fadd2ea80f367e",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/sound.js"
+    },
+    {
+      "path": "images-webp/system/ui/buttonNew.webp",
+      "sourceSha256": "5ceb013d3944ce840bb10e5644755104a8e047210e33873fbf476662dfe597e4",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "b29fd3a0aa6120f11bdd21f5169e4b3237513abf73fd1d7f34e9595d27b143d0",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/title.js"
+    },
+    {
+      "path": "images-webp/system/ui/buttonSound.webp",
+      "sourceSha256": "8589ce02933d4bb642c9bf60d1eed78afca47993e179e8f969a7a809574244e6",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 408,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "c148460720cde452f4997db2e739ce425688396576a7c19787fadd2ea80f367e",
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/gameplay/title.js"
+    }
+  ]
+}

@@ -103,6 +103,27 @@ The source at `engine/js/core/strings.js` feeds the combat log through `ui/log.j
 
 Calendar choice labels use a plain-text replacement for the branch with an explicit `>` target. The host still parses and records the original block names in `duelistHost.picks`, then sends the label to a button that displays text through `textContent`. Options whose label also serves as the branch key are excluded.
 
+### Desktop texture replacements
+
+The [media registry](docs/media-bindings.json) binds five v14 button assets to the verified desktop archive. The binding includes exact original file hashes, actual WebP format, dimensions, frame count, decoded alpha hashes, metadata hashes, and display consumers. These are static bindings. Lettering, artwork outside the intended edit, and in-game states still require review before delivery.
+
+Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
+
+```json
+{
+  "mediaBindingsSha256": "<fingerprint from the desktop inventory>",
+  "images": [{
+    "path": "images-webp/system/ui/buttonNew.webp",
+    "file": "images/new-button.webp",
+    "sha256": "<replacement SHA-256>"
+  }]
+}
+```
+
+Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry and alpha, and emits the replacement at the game's original path. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
+
+The static probe used a solid-color fixture with matching transparency, distinct from playable localized artwork. The generated overlay combined one image with text edits and passed byte-for-byte verification. Separate inputs with a wrong format, size, alpha channel or declared hash failed before any overlay was created.
+
 ### Static feasibility record
 
 The adapter currently handles native HTML text and approved display attributes, direct DOM text assignments, supported HTML fragments in direct DOM assignments, and selected scene narration, dialogue and choice labels. Scene substitutions are passed to the original parsers as neutral markers and expanded at the end of `replaceCodenames`. Commands, choice destinations and dynamic substitutions remain in their original positions. Each emitted file is reparsed, checked against every recorded protected span it contains, and reversed to the original source bytes. The overlay verifier rebuilds the expected files and compares their exact contents and path set.
@@ -112,6 +133,6 @@ The adapter currently handles native HTML text and approved display attributes, 
 | Desktop v14 archive source snapshot | 13,777 | 7,245 | 51,222 |
 | Web v14 source snapshot | 13,789 | 7,247 | 51,185 |
 
-An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The bundled fonts and fixed-width display areas need in-game checks at native sizes.
+An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
 Duelist's executable English rules, unclassified text, dual-use choice keys, unsupported card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.
