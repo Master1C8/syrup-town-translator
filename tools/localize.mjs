@@ -24,7 +24,8 @@ import { forecastBindings, forecastDisplayEdits, forecastReplacement } from './h
 import { honeycombEnemyRules, intentRuleBindings, intentRuleEdits, intentRuleReplacement } from './honeycomb-intent-rules.mjs';
 import { aimDisplayBindings, aimDisplayEdits, aimDisplayReplacement, honeycombAim, targetDisplayBindings, targetDisplayEdits, targetDisplayReplacement } from './honeycomb-targets.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
-import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
+import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeycombValueBindings, honeycombConditionBindings,
+  honeycombReviewedDescriptors, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { honeycombVariantBindings, honeycombVariantReplacement } from './honeycomb-variants.mjs';
 import { honeycombDescriptorControls } from './honeycomb-descriptor-controls.mjs';
 import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
@@ -504,8 +505,22 @@ for (const { row, binding } of [
   if (row.path !== honeycombEffects) honeycombTextSpans.set(row.path, spans);
 }
 const keywords = authoredKeywordNames(readSource(honeycombCards));
+const supplementalHoneycombDescriptors = new Map([
+  ['honeycomb-value:math:describe:4', 'reviewed'],
+  ['honeycomb-value:random:describe:1', 'reviewed'],
+  ['honeycomb-effect:temporaryHealth:2', 'reviewed'],
+  ['honeycomb-effect:removeTemporaryHealth:3', 'reviewed'],
+  ['honeycomb-effect:shiftParty:2', 'reviewed'],
+  ['honeycomb-effect:drawCardsWhere:1', 'reviewed'],
+  ['honeycomb-effect:curse:2', 'reviewed'],
+  ['honeycomb-effect:stealTemporaryHealth:1', 'normalized'],
+  ['honeycomb-effect:stealTemporaryHealth:2', 'normalized'],
+]);
+const supplementalHoneycomb = honeycombReviewedDescriptors(readSource(honeycombEffects), supplementalHoneycombDescriptors);
+if (supplementalHoneycomb.length !== supplementalHoneycombDescriptors.size ||
+    supplementalHoneycomb.some(({ row }) => supported.has(row.id))) throw new Error('Unexpected supplemental Honeycomb descriptors');
 const honeycombVariants = honeycombVariantBindings(supported, readSource(honeycombEffects));
-for (const entry of [...honeycombVariants.entries, ...honeycombFragmentBindings(readSource(honeycombEffects)),
+for (const entry of [...supplementalHoneycomb, ...honeycombVariants.entries, ...honeycombFragmentBindings(readSource(honeycombEffects)),
   ...honeycombListBindings(readSource(honeycombEffects))]) {
   supported.set(entry.row.id, entry);
   for (const { start, end } of entry.binding.staticSpans) honeycombSpans.set(`${start}:${end}`, entry.row.id);

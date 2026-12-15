@@ -7,6 +7,15 @@ const possession = [['your', '"your"'], ['subject', `who + "'s"`]];
 const reviewed = new Map([
   ['valueArray', new Map([
     ['rank', possession], ['missingHealth', possession], ['healthFraction', possession],
+    ['stat', [['default-subject', '"source"']]],
+    ['sumOver', [['default-group', '"each of them"']]],
+  ])],
+  ['conditionArray', new Map([
+    ['deckHasCards', [['one-card', '"a"']]],
+    ['isDowned', [['default-target', '"target"']]],
+    ['isBroken', [['default-target', '"target"']]],
+    ['hasDebuff', [['default-target', '"target"']]],
+    ['teammateBeaten', [['tag', '" that is a " + condition.tag']]],
   ])],
   ['effectArray', new Map([
     ['damage', [
@@ -15,6 +24,12 @@ const reviewed = new Map([
     ]],
     ['damageIgnoringTemporary', [['self', '" to yourself"']]],
     ['loseHealth', [['plural', '" lose "'], ['singular', '" loses "']]],
+    ['spendMechanic', [['all', '"all "']]],
+    ['soothe', [['formula-target', '" from" + object'], ['amount-target', '" from" + object']]],
+    ['shiftParty', [['command', '"Move"'], ['plural', '" move"'], ['singular', '" moves"']]],
+    ['takeChest', [['relic', '" and " + relic.name + "."']]],
+    ['duplicateCard', [['default-pile', '"hand"']]],
+    ['drawCardsWhere', [['every', '"Draw every "'], ['count', '"Draw " + honeycomb.describeValue(entry.amount) + " "']]],
     ['transferStatuses', [
       ['move', '"Move all "'], ['copy', '"Copy all "'], ['giver', '"them"'],
       ['move-own', '"Move all your "'], ['copy-own', '"Copy all your "'],
@@ -34,12 +49,19 @@ export function honeycombFragmentBindings(source) {
     for (const [code, messages] of scopes) {
       const describe = records.get(code)?.properties.find(node => node.key?.name === 'describe')?.value;
       if (!describe?.body) throw new Error('Missing Honeycomb fragment descriptor: ' + code);
-      const expected = new Map(messages.map(([key, expression]) => [expression, key]));
+      const expected = new Map();
+      for (const [key, expression] of messages) {
+        const keys = expected.get(expression) ?? [];
+        keys.push(key);
+        expected.set(expression, keys);
+      }
       const found = new Set();
       const add = node => {
-        const key = expected.get(source.slice(node.start, node.end));
-        if (!key) return;
-        if (found.has(key)) throw new Error('Duplicate Honeycomb fragment: ' + code + ':' + key);
+        const expression = source.slice(node.start, node.end);
+        const keys = expected.get(expression);
+        if (!keys) return;
+        const key = keys.shift();
+        if (!key) throw new Error('Unexpected duplicate Honeycomb fragment: ' + code + ':' + expression);
         found.add(key);
         const { text, staticSpans, operands } = messageFor(node, source);
         const id = 'honeycomb-fragment:' + code + ':' + key;

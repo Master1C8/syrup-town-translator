@@ -20,9 +20,15 @@ export function* alternatives(node) {
   }
 }
 
+function alwaysString(node) {
+  if (string(node) || node.type === 'TemplateLiteral') return true;
+  if (node.type === 'ConditionalExpression') return alwaysString(node.consequent) && alwaysString(node.alternate);
+  return node.type === 'BinaryExpression' && node.operator === '+' && (alwaysString(node.left) || alwaysString(node.right));
+}
+
 function stringSpine(node, leadingConditional) {
   if (string(node)) return [node];
-  if (leadingConditional && node.type === 'ConditionalExpression' && string(node.consequent) && string(node.alternate)) {
+  if (leadingConditional && node.type === 'ConditionalExpression' && alwaysString(node)) {
     return [node];
   }
   if (node.type !== 'BinaryExpression' || node.operator !== '+') return;
@@ -56,7 +62,7 @@ export function messageFor(node, source, punctuation = false) {
       if (node.expressions[index]) addOperand(node.expressions[index]);
     });
   } else {
-    const terms = stringSpine(node, punctuation === 'leading-conditional');
+    const terms = stringSpine(node, punctuation === 'leading-conditional' || punctuation === 'reviewed');
     if (!terms) return;
     for (const term of terms) {
       if (string(term)) addText(term.value, term.start + 1, term.end - 1);
@@ -66,7 +72,8 @@ export function messageFor(node, source, punctuation = false) {
   const text = skeleton.join('');
   const plain = staticText.join('');
   // Keep standalone keyword lines and existing marker syntax on the source path.
-  const separator = punctuation === 'leading-conditional' ? operands.length >= 2 :
+  const separator = punctuation === 'reviewed' ? operands.length >= 1 :
+    punctuation === 'leading-conditional' ? operands.length >= 2 :
     punctuation === 'spaces' ? /^ +$/u.test(plain) && operands.length >= 2 :
     punctuation && plain === ': ' && operands.length === 2;
   if ((!/\p{L}/u.test(plain) && !separator) || /[{}⟨⟩\r\n]/u.test(plain) ||
@@ -74,7 +81,7 @@ export function messageFor(node, source, punctuation = false) {
   return { text, staticSpans, operands };
 }
 
-function descriptorBindings(source, table, fields, namespace, path = honeycombEffects, leading = new Set()) {
+function descriptorBindings(source, table, fields, namespace, path = honeycombEffects, reviews = new Map()) {
   if (/\bvnrHc/.test(source)) {
     throw new Error('Honeycomb display helper names already exist');
   }
@@ -108,7 +115,18 @@ function descriptorBindings(source, table, fields, namespace, path = honeycombEf
       for (const [ordinal, node] of candidates.sort((a, b) => a.start - b.start).entries()) {
         const kind = table === 'valueArray' ? 'value' : table === 'conditionArray' ? 'condition' : 'effect';
         const id = `${namespace}:${code.value}:${kind !== 'effect' ? `${field}:` : ''}${ordinal + 1}`;
-        const message = messageFor(node, source, leading.has(id) ? 'leading-conditional' : false);
+        const review = reviews.get(id);
+        let expression = node;
+        const normalize = review === 'normalized';
+        if (normalize) {
+          const call = node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed &&
+            node.callee.property.name === 'replace' && node.arguments.length === 2 &&
+            node.arguments[0].regex?.pattern === '\\s+' && node.arguments[0].regex.flags === 'g' &&
+            node.arguments[1].value === ' ';
+          if (!call) throw new Error('Unexpected Honeycomb normalization: ' + id);
+          expression = node.callee.object;
+        }
+        const message = messageFor(expression, source, normalize ? false : review);
         if (!message) continue;
         bindings.push({
           row: {
@@ -119,6 +137,7 @@ function descriptorBindings(source, table, fields, namespace, path = honeycombEf
           binding: {
             mode: 'honeycomb-effect-display', pieces: [{ text: message.text }], staticSpans: message.staticSpans,
             operands: message.operands, placeholders: message.operands.map((_, index) => `{arg${index + 1}}`),
+            ...(normalize && { normalize }),
           },
         });
       }
@@ -136,10 +155,14 @@ export function honeycombValueBindings(source) {
 }
 
 export function honeycombLeadingDescriptors(source, leading) {
+  return honeycombReviewedDescriptors(source, new Map([...leading].map(id => [id, 'leading-conditional'])));
+}
+
+export function honeycombReviewedDescriptors(source, reviews) {
   return [
-    ...descriptorBindings(source, 'effectArray', ['describe'], 'honeycomb-effect', honeycombEffects, leading),
-    ...descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value', honeycombEffects, leading),
-  ].filter(({ row }) => leading.has(row.id));
+    ...descriptorBindings(source, 'effectArray', ['describe'], 'honeycomb-effect', honeycombEffects, reviews),
+    ...descriptorBindings(source, 'valueArray', ['describe', 'describePer'], 'honeycomb-value', honeycombEffects, reviews),
+  ].filter(({ row }) => reviews.has(row.id));
 }
 
 export function honeycombConditionBindings(path, source) {
@@ -208,7 +231,7 @@ export function vnrHcCapture(values, index, value) {
   return value;
 }
 
-export function vnrHcDescribe(recipe, english, values, frames, stock, variants = [], fragment = false) {
+export function vnrHcDescribe(recipe, english, values, frames, stock, variants = [], fragment = false, normalize = false) {
   if (frames && values?.every(value => value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))) {
     const selected = variants.find(([index, original]) => values[index] === original);
     const format = selected?.[2] ?? recipe;
@@ -225,13 +248,13 @@ export function vnrHcDescribe(recipe, english, values, frames, stock, variants =
         if (index >= 0) spans.push({ index, start, end: offset });
         return text;
       }).join('');
-      if (assembled === english) {
-        const edits = vnrHcMatchEdits(english, frames, true);
+      if ((normalize ? assembled.replace(/\s+/g, ' ') : assembled) === english) {
+        const edits = vnrHcMatchEdits(assembled, frames, true);
         const consumed = new Set();
         for (const { index, start, end } of spans) {
           const operandEdits = edits.filter(edit => edit.start >= start && edit.end <= end);
           operands[index] = vnrHcApplyEdits(operands[index], operandEdits, start);
-          if (fragment) for (const edit of operandEdits) consumed.add(english.slice(edit.start, edit.end));
+          if (fragment) for (const edit of operandEdits) consumed.add(assembled.slice(edit.start, edit.end));
         }
         if (fragment) {
           for (let index = frames.length - 1; index >= 0; index--) {
@@ -241,7 +264,10 @@ export function vnrHcDescribe(recipe, english, values, frames, stock, variants =
       }
       if (!fragment) frames.length = 0;
     }
-    const localized = format.replace(/\{arg([0-9]+)\}/g, (_, index) => operands[Number(index) - 1]);
+    const localized = format.replace(/\{arg([0-9]+)\}/g, (_, index) => {
+      const operand = operands[Number(index) - 1];
+      return normalize ? operand.replace(/\s+/g, ' ') : operand;
+    });
     frames.push({ english, localized });
   }
   return english;
@@ -265,8 +291,8 @@ export function descriptionEdits(row, binding, translated, variants = []) {
     ? original.match(/^\s*/u)[0] + translated.trim() + original.match(/\s*$/u)[0] : translated;
   const expression = JSON.stringify(changed ? text : null).replaceAll('<', '\\u003c');
   const stock = JSON.stringify(binding.pieces[0].text).replaceAll('<', '\\u003c');
-  const alternatives = variants.length || fragment ? ', ' + JSON.stringify(variants).replaceAll('<', '\\u003c') : '';
-  const options = alternatives + (fragment ? ', true' : '');
+  const alternatives = variants.length || fragment || binding.normalize ? ', ' + JSON.stringify(variants).replaceAll('<', '\\u003c') : '';
+  const options = alternatives + (binding.normalize ? ', false, true' : fragment ? ', true' : '');
   const edits = [{ start: row.start, end: row.start, order: fragment ? 1 : 0,
     value: '(() => { const vnrHcValues = vnrHcFrames ? [] : null; const vnrHcEnglish = (' }];
   for (const [index, { start, end }] of binding.operands.entries()) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { descriptionEdits, descriptionRendererEdits, honeycombCards, honeycombDescriptionBindings,
-  honeycombLeadingDescriptors, honeycombValueBindings, messageFor,
+  honeycombLeadingDescriptors, honeycombReviewedDescriptors, honeycombValueBindings, messageFor,
   vnrHcDescribe, vnrHcFinish, vnrHcGeneratedText } from '../tools/honeycomb-display.mjs';
 import { honeycombDescriptorControls } from '../tools/honeycomb-descriptor-controls.mjs';
 import { honeycombVocabularyBindings, honeycombVocabularyEdits } from '../tools/honeycomb-vocabulary.mjs';
@@ -254,6 +254,31 @@ function vnrHcPhrase(read) {
   frames.phrase = true;
   vnrHcDescribe('{arg1} instead', 'Otherwise: Next', ['Next'], frames, 'Otherwise: {arg1}', [], true);
   assert.equal(vnrHcFinish('Before. Otherwise: Next', frames, true), 'First. Later instead');
+});
+
+test('a normalized Honeycomb descriptor localizes its operands and keeps the source cleanup', () => {
+  const source = `
+honeycomb.effectArray = [{ index: 'drain', describe: function (entry) {
+  return ("Take " + entry.amount() + " " + entry.object()).replace(/\\s+/g, " ");
+}}];`;
+  const reviews = new Map([['honeycomb-effect:drain:1', 'normalized']]);
+  const [candidate] = honeycombReviewedDescriptors(source, reviews);
+  assert.equal(candidate.binding.pieces[0].text, 'Take {arg1} {arg2}');
+  assert.equal(candidate.binding.normalize, true);
+  assert.throws(() => honeycombReviewedDescriptors(source.replace('/\\s+/g', '/ /g'), reviews),
+    /Unexpected Honeycomb normalization/);
+  const edits = descriptionEdits(candidate.row, candidate.binding, '{arg2} — {arg1}');
+  const hooks = descriptionRendererEdits(source, '', [], { patchCards: false });
+  const patched = insert(source, [...hooks.effects, ...edits]);
+  assert(patched.includes('.replace(/\\s+/g, " ")'));
+  const honeycomb = {};
+  runInNewContext(patched, { honeycomb });
+  const reads = [];
+  const entry = { amount: () => (reads.push('amount'), 6), object: () => (reads.push('object'), 'temporary   health') };
+  const describe = () => honeycomb.effectArray[0].describe(entry);
+  assert.equal(describe(), 'Take 6 temporary health');
+  assert.equal(honeycomb.vnrHcReadPreview(describe), 'temporary health — 6');
+  assert.deepEqual(reads, ['amount', 'object', 'amount', 'object']);
 });
 
 test('display substitution resolves repeated phrases only when exact counts and replacements agree', () => {

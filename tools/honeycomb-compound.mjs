@@ -64,6 +64,13 @@ export function compoundConditionBindings(source) {
   const protectedJoins = [];
   for (const [key, { body, joins, returns }] of lists) {
     const staticSpans = joins.map(node => ({ start: node.start + 1, end: node.end - 1 }));
+    if (key === 'anyOf') {
+      for (const node of returns) full(node, part => {
+        if (part.type === 'Literal' && [' are ', ' is '].includes(part.value)) {
+          staticSpans.push({ start: part.start + 1, end: part.end - 1 });
+        }
+      });
+    }
     for (const node of returns) {
       protectedJoins.push({ id: `honeycomb-condition-list:${key}:${node.start}:canonical`, path: honeycombEffects,
         start: node.start, end: node.end, raw: source.slice(node.start, node.end),
