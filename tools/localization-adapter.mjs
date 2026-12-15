@@ -1,10 +1,11 @@
 import { fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
+import { messageSlots } from './duelist-display.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
 const markerPrefix = '__VNRL10N_';
-const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice']);
+const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice', 'calendar-choice']);
 const plainFields = new Set(['textContent', 'innerText']);
 const htmlAttributes = /^(alt|title|aria-label|aria-description|placeholder)\s*=/i;
 const controlLike = /[;|<>\\&`]|\$\{|[!?][a-z]|\b(?:altImg|altImage|emotion\s|expression\s)/i;
@@ -80,10 +81,13 @@ export function classify(row, source, scripts, protectedRows) {
     const prefix = source.slice(start, row.start);
     // Keep special dispatch, inline speaker directives and interpolation in the source.
     if (line.includes('${') || /^\s*(?:special|dual|bar)\s/i.test(line) || !prefix.trim()) return;
+    const calendarChoice = row.reason === 'calendar-choice';
+    if (calendarChoice && (row.context.called !== 'nnn2026Day' || !/^\s*choice\s/.test(line) ||
+        !/^\s*>\s*[^|>]+(?:\||$)/.test(line.slice(row.end - start)))) return;
     if (row.reason === 'scene-choice' && (!/^\s*(?:button|func)\s/.test(line) || !line.includes(';'))) return;
     if (!scripts?.sceneQuasis.some(quasi => quasi.start <= row.start && row.end <= quasi.end)) return;
     const pieces = sceneParts(row);
-    if (pieces) return { mode: 'scene', pieces };
+    if (pieces) return { mode: calendarChoice ? 'scene-plain' : 'scene', pieces };
   }
 }
 
@@ -124,6 +128,14 @@ export function buildEdits(row, binding, translated, markers) {
   if (binding.mode === 'html-attribute') {
     return [{ start, end, value: encodeHtmlFragment(`${binding.name}="${escapeAttribute(text)}"`, binding.quote) }];
   }
+  if (binding.mode === 'js-message') {
+    if (JSON.stringify(messageSlots(text)) !== JSON.stringify(binding.placeholders)) {
+      throw new Error(`Changed format placeholders for ${row.id}`);
+    }
+    const original = editable[0].text;
+    const value = original.match(/^\s*/u)[0] + text.trim() + original.match(/\s*$/u)[0];
+    return [{ start: start - 1, end: end + 1, value: jsString(value) }];
+  }
   if (binding.mode === 'js-literal') return [{ start: start - 1, end: end + 1, value: jsString(text) }];
 
   const edits = [];
@@ -137,7 +149,7 @@ export function buildEdits(row, binding, translated, markers) {
         const marker = `${markerPrefix}${markers.size + 1}__`;
         const leading = original.match(/^\s*/u)[0];
         const trailing = original.match(/\s*$/u)[0];
-        markers.set(marker, escapeHtml(target.trim()));
+        markers.set(marker, binding.mode === 'scene-plain' ? target.trim() : escapeHtml(target.trim()));
         edits.push({ start: offset, end: offset + original.length, value: leading + marker + trailing });
       }
     }

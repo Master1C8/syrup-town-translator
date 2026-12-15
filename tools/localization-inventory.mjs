@@ -1,0 +1,61 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+const archiveManifestHash = '86838126b4885eb7442c42595702d3d0117ac71e9bbe27910db01ab0e541925c';
+
+export function textInventory(playerRows, uncertainRows, protectedRows, supported, reconciledUncertain) {
+  const counts = {};
+  const entries = [];
+  const recordedBindings = new Set();
+  const ids = new Set();
+  for (const row of [...playerRows, ...uncertainRows, ...protectedRows]) {
+    if (ids.has(row.id)) throw new Error(`Duplicate source inventory ID: ${row.id}`);
+    ids.add(row.id);
+    const bindingId = supported.has(row.id) ? row.id : reconciledUncertain.get(row.id);
+    const status = bindingId ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
+    if (bindingId) {
+      if (recordedBindings.has(bindingId)) throw new Error(`Multiple source rows bound to ${bindingId}`);
+      recordedBindings.add(bindingId);
+    }
+    counts[status] = (counts[status] ?? 0) + 1;
+    entries.push({ id: row.id, path: row.path, start: row.start, end: row.end, reason: row.reason, status, bindingId });
+  }
+  for (const [id, { row }] of supported) {
+    if (recordedBindings.has(id)) continue;
+    counts.patchable = (counts.patchable ?? 0) + 1;
+    entries.push({ id, path: row.path, start: row.start, end: row.end, reason: row.reason, status: 'patchable', bindingId: id });
+  }
+  entries.sort((a, b) => a.path.localeCompare(b.path, 'en') || a.start - b.start || a.end - b.end || a.id.localeCompare(b.id, 'en'));
+  return { counts, entries };
+}
+
+export function assetInventory(root, edition, sourceFiles) {
+  if (edition === 'web-v14') return { status: 'web-source-only', entries: [] };
+  const path = join(dirname(root), 'archive-inventory.json');
+  const bytes = readFileSync(path);
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  if (actual !== archiveManifestHash) throw new Error('Desktop archive inventory fingerprint differs');
+  const inventory = JSON.parse(bytes);
+  const seen = new Set();
+  const entries = inventory.files.map(file => {
+    if (seen.has(file.path)) throw new Error(`Duplicate archive asset: ${file.path}`);
+    seen.add(file.path);
+    const sourceFile = sourceFiles.get(file.path);
+    if (file.sha256 && sourceFile?.sha256 !== file.sha256) {
+      throw new Error(`Archive inventory differs from extracted source: ${file.path}`);
+    }
+    const status = file.family === 'text-source' ? 'text-inventory' :
+      file.family === 'font' ? 'renderer-review' : 'asset-review';
+    return { ...file, status };
+  });
+  for (const file of sourceFiles.values()) {
+    if (!seen.has(file.path)) throw new Error(`Desktop source missing from archive inventory: ${file.path}`);
+  }
+  return {
+    status: 'archive-paths-bound',
+    manifestSha256: actual,
+    archiveSha256: inventory.archiveSha256,
+    entries,
+  };
+}

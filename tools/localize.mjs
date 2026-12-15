@@ -5,11 +5,15 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax } from './localization-adapter.mjs';
 
+import { assetInventory, textInventory } from './localization-inventory.mjs';
+import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
+
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
-const commands = ['catalog', 'build', 'verify'];
+const commands = ['catalog', 'inventory', 'build', 'verify'];
+const reportOnly = ['catalog', 'inventory'].includes(action);
 if (!commands.includes(action) || !gameRoot || !exportRoot || !packPath || extra.length ||
-    (action === 'catalog' ? outputPath : !outputPath)) {
-  throw new Error('Usage: npm run localize -- catalog <source-root> <export> <catalog.json>\n' +
+    (reportOnly ? outputPath : !outputPath)) {
+  throw new Error('Usage: npm run localize -- catalog|inventory <source-root> <export> <report.json>\n' +
     '       npm run localize -- build|verify <source-root> <export> <pack.json> <overlay>');
 }
 const root = realpathSync(gameRoot);
@@ -76,7 +80,8 @@ for (const row of loadRows('javascript-literals.jsonl')) {
   sceneTemplatesByPath.set(row.path, starts);
 }
 const scriptBindingsByPath = new Map();
-for (const row of loadRows('player-text.jsonl')) {
+const playerRows = loadRows('player-text.jsonl');
+for (const row of playerRows) {
   const original = readSource(row.path);
   if ((row.reason === 'javascript-display' || row.context.field === 'innerHTML' || sceneTemplatesByPath.has(row.path)) && !scriptBindingsByPath.has(row.path)) {
     scriptBindingsByPath.set(row.path, scriptBindings(row.path, original, sceneTemplatesByPath.get(row.path) ?? new Set()));
@@ -85,16 +90,39 @@ for (const row of loadRows('player-text.jsonl')) {
   if (binding && binding.pieces.some(piece => piece.text?.trim())) supported.set(row.id, { row, binding });
   else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
 }
+const directCount = supported.size;
+const reconciledUncertain = new Map();
+const uiSpans = new Map();
+for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
+  if (overlaps(protectedByPath.get(row.path) ?? [], row.start - 1, row.end + 1)) continue;
+  supported.set(row.id, { row, binding });
+  uiSpans.set(`${row.start}:${row.end}`, row.id);
+}
+const uncertainRows = loadRows('needs-review.jsonl');
+for (const row of uncertainRows) {
+  if (row.path !== duelistStrings) continue;
+  const bindingId = uiSpans.get(`${row.start}:${row.end}`);
+  if (bindingId) reconciledUncertain.set(row.id, bindingId);
+}
+const unresolved = manifest.counts.needsReview - reconciledUncertain.size;
 const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
 const header = { schemaVersion: 1, source };
 const jsonText = value => JSON.stringify(value, null, 2) + '\n';
 if (action === 'catalog') {
   const entries = [...supported.values()].map(({ row, binding }) => ({
     id: row.id, path: row.path, line: row.line, reason: row.reason, context: row.context,
-    pieces: binding.pieces,
+    pieces: binding.pieces, placeholders: binding.placeholders,
   }));
-  writeFileSync(destination, jsonText({ ...header, excluded, unresolved: manifest.counts.needsReview, entries }), { flag: 'wx' });
-  console.log(`${edition}: ${entries.length} patchable occurrences; ${manifest.counts.playerText - entries.length} excluded; ${manifest.counts.needsReview} unresolved.`);
+  writeFileSync(destination, jsonText({ ...header, excluded, unresolved, entries }), { flag: 'wx' });
+  console.log(`${edition}: ${entries.length} patchable occurrences; ${manifest.counts.playerText - directCount} excluded; ${unresolved} unresolved.`);
+  process.exit(0);
+}
+
+if (action === 'inventory') {
+  const text = textInventory(playerRows, uncertainRows, protectedRows, supported, reconciledUncertain);
+  const assets = assetInventory(root, edition, sourceFiles);
+  writeFileSync(destination, jsonText({ ...header, text, assets }), { flag: 'wx' });
+  console.log(JSON.stringify({ text: text.counts, assets: assets.status, assetPaths: assets.entries.length }, null, 2));
   process.exit(0);
 }
 

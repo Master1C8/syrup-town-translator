@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseFragment } from 'parse5';
 import { buildEdits, classify, overlaps, rendererEdits, scriptBindings } from '../tools/localization-adapter.mjs';
+import { duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 
 const row = (path, source, raw, reason, context = {}, protectedTokens = []) => {
@@ -53,4 +54,34 @@ test('an internal key and a concatenated HTML partial are excluded', () => {
   const scripts = scriptBindings('ui.js', source, new Set());
   assert.equal(classify(row('ui.js', source, 'Label', 'html-text', { field: 'innerHTML' }), source, scripts, []), undefined);
   assert.equal(classify(row('ui.js', source, 'key', 'javascript-display', { field: 'textContent' }), source, scripts, []), undefined);
+});
+
+test('explicit calendar choices use plain text and keep block keys', () => {
+  const source = 'nnn2026Day(7, {}, `\nchoice L1 > blockA | L2 > blockB | L3\n`);';
+  const scripts = scriptBindings('days.js', source, new Set([source.indexOf('`')]));
+  const context = { called: 'nnn2026Day' };
+  const first = row('days.js', source, 'L1', 'calendar-choice', context);
+  const second = row('days.js', source, 'L2', 'calendar-choice', context);
+  const third = row('days.js', source, 'L3', 'calendar-choice', context);
+  const bindings = [first, second].map(item => classify(item, source, scripts, []));
+  assert.equal(classify(third, source, scripts, []), undefined);
+  const markers = new Map();
+  const edits = [first, second].flatMap((item, index) =>
+    buildEdits(item, bindings[index], ['<test> & | ;'], markers));
+  assert.equal(replace(source, edits), 'nnn2026Day(7, {}, `\nchoice __VNRL10N_1__ > blockA | __VNRL10N_2__ > blockB | L3\n`);');
+  assert.deepEqual([...markers.values()], ['<test> & | ;', '<test> & | ;']);
+});
+
+test('Duelist display overrides keep interpolation counts, dictionary keys and saved names', () => {
+  const source = "DL.S = {log: {line: ' {who} drew {n}. '}, decks: {starter: 'Starter'}, textSizes: ['normal']};";
+  const bindings = [...duelistUiBindings(source)];
+  assert.equal(bindings.length, 1);
+  const [{ row: item, binding }] = bindings;
+  assert.equal(item.id, 'duelist-ui:log.line');
+  assert.throws(() => buildEdits(item, binding, ['{n} {n}'], new Map()), /Changed format placeholders/);
+  const result = replace(source, buildEdits(item, binding, ['{n} < {who}'], new Map()));
+  const dictionary = parseScript(result).body[0].expression.right;
+  assert.equal(dictionary.properties[0].value.properties[0].value.value, ' {n} < {who} ');
+  assert.equal(dictionary.properties[1].value.properties[0].value.value, 'Starter');
+  assert.equal(dictionary.properties[2].value.elements[0].value, 'normal');
 });

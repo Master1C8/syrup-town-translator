@@ -63,6 +63,7 @@ Use Node.js 22 or later. The localization tool reads the verified v14 source sna
 
 ```sh
 npm run localize -- catalog 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-catalog.json
+npm run localize -- inventory 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-inventory.json
 npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
 npm test
@@ -92,15 +93,25 @@ A pack uses this structure. Copy the generated catalog's entire `source` object 
 
 Provide one string for each nonblank `text` piece in order. The tool inserts the catalog's `fixed` pieces in place, including original markup and recognized substitutions such as the player name. An omitted occurrence keeps its original English. Exact no-op values emit no replacement file. To use an overlay for an authorized local runtime trial, take a separate full copy of the matching original game and compare the listed `originalSha256` values with its files. Merge only the files listed in `localization-receipt.json` at their original relative paths. The receipt is for verification and can stay with the overlay.
 
+### Inventory and Duelist bindings
+
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory. Images and sidecars without reviewed bindings stay marked for asset review. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+
+Duelist's combat log, card-face diagnostics, phone help and selected HUD and replay messages use `duelist-ui:<dictionary-key>` IDs. Translate each message in one string. The catalog lists its required format placeholders, including duplicates. The builder permits reordering them and verifies the exact same set and multiplicities before writing an overlay. It preserves the source's leading and trailing whitespace for labels used in concatenation.
+
+The source at `engine/js/core/strings.js` feeds the combat log through `ui/log.js`, the card-face diagnostics through `ui/faces.js`, and the phone help through `ui/dom.js`. The `decks` group stays outside this adapter because `engine/save.js` compares the saved starter deck's name with a dictionary value. Other mixed-use keys remain open for consumer review. Card names and rule bodies remain unchanged because `engine/reader.js` compiles rules from the original English lines and uses exact matches for `rulesWords`.
+
+Calendar choice labels use a plain-text replacement for the branch with an explicit `>` target. The host still parses and records the original block names in `duelistHost.picks`, then sends the label to a button that displays text through `textContent`. Options whose label also serves as the branch key are excluded.
+
 ### Static feasibility record
 
 The adapter currently handles native HTML text and approved display attributes, direct DOM text assignments, supported HTML fragments in direct DOM assignments, and selected scene narration, dialogue and choice labels. Scene substitutions are passed to the original parsers as neutral markers and expanded at the end of `replaceCodenames`. Commands, choice destinations and dynamic substitutions remain in their original positions. Each emitted file is reparsed, checked against every recorded protected span it contains, and reversed to the original source bytes. The overlay verifier rebuilds the expected files and compares their exact contents and path set.
 
 | Input | Patchable occurrences | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 13,646 | 7,248 | 51,350 |
-| Web v14 source snapshot | 13,658 | 7,250 | 51,313 |
+| Desktop v14 archive source snapshot | 13,777 | 7,245 | 51,222 |
+| Web v14 source snapshot | 13,789 | 7,247 | 51,185 |
 
-An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The bundled fonts and fixed-width display areas need in-game checks at native sizes.
+An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The bundled fonts and fixed-width display areas need in-game checks at native sizes.
 
 Duelist's executable English rules, unclassified text, dual-use choice keys, unsupported card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.
