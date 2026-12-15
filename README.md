@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 25,571 | 1,117 | 36,205 |
-| Web v14 source snapshot | 25,583 | 1,119 | 36,168 |
+| Desktop v14 archive source snapshot | 25,671 | 1,115 | 36,121 |
+| Web v14 source snapshot | 25,683 | 1,117 | 36,084 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -569,6 +569,8 @@ The Logbook extractor links 62 mixed fragments to existing title and body entrie
 The mod editor adds 115 field labels, fixed captions and dropdown option names. The dropdown renderer still sends stock values to storage. Static reinsertion verified every schema key, default, stored value, display condition and action in both editions. The inventories protect 316 occurrences in three older Diggy tables that the adjacent live Diggy script replaces before gameplay.
 
 The mayor's diagnostic input adds 45 display messages. The adapter supplies the translated copy at `writeSpecial` after the original branch selects and records its result. It keeps the 29 command keys, all 46 original assignments, the subscriber check and the rename dispatch value. Each of the 21 codes printed in the help matches a stock branch after the original input normalization.
+
+The speaker pass binds 16 default captions at 54 source occurrences, eight Rooby names and titles, and 76 Egg dialogue lines. Captions are localized after portrait resolution. Rooby dialogue names and stage titles use separate glossary contexts and keep the restoration arrays intact. Egg uses the original random selection and retains the four line breaks in the multiline entry. The explicit scene-speaker audit links 11,748 extracted dialogue rows per edition to 49 canonical glossary records.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 

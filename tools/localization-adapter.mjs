@@ -180,7 +180,7 @@ export function buildEdits(row, binding, translated, markers) {
     const after = row.raw.match(/\s*$/u)[0];
     return [{ start, end, value: before + encodeHtmlFragment(escapeHtml(text.trim()), binding.quote) + after }];
   }
-  if (binding.mode === 'html-text-fixed') {
+  if (binding.mode === 'html-text-fixed' || binding.mode === 'egg-dialogue') {
     const edits = [];
     let offset = start;
     let index = 0;

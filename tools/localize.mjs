@@ -65,6 +65,8 @@ import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSour
 import { modNoticeBindings, modNoticeEdits, modNoticeReplacement } from './mod-notices.mjs';
 import { modEditorLabels } from './mod-editor-display.mjs';
 import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource } from './diagnostic-display.mjs';
+import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
+import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -274,7 +276,9 @@ const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
 const diagnostic = diagnosticBindings(readSource(diagnosticSource));
-protectedRows.push(...diagnostic.preserved);
+const rooby = roobyBindings(readSource(roobySource));
+const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
+protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -336,7 +340,7 @@ for (const { row, binding } of honeycombHeadings) {
     role: 'preserve-exactly', reason: 'canonical-honeycomb-keyword-heading',
   });
 }
-const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource);
+const speakerLabels = speakerLabelBindings(extractedPlayerRows, readSource, protectedRows);
 const calendarCredits = calendarCreditBindings(extractedPlayerRows);
 protectedRows.push(...speakerLabels.preserved);
 protectedRows.push(...calendarCredits.preserved);
@@ -426,6 +430,8 @@ for (const { entries } of browserDialogs.values()) {
   for (const entry of entries) supported.set(entry.row.id, entry);
 }
 for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
+for (const entry of rooby.entries) supported.set(entry.row.id, entry);
+for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
   if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
@@ -739,12 +745,16 @@ for (const row of [...playerRows, ...uncertainRows]) {
   // HTML extraction can report separate visible fragments inside a bound inventory field.
   const inventoryMarkup = row.reason === 'html-text' && inventoryMarkupSpans.get(row.path)?.find(({ start, end }) =>
     start <= row.start && row.end <= end);
+  const eggLine = row.path === eggDialogueSource && row.context.variable === 'eggyLines' ?
+    eggDialogue.entries.find(({ row: line }) => line.start <= row.start && row.end <= line.end) : undefined;
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     inventoryMarkup?.id ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
+    (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
+    eggLine?.row.id ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? displayDialog ?? browserDialog?.row.id ?? scrapbookUi ??
@@ -849,7 +859,7 @@ if (action === 'catalog') {
 if (action === 'inventory') {
   for (const { row, bindingId } of sceneTransitions.occurrences) textBindings.set(row.id, bindingId);
   const transitionRows = sceneTransitions.occurrences.map(({ row }) => row);
-  const text = textInventory([...playerRows.filter(row => !provenSyntax.has(row.id)), ...transitionRows],
+  const text = textInventory([...playerRows.filter(row => !provenSyntax.has(row.id)), ...transitionRows, ...speakerLabels.fallbackRows],
     uncertainRows.filter(row => !provenSyntax.has(row.id)), protectedRows, supported, textBindings);
   const assets = assetInventory(root, edition, sourceFiles, scrapbookIndex);
   const media = loadMediaBindings(edition, assets);
@@ -950,6 +960,7 @@ const transitionLabels = [];
 const mailboxLabels = [];
 const changelogLabels = [];
 const alternateSpeakerLabels = [];
+const roobyLabels = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const generatedTriggerForms = new Set();
@@ -1207,12 +1218,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     if (replacement) grottoLabels.push(replacement);
     continue;
   }
-  if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label'].includes(binding.mode)) {
+  if (['scene-transition', 'mailbox-subject', 'changelog-line', 'speaker-label', 'rooby-display'].includes(binding.mode)) {
     validateTextParts(row, binding, translated);
     const replacement = characterDisplayReplacement(row, binding, translated);
     const labels = binding.mode === 'scene-transition' ? transitionLabels :
       binding.mode === 'mailbox-subject' ? mailboxLabels :
-      binding.mode === 'speaker-label' ? alternateSpeakerLabels : changelogLabels;
+      binding.mode === 'speaker-label' ? alternateSpeakerLabels : binding.mode === 'rooby-display' ? roobyLabels : changelogLabels;
     if (replacement) labels.push(replacement);
     continue;
   }
@@ -1446,6 +1457,11 @@ if (changelogLabels.length) {
 }
 if (alternateSpeakerLabels.length) {
   addRendererEdits(sceneRenderer, speakerLabelEdits(readSource(sceneRenderer), alternateSpeakerLabels));
+}
+if (roobyLabels.length) {
+  const { stock, scenes } = roobyEdits(readSource(sceneRenderer), rooby, roobyLabels);
+  addRendererEdits(roobySource, stock);
+  addRendererEdits(sceneRenderer, scenes);
 }
 if (localizedDeckDeletion) {
   addRendererEdits(calendarHost, calendarDeleteEdits(readSource(calendarHost)));
