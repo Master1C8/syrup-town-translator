@@ -45,6 +45,7 @@ import { calendarCreditBindings, calendarCreditHint, calendarHost } from './cale
 import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
 import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
+import { browserDialogBindings, browserDialogEdits, dialogSources } from './browser-dialogs.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -136,6 +137,8 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
   uncertainRows.push({ ...row, role: 'needs-review', reason: 'duelist-animation-display-separator' });
   return false;
 });
+const browserDialogs = new Map(dialogSources.map(path => [path, browserDialogBindings(path, readSource(path))]));
+for (const { preserved } of browserDialogs.values()) protectedRows.push(...preserved);
 const honeycombVocabulary = honeycombVocabularyBindings(readSource(honeycombEffects));
 protectedRows.push(...honeycombVocabulary.preserved);
 const honeycombStatusDisplay = statusDisplayBindings(readSource(honeycombStatuses));
@@ -301,6 +304,9 @@ for (const row of protectedRows) {
   protectedByPath.set(row.path, ranges);
 }
 const supported = new Map();
+for (const { entries } of browserDialogs.values()) {
+  for (const entry of entries) supported.set(entry.row.id, entry);
+}
 const sceneTemplatesByPath = new Map();
 for (const row of loadRows('javascript-literals.jsonl')) {
   if (row.reason !== 'scene-template') continue;
@@ -529,12 +535,14 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const character = characterDisplay.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
+  const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
+    binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     (row.path === diggySource ? diggyRewards.aliases.get(span) ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
     freeDuelDeckSpans.get(`${row.path}:${span}`);
@@ -926,7 +934,10 @@ for (const [id, { row, binding }] of supported) {
     continue;
   }
   let edits;
-  if (binding.mode === 'duelist-effect-template') {
+  if (binding.mode === 'browser-dialog') {
+    validateTextParts(row, binding, translated);
+    edits = browserDialogEdits(row, binding, translated);
+  } else if (binding.mode === 'duelist-effect-template') {
     validateTextParts(row, binding, translated);
     edits = generatedRuleEdits(row, binding, translated);
     if (edits.length) {

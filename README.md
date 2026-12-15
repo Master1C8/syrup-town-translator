@@ -97,6 +97,14 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty-four texture paths have replacement bindings. The desktop inventory preserves 19 reviewed UI, guide and release assets, 5,353 image sidecars and three music editing notes. The 7,111 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
+### Browser dialogs
+
+The 32 `browser-dialog:` messages cover save import and compatibility warnings, mod installation and draft notices, and Duelist confirmations for duels, decks and sound settings. Duelist's two existing save-confirmation entries keep their original catalog IDs. Each message keeps its paragraph breaks. Translators may move numbered placeholders without changing their required quantities. The overlay evaluates the original arguments once in source order, using the same JavaScript string conversions. It preserves the dialog method, confirmation result and the action guarded by it.
+
+The `{commandN}` placeholders preserve the command examples and script-path formatting that appear in these dialogs. Their values expand from the original expressions. Mod notices that assemble an English singular or plural ending and editor confirmations assembled in mutable variables still need dedicated bindings.
+
+Both editions verified a 32-entry browser dialog pack and an 8,459-entry combined pack, with 24 texture replacements on desktop. The focused overlays preserve 18 interpolation expressions and the surrounding dialog call sites byte for byte. No-op packs emitted zero files. Removing a command placeholder or using a stale catalog failed before output. Native dialog interactions remain unverified in the game.
+
 ### Stock items, wardrobe and collection
 
 Each edition has 734 `inventory-display:` entries for stock items and collectables, garments and named variants, preset outfits, shop categories, seller copy, museum descriptions and collection headings. A shared entry can cover matching definitions in several source files. Item names derived from Diggy's treasure text use the original name and item ID at lookup time.
@@ -431,8 +439,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,171 | 3,753 | 46,491 |
-| Web v14 source snapshot | 22,183 | 3,755 | 46,454 |
+| Desktop v14 archive source snapshot | 22,203 | 3,718 | 46,491 |
+| Web v14 source snapshot | 22,215 | 3,720 | 46,454 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 
