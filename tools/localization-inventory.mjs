@@ -56,7 +56,7 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
             'inventory-display', 'character-display', 'town-navigation', 'scene-transition', 'speaker-label',
             'free-duel-deck', 'duelist-animation-message', 'gathering-character-narration', 'dynamic-scene',
             'diggy-reward-message', 'diggy-retire-scene', 'browser-dialog', 'mod-notice', 'diagnostic-display', 'egg-dialogue',
-            'mod-editor-tooltip', 'honeycomb-condition-list', 'honeycomb-condition-grammar',
+            'mod-editor-tooltip', 'title-heading', 'honeycomb-condition-list', 'honeycomb-condition-grammar',
             'honeycomb-aim-message'].includes(supported.get(bindingId)?.binding.mode)) {
         throw new Error(`Multiple source rows bound to ${bindingId}`);
       }

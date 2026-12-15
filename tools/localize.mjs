@@ -67,6 +67,7 @@ import { modEditorLabels, modEditorSource, modEditorTooltips } from './mod-edito
 import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, diagnosticSource } from './diagnostic-display.mjs';
 import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
 import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
+import { titleHeadingBinding, titleHeadingEdits, titleSource } from './title-heading.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -280,7 +281,8 @@ const cheatControls = cheatGuideControls(readSource(cheatGuide));
 const diagnostic = diagnosticBindings(readSource(diagnosticSource));
 const rooby = roobyBindings(readSource(roobySource));
 const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
-protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved);
+const titleHeading = titleHeadingBinding(readSource(titleSource));
+protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved, ...titleHeading.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -378,6 +380,10 @@ const playerRows = extractedPlayerRows.filter(row => {
 for (const row of extractedUncertainRows) {
   if (protectedFragments.has(row.id)) continue;
   const span = `${row.start}:${row.end}`;
+  if (row.path === titleSource && titleHeading.controls.has(span)) {
+    protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'title-version-slot' });
+    continue;
+  }
   if (row.path === diagnosticSource && row.context.functionName === 'diagnostic' && row.raw === 'renamingRoom') {
     protectedRows.push({ ...row, role: 'preserve-exactly', reason: 'canonical-diagnostic-dispatch' });
     continue;
@@ -435,6 +441,7 @@ for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
 for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
+supported.set(titleHeading.row.id, titleHeading);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
   if (row.path !== modDialogSource || row.context.variable !== 'tabConfig') continue;
@@ -767,6 +774,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
+    (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
     eggLine?.row.id ?? editorTooltip?.row.id ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
@@ -1284,6 +1292,9 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   if (binding.mode === 'browser-dialog') {
     validateTextParts(row, binding, translated);
     edits = browserDialogEdits(row, binding, translated);
+  } else if (binding.mode === 'title-heading') {
+    validateTextParts(row, binding, translated);
+    edits = titleHeadingEdits(readSource(row.path), translated, locale);
   } else if (binding.mode === 'diagnostic-display') {
     validateTextParts(row, binding, translated);
     edits = diagnosticMessageEdits(row, binding, translated);
