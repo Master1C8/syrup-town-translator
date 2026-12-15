@@ -247,10 +247,10 @@ export function vnrHcDescribe(recipe, english, values, frames, stock, variants =
   return english;
 }
 
-export function validateDescriptionPlaceholders(row, binding, translated) {
-  const matches = translated.match(/\{arg[0-9]+\}/g) ?? [];
+export function validateDescriptionPlaceholders(row, binding, translated, pattern = /\{arg[0-9]+\}/g) {
+  const matches = translated.match(pattern) ?? [];
   if (JSON.stringify([...matches].sort()) !== JSON.stringify([...binding.placeholders].sort()) ||
-      /[{}⟨⟩]/u.test(translated.replace(/\{arg[0-9]+\}/g, ''))) {
+      /[{}⟨⟩]/u.test(translated.replace(pattern, ''))) {
     throw new Error(`Changed Honeycomb format placeholders or injected markup: ${row.id}`);
   }
 }

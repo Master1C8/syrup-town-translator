@@ -28,6 +28,7 @@ import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, honeyco
 import { honeycombVariantBindings, honeycombVariantReplacement } from './honeycomb-variants.mjs';
 import { honeycombDescriptorControls } from './honeycomb-descriptor-controls.mjs';
 import { honeycombFragmentBindings } from './honeycomb-fragments.mjs';
+import { honeycombListBindings, honeycombListEdits, honeycombListReplacement } from './honeycomb-lists.mjs';
 import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabularyEdits } from './honeycomb-vocabulary.mjs';
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
@@ -504,7 +505,8 @@ for (const { row, binding } of [
 }
 const keywords = authoredKeywordNames(readSource(honeycombCards));
 const honeycombVariants = honeycombVariantBindings(supported, readSource(honeycombEffects));
-for (const entry of [...honeycombVariants.entries, ...honeycombFragmentBindings(readSource(honeycombEffects))]) {
+for (const entry of [...honeycombVariants.entries, ...honeycombFragmentBindings(readSource(honeycombEffects)),
+  ...honeycombListBindings(readSource(honeycombEffects))]) {
   supported.set(entry.row.id, entry);
   for (const { start, end } of entry.binding.staticSpans) honeycombSpans.set(`${start}:${end}`, entry.row.id);
 }
@@ -791,6 +793,7 @@ let honeycombDescriptions = 0;
 let honeycombValues = 0;
 let honeycombSubjects = 0;
 let honeycombFragments = 0;
+const honeycombLists = [];
 const honeycombUnits = [];
 let honeycombConditions = 0;
 const conditionWordOverrides = [];
@@ -824,6 +827,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   const variants = localizedHoneycombVariants.get(id);
   if (binding.mode === 'honeycomb-description-variant' || !targets.has(id) && !variants) continue;
   const translated = targets.get(id) ?? [binding.pieces[0].text];
+  if (binding.mode === 'honeycomb-description-list') {
+    validateTextParts(row, binding, translated);
+    const replacement = honeycombListReplacement(row, binding, translated[0]);
+    if (replacement) honeycombLists.push(replacement);
+    continue;
+  }
   if (binding.mode === 'mod-notice') {
     validateTextParts(row, binding, translated);
     const replacement = modNoticeReplacement(row, binding, translated);
@@ -1105,7 +1114,7 @@ const localizedTargets = honeycombTargetLabels.length || honeycombTargetPhrases.
 const localizedStatusNames = Boolean(honeycombGrouped.status.length || honeycombStatusMessages.length);
 const localizedEntities = previewKinds.has('entity-name');
 const localizedHolders = localizedEntities || previewKinds.has('holder-word');
-const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombFragments || honeycombUnits.length ||
+const nestedHoneycomb = Boolean(honeycombValues || honeycombSubjects || honeycombFragments || honeycombLists.length || honeycombUnits.length ||
   localizedConditions || localizedTargets || localizedStatusNames || localizedEntities);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount || nestedHoneycomb);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0 || localizedHolders;
@@ -1118,6 +1127,7 @@ if (patchCards || honeycombPreviews.length) {
 if (honeycombUnits.length || honeycombSubjects) {
   addRendererEdits(honeycombEffects, honeycombVocabularyEdits(readSource(honeycombEffects), honeycombUnits, honeycombSubjects));
 }
+if (honeycombLists.length) addRendererEdits(honeycombEffects, honeycombListEdits(readSource(honeycombEffects), honeycombLists, locale));
 if (localizedConditions) {
   for (const [path, edits] of conditionDisplayEdits(readSource, conditionWordOverrides)) addRendererEdits(path, edits);
   addRendererEdits(honeycombEffects, compoundConditionEdits(readSource(honeycombEffects), conditionListOverrides, conditionGrammarOverrides, locale));

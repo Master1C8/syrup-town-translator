@@ -354,6 +354,10 @@ The 23 `honeycomb-fragment:` entries cover wording assembled inside larger descr
 
 Both editions verified the focused fragment pack and the combined 8,688-entry overlay, including 24 desktop texture replacements. The static audit compared all 275 Honeycomb resolver and predicate functions byte for byte. Full-catalog no-op packs emitted zero game files. A duplicated operand and a stale catalog were rejected before output. In-game comparison remains unrun.
 
+Eight `honeycomb-list:` entries cover random status choices, matching card types, summoned enemies and groups, transformation rarities, and enemy-kind conditions. Each entry takes one `{left}` and one `{right}`. For enumerations, `Intl.ListFormat` supplies the locale's punctuation between earlier items and the pack supplies the join before the final item. The card-type list applies its authored connector between each pair of items. The original join and return values still drive card logic. Lists with fewer than two items retain their original formatting.
+
+Both editions verified the eight list entries and the combined 8,696-entry pack, including 24 desktop texture replacements. Full-catalog no-op packs emitted zero game files. A repeated list placeholder and a stale catalog were rejected before output. The focused audit preserved all 275 Honeycomb resolver and predicate functions byte for byte. In-game list rendering remains unverified.
+
 ### Honeycomb value and target wording
 
 The catalog adds 44 generated value and per-unit phrases, 18 singular and plural collection labels, and three subject phrases. Value descriptors and collection keys retain their original data and return values. During card display, the formatter collects localized phrases from each descriptor call. An outer effect template can reorder those phrases with its existing `{argN}` placeholders. If the effect template is omitted, the formatter applies unambiguous phrase translations to the original effect text.
