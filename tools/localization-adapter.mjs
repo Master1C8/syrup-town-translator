@@ -309,7 +309,7 @@ export function buildEdits(row, binding, translated, markers) {
   return edits;
 }
 
-export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false, dynamicMarkers = new Map(), grammarMarkers = new Map()) {
+export function rendererEdits(source, markers, gatheringMarkers = new Map(), diggyScene = false, dynamicMarkers = new Map(), grammarMarkers = new Map(), locale) {
   const tree = parseScript(source);
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
@@ -320,7 +320,7 @@ export function rendererEdits(source, markers, gatheringMarkers = new Map(), dig
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const { dictionaries, display } = sceneDisplayLookup(markers, {
-    gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender: 'data.player.gender', town: true,
+    gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender: 'data.player.gender', town: true, locale,
   });
   return [
     { start: renderer.start, end: renderer.start, value: dictionaries.join('\n') + '\n\n' },
@@ -346,22 +346,53 @@ export function duelistSceneRendererEdits(source, markers, grammarMarkers) {
   ];
 }
 
-function sceneDisplayLookup(markers, { gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender, town }) {
+const russianScenePronouns = [
+  'я меня мне мной мною ты тебя тебе тобой тобою мы нас нам нами вы вас вам вами',
+  'он она оно они его ему им ею ей её ее их ими него нему нём нем неё нее ней нею них ним ними себя себе собой собою',
+  'мой моя мою моё мое мои моего моей моему моим моих моими твой твоя твою твоё твое твои твоего твоей твоему твоим твоих твоими',
+  'наш наша нашу наше наши нашего нашей нашему нашим наших нашими ваш ваша вашу ваше ваши вашего вашей вашему вашим ваших вашими',
+  'свой своя свою своё свое свои своего своей своему своим своих своими',
+  'этот эта эту это эти этого этой этому этом этим этих этими тот та ту то те того той тому том тем тех теми',
+  'кто кого кому кем ком что чего чему чем какой какая какое какие какую чей чья чьё чье чьи',
+  'который которая которое которые которую которого которой которому котором которым которых которыми',
+  'кто-то что-то кто-нибудь что-нибудь кто-либо что-либо никто ничто никого ничего некто нечто',
+  'все всё вся всея весь всего всех всеми каждый каждая каждое каждые кого-нибудь кому-нибудь',
+].join(' ').split(' ');
+
+function vnrRuSceneVoice(label, source) {
+  if (typeof label !== 'string' || typeof data === 'undefined' || !data.player || source.includes('onclick')) return label;
+  if (data.player.pronouns == true) {
+    const withoutPronouns = label.replace(/[\p{L}\p{M}\p{N}_-]+[ \t]*/gu, word =>
+      vnrRuScenePronouns.has(word.trimEnd().toLowerCase()) ? '' : word);
+    if (withoutPronouns !== label) label = withoutPronouns.replace(/[ \t]+([.!?,…:;])/g, '$1');
+  }
+  if (data.player.uwu == true) {
+    label = label.replace(/(?<!\p{L})что(?!\p{L})/giu, word => (word[0] === 'Ч' ? 'Ш' : 'ш') + word.slice(1))
+      .replace(/[Рр]/g, letter => letter === 'Р' ? 'Л' : 'л');
+  }
+  return label;
+}
+
+function sceneDisplayLookup(markers, { gatheringMarkers, diggyScene, dynamicMarkers, grammarMarkers, gender, town, locale }) {
   const dictionary = jsString(Object.fromEntries(markers));
   const dictionaries = [`const vnRevivalLines = ${dictionary};`];
+  const russianVoice = town && locale === 'ru';
+  if (russianVoice) dictionaries.push(`const vnrRuScenePronouns = new Set(${jsString([...new Set(russianScenePronouns)])});`, vnrRuSceneVoice.toString());
+  const voiced = expression => russianVoice ? `vnrRuSceneVoice(${expression}, text)` : expression;
   const patterns = [sceneMarkerPattern.source];
   const branches = [];
   if (gatheringMarkers?.size) {
     dictionaries.push(`const vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};`);
     patterns.push('__VNG_(?<gathering>\\d+)A__(?<name>[\\s\\S]*?)__VNG_\\k<gathering>Z__');
-    branches.push('if (groups.gathering) return vnRevivalGathering[groups.gathering]?.replace("{character}", () => groups.name) ?? marker;');
+    const phrase = voiced('vnRevivalGathering[groups.gathering]');
+    branches.push(`if (groups.gathering) return ${phrase}?.replace("{character}", () => groups.name) ?? marker;`);
   }
   if (dynamicMarkers?.size) {
     dictionaries.push(`const vnRevivalDynamicScenes = ${jsString(Object.fromEntries(dynamicMarkers))};`);
     patterns.push('__VNDS_(?<dynamic>\\d+)A__(?<values>[\\s\\S]*?)__VNDS_\\k<dynamic>Z__');
     branches.push('if (groups.dynamic) {\n' +
       '      const values = groups.values.split("__VNDS_" + groups.dynamic + "S__");\n' +
-      '      const message = vnRevivalDynamicScenes[groups.dynamic];\n' +
+      `      const message = ${voiced('vnRevivalDynamicScenes[groups.dynamic]')};\n` +
       '      if (!message || (message.match(/\\{arg\\d+\\}/g) ?? []).length !== values.length) return marker;\n' +
       '      return message.replace(/\\{arg(\\d+)\\}/g, (_, index) => values[Number(index) - 1]);\n' +
       '    }');
@@ -380,15 +411,15 @@ function sceneDisplayLookup(markers, { gatheringMarkers, diggyScene, dynamicMark
       `      const gender = ${gender};\n` +
       '      if (gender !== "masc" && gender !== "fem") return groups.stockForm;\n' +
       (town ? '      if (form.pronoun && data.player.pronouns == true && !text.includes("onclick")) return "";\n' : '') +
-      '      return form[gender];\n' +
+      `      return ${voiced('form[gender]')};\n` +
       '    }');
   }
   const hasForms = [...markers.values()].some(value => typeof value === 'object');
   const ordinary = hasForms ? 'const label = vnRevivalLines[marker];\n' +
-    '    if (!label || typeof label === "string") return label ?? marker;\n' +
+    `    if (!label || typeof label === "string") return ${voiced('label ?? marker')};\n` +
     `    const gender = ${gender};\n` +
-    '    return gender === "fem" ? label.fem : gender === "masc" ? label.masc : label.original;'
-    : 'return vnRevivalLines[marker] ?? marker;';
+    `    return ${voiced('gender === "fem" ? label.fem : gender === "masc" ? label.masc : label.original')};`
+    : `return ${voiced('vnRevivalLines[marker] ?? marker')};`;
   const display = `text.replace(/${patterns.join('|')}/g, (marker, ...captures) => {\n` +
     `    const groups = captures.at(-1);\n    ${branches.join('\n    ')}\n` +
     `    ${ordinary}\n  })`;

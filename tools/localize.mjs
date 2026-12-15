@@ -1446,7 +1446,7 @@ const diggyReward = diggyMessages.length || localizedJunkNames ?
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
 if (markers.size || gatheringMarkers.size || dynamicMarkers.size || grammarMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,
-    diggyReward?.scene, dynamicMarkers, grammarMarkers));
+    diggyReward?.scene, dynamicMarkers, grammarMarkers, locale));
 }
 if (tutorialMarkers.size || tutorialGrammar.size) {
   addRendererEdits(duelistSceneSource, duelistSceneRendererEdits(readSource(duelistSceneSource), tutorialMarkers, tutorialGrammar));

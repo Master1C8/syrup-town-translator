@@ -105,6 +105,33 @@ test('scene markers survive the stock uWu filter before translated text expands'
   assert.equal(display('Leave ' + token), 'Leave Вернись.');
 });
 
+test('Russian scene voice filters use the stock toggles and leave markup and stored names intact', () => {
+  const markers = new Map([['__VN10N_1__', 'Ты правда вернёшься? Что потом?']]);
+  const renderer = `function replaceCodenames(text) {
+    if (data.player.uwu && !text.includes('onclick')) text += ' OwO';
+    return text;
+  }`;
+  const data = { player: { uwu: false, pronouns: false } };
+  const display = runInNewContext(replace(renderer,
+    rendererEdits(renderer, markers, new Map(), false, new Map(), new Map(), 'ru')) + '\nreplaceCodenames', { data });
+  const sample = '__VN10N_1__<br>Райли';
+  assert.equal(display(sample), 'Ты правда вернёшься? Что потом?<br>Райли');
+  data.player.uwu = true;
+  assert.equal(display(sample), 'Ты плавда велнёшься? Што потом?<br>Райли OwO');
+  data.player.pronouns = true;
+  assert.equal(display(sample), 'плавда велнёшься? потом?<br>Райли OwO');
+  data.player.uwu = false;
+  assert.equal(display(sample), 'правда вернёшься? потом?<br>Райли');
+  data.player.uwu = true;
+  const choice = '<button onclick="choose(1)">__VN10N_1__</button>';
+  assert.equal(display(choice), '<button onclick="choose(1)">Ты правда вернёшься? Что потом?</button>');
+  const other = runInNewContext(replace(renderer,
+    rendererEdits(renderer, markers, new Map(), false, new Map(), new Map(), 'uk')) + '\nreplaceCodenames', { data });
+  assert.equal(other(sample), 'Ты правда вернёшься? Что потом?<br>Райли OwO');
+  Object.assign(data.player, { pronouns: 1, uwu: 1 });
+  assert.equal(display(sample), 'плавда велнёшься? потом?<br>Райли OwO');
+});
+
 test('player forms preserve the stock grammar tokens and use renamed nicknames at display time', () => {
   const binding = { mode: 'scene', pieces: [
     { text: 'Ask ' }, { fixed: '*He' }, { text: ' now? ' }, { fixed: '<br>' }, { fixed: '*Master' }, { text: '.' },

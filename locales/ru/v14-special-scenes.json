@@ -58,10 +58,11 @@
       "id": "diagnostic-input-and-feedback",
       "sourceFamily": "diagnostic-input-phrases",
       "scope": "Town Hall input and revealed tabs, the 21 descriptions in the release help, all 45 display results, and the rename screen reached by new name.",
-      "decision": "Keep the English input phrases and their stock normalization. Use the approved Дневник, Галерея, Комната коллекций and пазлик consistently. Describe both states of each switch and preserve the normalized code echo and the original supporter name. Keep the partnered game titles in English, as they also identify the inputs. The source help and the Human Alteration App result differ on whether it grants jiggies. Preserve the two source statements, with their distinct IDs.",
+      "decision": "Keep the English input phrases and their stock normalization. Use the approved Дневник, Галерея, Комната коллекций and пазлик consistently. Describe both states of each switch and preserve the normalized code echo and the original supporter name. Keep the partnered game titles in English, as they also identify the inputs. The source help and the Human Alteration App result differ on whether it grants jiggies. Preserve the two source statements, with their distinct IDs. In Russian scene prose, the pronoun switch removes whole pronoun words, and UwU softens р to л and spells что as што. The existing game logic supplies the randomized flourish.",
       "checks": [
         "Each printed code normalizes to its existing switch key, and the Russian help pairs it with the corresponding action. A misspelled code still echoes failure, and subscribers and patrons keep their separate responses.",
-        "Each revealed tab retains its original actor, control, condition and action. new name reaches the rename screen and retains original edited names. The Egg aliases and text filter controls keep their original state changes."
+        "Each revealed tab retains its original actor, control, condition and action. new name reaches the rename screen and retains original edited names. The Egg aliases and text filter controls keep their original state changes.",
+        "For authored Russian scene prose, test both text switches independently and together. Markup, an injected character name, and a fragment with an onclick action survive the same display path."
       ],
       "entries": [
         { "id": "scripts/gameplay/locations.js@22115:22133:html-text", "text": ["Введите чит-код:"] },
