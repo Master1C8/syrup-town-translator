@@ -95,7 +95,7 @@ Provide one string for each nonblank `text` piece in order. The tool inserts the
 
 ### Inventory and Duelist bindings
 
-The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Eighteen texture paths have replacement bindings. The desktop inventory preserves 18 reviewed UI and guide assets, 5,353 image sidecars and three music editing notes. The 7,118 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
+The inventory report enumerates patchable, protected and unresolved text by occurrence ID, source path and exact span. It also binds the 12,796 desktop archive paths to the verified archive inventory and reports counts by disposition. Twenty texture paths have replacement bindings. The desktop inventory preserves 18 reviewed UI and guide assets, 5,353 image sidecars and three music editing notes. The 7,116 paths marked `asset-review` include raster images, vector graphics, audio and miscellaneous files. The web report covers its source capture and records the absence of a complete asset inventory for that edition.
 
 ### Stock items, wardrobe and collection
 
@@ -248,7 +248,7 @@ The combined synthetic probe selected 2,397 Honeycomb entries on each edition. T
 
 ### Desktop texture replacements
 
-The [media registry](docs/media-bindings.json) binds 18 v14 images to the verified desktop archive, including menu labels, title art, legacy mode buttons and two annotated guide images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes, protected pixel rectangles where applicable, and known display consumers. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
+The [media registry](docs/media-bindings.json) binds 20 v14 images to the verified desktop archive, including menu labels, title art, legacy mode buttons and four annotated guide images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. For the scene and event editor guides, the registry gives editable caption rectangles and the builder verifies all decoded pixels outside them. The [artwork audit](docs/artwork-review.md) records the full raster scan and the scope of the visual review.
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
@@ -265,7 +265,7 @@ Desktop packs can add two optional fields, with replacement files stored relativ
 
 Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
 
-The static probes used solid-color fixtures with source-matched transparency and protected pixels where applicable. The current desktop probe combined 18 images with one text entry and passed byte-for-byte verification. Copies of all 18 original images produced an empty overlay. A one-pixel edit inside the protected Explorer window and a replacement targeting a preserved diagram both failed before output. Earlier probes also checked wrong format, dimensions, mode, alpha and declared hashes.
+The desktop static probe combined all 20 image bindings with 6,674 synthetic text entries and passed byte-for-byte overlay verification. A full-catalog pack with all 20 original images produced an empty overlay. For each editor guide, a one-channel edit inside a caption rectangle passed and the same edit outside the editable area failed before output. Earlier probes checked protected Explorer pixels, a preserved diagram target, format, dimensions, mode, alpha and declared hashes.
 
 ### Static feasibility record
 

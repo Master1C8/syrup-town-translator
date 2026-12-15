@@ -9,14 +9,23 @@ const inspect = fileURLToPath(new URL('./inspect-texture.py', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fingerprint = /^[0-9a-f]{64}$/;
 
+function validBounds(bounds, binding) {
+  if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isSafeInteger)) return false;
+  const [x, y, width, height] = bounds;
+  return x >= 0 && y >= 0 && width > 0 && height > 0 && x <= binding.width - width && y <= binding.height - height;
+}
+
 function validRegions(binding) {
+  const { editableRegions, outsideEditableSha256 } = binding;
+  if (editableRegions !== undefined || outsideEditableSha256 !== undefined) {
+    if (!Array.isArray(editableRegions) || !editableRegions.length ||
+        !editableRegions.every(bounds => validBounds(bounds, binding)) ||
+        !fingerprint.test(outsideEditableSha256)) return false;
+  }
   const regions = binding.protectedRegions === undefined ? [] : binding.protectedRegions;
   return Array.isArray(regions) && regions.every(region => {
     const { bounds, label, pixelSha256 } = region ?? {};
-    if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isSafeInteger) ||
-        typeof label !== 'string' || !label.trim() || !fingerprint.test(pixelSha256)) return false;
-    const [x, y, width, height] = bounds;
-    return x >= 0 && y >= 0 && width > 0 && height > 0 && x <= binding.width - width && y <= binding.height - height;
+    return validBounds(bounds, binding) && typeof label === 'string' && !!label.trim() && fingerprint.test(pixelSha256);
   });
 }
 

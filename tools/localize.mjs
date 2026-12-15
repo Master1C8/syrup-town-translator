@@ -367,6 +367,10 @@ if (action === 'inventory') {
       entry.sourceSha256 = binding.sourceSha256;
       if (binding.sourceText) entry.sourceText = binding.sourceText;
       if (binding.protectedRegions) entry.protectedRegions = binding.protectedRegions;
+      if (binding.editableRegions) {
+        entry.editableRegions = binding.editableRegions;
+        entry.outsideEditableSha256 = binding.outsideEditableSha256;
+      }
     } else if (preserved) {
       entry.status = 'protected';
       entry.reason = preserved.reason;

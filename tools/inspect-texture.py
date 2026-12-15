@@ -13,6 +13,13 @@ def digest(data):
     return sha256(data).hexdigest() if data else None
 
 
+def outside_editable_digest(image, regions):
+    masked = image.copy()
+    for x, y, width, height in regions:
+        masked.paste(0, (x, y, x + width, y + height))
+    return digest(masked.tobytes())
+
+
 def inspect(data, expected):
     image = Image.open(BytesIO(data))
     shape = {
@@ -39,6 +46,10 @@ def inspect(data, expected):
         pixels = image.crop((x, y, x + width, y + height))
         if digest(pixels.tobytes()) != region["pixelSha256"]:
             raise ValueError(f"Protected pixels differ in {region['label']}")
+    if "editableRegions" in expected:
+        actual = outside_editable_digest(image, expected["editableRegions"])
+        if actual != expected["outsideEditableSha256"]:
+            raise ValueError("Protected pixels differ outside the editable regions")
 
 
 if __name__ == "__main__":

@@ -29,6 +29,82 @@
       ]
     },
     {
+      "path": "images-webp/misc/modding/modGuide-3.webp",
+      "sourceSha256": "c84cf86dfbfcce6a916f660f8829e80fa915302df0423cea52ed9c1848f5c4ec",
+      "format": "WEBP",
+      "width": 1386,
+      "height": 443,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/misc/modding.js",
+      "sourceText": "Use codename+\"F\" for your character's actual name / Upload images by clicking on upload buttons",
+      "editableRegions": [
+        [
+          528,
+          35,
+          447,
+          56
+        ],
+        [
+          472,
+          99,
+          555,
+          54
+        ],
+        [
+          62,
+          240,
+          551,
+          57
+        ],
+        [
+          186,
+          300,
+          297,
+          50
+        ]
+      ],
+      "outsideEditableSha256": "532d41364e7a89adfbe275e38a1d44614623445ce21438f769b252a94cfba08f"
+    },
+    {
+      "path": "images-webp/misc/modding/modGuide-4.webp",
+      "sourceSha256": "94ecf06419e30a7c25d5662d77caa5851d7d0a3c183c7968ddce1121becc7baa",
+      "format": "WEBP",
+      "width": 1369,
+      "height": 643,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": null,
+      "iccSha256": null,
+      "consumer": "scripts/misc/modding.js",
+      "sourceText": "Using the event command will automatically open the event editor / Or you can load multiple scenes /events via the search bar",
+      "editableRegions": [
+        [
+          264,
+          37,
+          511,
+          174
+        ],
+        [
+          413,
+          436,
+          619,
+          57
+        ],
+        [
+          458,
+          500,
+          498,
+          58
+        ]
+      ],
+      "outsideEditableSha256": "66a261936ab42844a29fa3bc9d2fa69905cd1631733aacf7f2a62d8ec0780756"
+    },
+    {
       "path": "images-webp/misc/modding/modsIntro.webp",
       "sourceSha256": "b901ea85b816f29b22563e16ede13afe06006e2e4091c02c330ce83be147f692",
       "format": "WEBP",

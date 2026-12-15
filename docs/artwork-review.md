@@ -20,9 +20,17 @@ The modding sheet covered all ten images under `images-webp/misc/modding/`. The 
 
 The captions for `modsIntro.webp` and `misc/animated.webp` are editable. Their protected rectangles are in original raster coordinates [left, top, width, height]. The first protects the embedded modding panels [0, 148, 1134, 469]. The second protects the Explorer window [37, 137, 643, 124], including `images-mp4`, `images-webp`, `scripts`, `sound` and `index.html`. Use lossless WebP so these rectangles decode to the exact original pixels. The builder compares their decoded pixel hashes before writing any output.
 
-The `modGuide-1` flowchart is preserved as a reference for the sample scene IDs. The inpainting screenshot and red-circled logbook screenshot are preserved as technical references. The original and background-removed sprite examples contain no labels. The four remaining annotated `modGuide` screenshots require source-pixel reading of their captions and command examples. The vault crop shows `GATE` and `LOWER HALL` at [0, 508, 472, 392] in `backdrop-vault-showcase.webp`. Its remaining lettering and source consumer still require review.
+The `modGuide-1` flowchart is preserved as a reference for the sample scene IDs. The inpainting screenshot and red-circled logbook screenshot are preserved as technical references. The original and background-removed sprite examples contain no labels. The encounter and export captures `modGuide-2` and `modGuide-5` still require review. The vault crop shows `GATE` and `LOWER HALL` at [0, 508, 472, 392] in `backdrop-vault-showcase.webp`. Its remaining lettering and source consumer still require review.
 
 A pack with all 18 image bindings and one text entry verified byte for byte. A full original-image pack changed zero files. A candidate with one changed RGB channel inside the protected Explorer window passed the format and geometry checks and failed at the pixel check. A pack targeting the preserved flowchart failed at target validation.
+
+### Scene and event editor captions
+
+`scripts/misc/modding.js` displays `modGuide-3` and `modGuide-4` in its scene and event writing tutorial. The replacement bindings cover the red explanatory captions. The underlying editor screenshot retains the original command examples, including `doeF`, `im doe/hot1`, `event doe1` and `finish`. Keep the command suffix `F` and the command `event` as written when translating the annotations that cite them. The source-path keys and runtime examples in the guide script remain canonical.
+
+Each editable rectangle is [left, top, width, height] in original raster pixels. The validator clears those rectangles to zero in a decoded copy and compares the resulting pixel hash with the registry. Save as lossless WebP to preserve the rest of the screenshot. The 1280-pixel WebP review previews have SHA-256 `58d67e3a0c18fb07f04f41af5dde4e95aa6fe721ca5eebd4164345f85cb3bb7b` for the scene editor and `314c70799384518e604f50ceddf69ae39b814dbd94412a4cee91a8d90bcab8bb` for the event editor. Source hashes are in the registry.
+
+The combined desktop probe exercised the full set of 20 bindings. The two editor fixtures each changed a single RGB channel at a caption pixel. A second fixture per editor changed a single channel in the surrounding screenshot. Both positive fixtures passed and both outside edits failed before overlay creation. The prior registry fingerprint was rejected and full no-op verification emitted zero files. Localized caption readability and in-game presentation remain unverified.
 
 ## Reproduce the scan
 
