@@ -55,3 +55,19 @@ DL.addCards({
     { label: 'Local Play', body: 'Local Pick one.', options: ['Local Heal.'] });
   assert.equal(displayRulePart(words, 'sample', { ...original, body: 'Pick one. Then draw.' }).body, 'Pick one. Then draw.');
 });
+
+test('authored granted prose is scoped to the giver, including a silent equipment effect', () => {
+  const source = `DL.addCards({ curry: { effects: [
+    { on: 'hostDestroyed', silent: true, given: { label: 'Destroyed', body: 'Make fire.' } },
+    { on: 'played', give: [{ on: 'moved', text: 'Draw.' }] }
+  ] } });`;
+  const entries = cardRuleBindings('cards/foods.js', source);
+  assert.deepEqual(entries.map(({ binding }) => binding.field), ['granted-label', 'granted-body', 'granted-body']);
+  const words = new Map(entries.map(({ row, binding }) => cardRuleReplacement(row, binding, ['Local ' + binding.values[0]])));
+  const original = { given: true, label: 'Destroyed', body: 'Make fire.', givenBy: ['A curry'], effects: [7] };
+  assert.equal(displayRulePart(words, 'curry', original), original);
+  const attributed = { ...original, vnrGrantCode: 'curry' };
+  assert.equal(displayRulePart(words, 'host', attributed).body, 'Local Make fire.');
+  assert.equal(displayRulePart(words, 'host', { ...attributed, vnrGrantCode: 'another' }).body, 'Make fire.');
+  assert.deepEqual(displayRulePart(words, 'host', attributed).effects, [7]);
+});

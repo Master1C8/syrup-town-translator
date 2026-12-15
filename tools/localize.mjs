@@ -9,7 +9,7 @@ import { assetInventory, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
-import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits } from './duelist-generated-rules.mjs';
+import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
 import { groupedBindings, groupedRendererEdits, groupedReplacement, honeycombStatuses } from './honeycomb-grouped.mjs';
 import { authoredCardBindings, authoredKeywordNames, authoredReplacement, authoredTables } from './honeycomb-authored.mjs';
@@ -127,7 +127,8 @@ for (const path of sourceFiles.keys()) {
   duelistRuleSpans.set(path, spans);
 }
 const duelistEffectSpans = new Map();
-for (const { row, binding } of generatedRuleBindings(readSource(duelistText))) {
+const effectSource = readSource(duelistText);
+for (const { row, binding } of [...generatedRuleBindings(effectSource), ...triggerRuleBindings(effectSource)]) {
   if (supported.has(row.id)) throw new Error(`Duplicate Duelist effect binding: ${row.id}`);
   supported.set(row.id, { row, binding });
   for (const { start, end } of binding.staticSpans) duelistEffectSpans.set(`${start}:${end}`, row.id);
@@ -251,7 +252,9 @@ if (images.length) {
 const markers = new Map();
 const cardNames = new Map();
 const cardRules = [];
+const triggerRules = [];
 let generatedCardRules = 0;
+let generatedPassives = 0;
 const editsByPath = new Map();
 let honeycombDescriptions = 0;
 const honeycombAuthored = [];
@@ -270,6 +273,11 @@ for (const [id, { row, binding }] of supported) {
     validateTextParts(row, binding, translated);
     const replacement = cardRuleReplacement(row, binding, translated);
     if (replacement) cardRules.push(replacement);
+    continue;
+  }
+  if (binding.mode === 'duelist-trigger-label') {
+    const [{ text }] = validateTextParts(row, binding, translated);
+    if (translated[0] !== text) triggerRules.push([JSON.stringify([row.context.key, text]), translated[0]]);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -297,7 +305,10 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'duelist-effect-template') {
     validateTextParts(row, binding, translated);
     edits = generatedRuleEdits(row, binding, translated);
-    if (edits.length) generatedCardRules++;
+    if (edits.length) {
+      generatedCardRules++;
+      if (row.context.helper) generatedPassives++;
+    }
   } else if (binding.mode === 'honeycomb-effect-display') {
     validateTextParts(row, binding, translated);
     edits = descriptionEdits(row, binding, translated[0]);
@@ -342,10 +353,11 @@ if (cardNames.size) {
   addRendererEdits(duelistCardView, cardNameRendererEdits(readSource(duelistCardView), cardNames));
   addRendererEdits(duelistCanvas, canvasRendererEdits(readSource(duelistCanvas), locale));
 }
-if (cardRules.length || generatedCardRules) {
-  addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, Boolean(generatedCardRules)));
+if (cardRules.length || generatedCardRules || triggerRules.length) {
+  const ruleOptions = { generated: Boolean(generatedCardRules), triggers: triggerRules };
+  addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, ruleOptions));
 }
-if (generatedCardRules) addRendererEdits(duelistText, generatedRuleRuntimeEdits(readSource(duelistText)));
+if (generatedCardRules) addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource, Boolean(generatedPassives)));
 
 function spliceSource(original, edits) {
   const result = [];
@@ -396,6 +408,7 @@ const receipt = {
   ...(cardNames.size && { cardDisplayNames: cardNames.size }),
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
   ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),
+  ...(triggerRules.length && { cardDisplayTriggers: triggerRules.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

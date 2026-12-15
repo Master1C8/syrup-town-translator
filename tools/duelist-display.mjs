@@ -8,6 +8,7 @@ const displayGroups = new Set(['log', 'facesCompare', 'helpPhone']);
 const displayLabels = new Set([
   'loadScreen', 'handWarn', 'handFullWarn', 'yourTurn', 'enemyTurn', 'win', 'lose', 'draw',
   'originalStats', 'replayButton', 'replayLost', 'replayDone', 'replayBad', 'saveReplay',
+  'givenBy',
 ]);
 
 export const messageSlots = text => [...text.matchAll(/\{\w+\}/g)].map(match => match[0]).sort();
