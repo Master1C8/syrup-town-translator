@@ -702,6 +702,13 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
+  const modNotice = row.path === modDialogSource ?
+    modNotices.preserved.find(({ start, end }) => start <= row.start && row.end <= end)?.bindingId : undefined;
+  const displayDialog = row.reason === 'javascript-display' ? modNotice ??
+    browserDialogs.get(row.path)?.entries.find(({ row: owner, binding }) =>
+      binding.mode === 'browser-dialog' && owner.start <= row.start && row.end <= owner.end)?.row.id : undefined;
+  const diggyScene = row.path === diggySource && ['html-text', 'javascript-display'].includes(row.reason) ?
+    diggyRewards.scenes.find(({ start, end }) => start <= row.start && row.end <= end)?.bindingId : undefined;
   const progressionMessage = progressionMessages.get(row.path)?.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   // HTML extraction can report separate visible fragments inside a bound inventory field.
@@ -710,11 +717,11 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     inventoryMarkup?.id ??
     (row.path === grottoEventSource ? grottoTitleSpans.get(span) : undefined) ??
-    (row.path === diggySource ? diggyRewards.aliases.get(span) ??
+    (row.path === diggySource ? diggyRewards.aliases.get(span) ?? diggyScene ??
       diggyRewards.preserved.find(format => format.start <= row.start && row.end <= format.end)?.bindingId : undefined) ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
-    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? browserDialog?.row.id ?? scrapbookUi ??
+    (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? displayDialog ?? browserDialog?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ?? sceneTransitions.displaySpans.get(`${row.path}:${span}`) ??
     (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
     freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id ??

@@ -1,6 +1,11 @@
 import { messageSlots } from './duelist-display.mjs';
 
 export const diggySource = 'scripts/gameplay/diggy.js';
+const retireLines = [
+  ['timed', 'player tired ', "Phewww... Time's up, and my arms are jelly.<br>Let's see what I dug up!"],
+  ['stamina', 'player tired ', "Phewww... I can't swing this thing one more time.<br>Let's see what I dug up!"],
+  ['cleared', 'player sparkle ', "I've dug up everything, my nose for treasure is sure of it! Time to see what I found!"],
+];
 const plurals = ['zero', 'one', 'two', 'few', 'many', 'other'];
 const formats = [
   { key: 'rescueStamina', stock: 'writeHTML(`special +${gain} stamina!`)', command: 'special',
@@ -39,6 +44,7 @@ export function diggyRewardBindings(source) {
   const entries = [];
   const preserved = [];
   const aliases = new Map();
+  const scenes = [];
   for (const format of formats) {
     const span = spanOf(source, format.stock);
     const line = source.slice(0, span.start).split('\n').length;
@@ -62,7 +68,21 @@ export function diggyRewardBindings(source) {
       aliases.set(`${start}:${start + text.length}`, `diggy-reward:${key}:${plural}`);
     }
   }
-  return { entries, preserved, aliases };
+  for (const [key, command, raw] of retireLines) {
+    const stock = spanOf(source, '`' + command + raw + '`');
+    const id = `diggy-retire:${key}`;
+    const start = stock.start + 1 + command.length;
+    const end = stock.end - 1;
+    const line = source.slice(0, start).split('\n').length;
+    const pieces = raw.split(/(<br>)/u).map(text => text === '<br>' ? { fixed: text } : { text });
+    entries.push({ row: { id, path: diggySource, start, end, line, raw, reason: 'diggy-retire-scene', context: { key } },
+      binding: { mode: 'diggy-retire-scene', pieces } });
+    const commandStart = stock.start + 1;
+    preserved.push({ id: `${id}:command`, path: diggySource, start: commandStart, end: start, raw: command,
+      role: 'preserve-exactly', reason: 'diggy-retire-scene-command' });
+    scenes.push({ start: commandStart, end, bindingId: id });
+  }
+  return { entries, preserved, aliases, scenes };
 }
 
 export function diggyRewardReplacement(row, binding, text) {

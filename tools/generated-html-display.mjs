@@ -7,6 +7,7 @@ const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
 const honeycombDirectory = 'scripts/misc/honeycomb/';
+const diggySource = 'scripts/gameplay/diggy.js';
 const modListBuilders = new Set(['generateModList', 'generateHoneycombModList', 'generateDuelistModList']);
 export const cheatGuide = 'scripts/menus/windows.js';
 // These functions return markup to the named screen, directly or through another markup builder.
@@ -150,7 +151,7 @@ function chunk(spelling, cooked, start, quote) {
   return text === cooked ? { text, start, offsets, quote } : { text: cooked };
 }
 
-function variants(node, source) {
+function variants(node, source, markupFallback = false) {
   if (node.type === 'Literal' && typeof node.value === 'string') {
     return [[chunk(source.slice(node.start + 1, node.end - 1), node.value, node.start + 1, source[node.start])]];
   }
@@ -164,8 +165,10 @@ function variants(node, source) {
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return joinVariants([variants(node.left, source), variants(node.right, source)]);
   }
-  if (node.type === 'ConditionalExpression') {
-    const branches = [...variants(node.consequent, source), ...variants(node.alternate, source)];
+  const choices = node.type === 'ConditionalExpression' ? [node.consequent, node.alternate] :
+    markupFallback && node.type === 'LogicalExpression' && ['||', '??'].includes(node.operator) ? [node.left, node.right] : undefined;
+  if (choices) {
+    const branches = choices.flatMap(choice => variants(choice, source));
     if (branches.length <= 16) return branches;
   }
   return [[{ text: hole }]];
@@ -238,6 +241,8 @@ function expressionAtSink(node, ancestors, path) {
       /^(?:beforebegin|afterbegin|beforeend|afterend)$/i.test(node.arguments[0]?.value ?? '')) {
     return node.arguments[1];
   }
+  if (path === diggySource && node.type === 'ReturnStatement' &&
+      containingFunction(ancestors)?.id?.name === 'diggyScreenHTML') return node.argument;
   if (!path.startsWith(honeycombDirectory)) return;
   const owner = ancestors.findLastIndex(part => part.type === 'FunctionExpression' ||
     part.type === 'FunctionDeclaration' || part.type === 'ArrowFunctionExpression');
@@ -251,10 +256,14 @@ function expressionAtSink(node, ancestors, path) {
       node.left.type === 'Identifier' && accumulators.includes(node.left.name)) return node.right;
 }
 
+function containingFunction(ancestors) {
+  return ancestors.findLast(part => ['FunctionExpression', 'FunctionDeclaration', 'ArrowFunctionExpression'].includes(part.type));
+}
+
 function modListBody(path, node, ancestors) {
   if (path !== 'scripts/misc/modding.js' || node.type !== 'AssignmentExpression' || node.operator !== '+=' ||
       node.left.type !== 'Identifier' || node.left.name !== 'body') return;
-  const owner = ancestors.findLast(part => /^(?:Function(?:Expression|Declaration)|ArrowFunctionExpression)$/.test(part.type));
+  const owner = containingFunction(ancestors);
   // These accumulators feed the body argument to writeSpeech in the same renderer.
   if (owner?.type === 'FunctionDeclaration' && modListBuilders.has(owner.id.name)) return node.right;
 }
@@ -269,7 +278,7 @@ export function generatedHtmlSpans(path, source) {
       const modBody = modListBody(path, node, ancestors);
       const expression = writer ?? modBody ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
-      const rendered = variants(expression, code).map(parts => {
+      const rendered = variants(expression, code, true).map(parts => {
         if (!writer) return { parts, displayed: displaySpans(modBody ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts) };
         const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));
         const displayed = containsMarkup ? displaySpans([{ text: '<div>' }, ...parts, { text: '</div>' }])

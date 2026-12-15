@@ -219,10 +219,13 @@ test('generated HTML binds complete labels across concatenation and escapes tran
     "box.innerHTML = '<img src=\"' + art + '\" alt=\"Old name\">' +",
     "  '<p onclick=\"open(\\'save\\')\">' + iconMarkup() + ' Open &amp; play</p>';",
     "box.insertAdjacentHTML('beforeend', '<b>' + (loaded ? 'Continue' : 'Start') + '</b>');",
+    "box.innerHTML = rows || '<p>No rows</p>';",
+    'box.innerHTML = `<span>Value: ${item.value || 0}</span>' +
+      '${item.a || 0}${item.b || 0}${item.c || 0}${item.d || 0}`;',
     "const exportData = '<p>Private export</p>';",
   ].join('\r\n');
   const spans = generatedHtmlSpans('ui.js', source);
-  assert.deepEqual([...new Set(spans.map(span => span.text))], ['Old name', ' Open & play', 'Continue', 'Start']);
+  assert.deepEqual([...new Set(spans.map(span => span.text))], ['Old name', ' Open & play', 'Continue', 'Start', 'No rows', 'Value: ']);
   const label = spans.find(span => span.name === 'alt');
   assert.equal(source.slice(label.start, label.end), 'alt="Old name"');
   const binding = { mode: 'html-attribute', name: label.name, quote: label.quote, pieces: [{ text: label.text }] };

@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,400 | 2,039 | 36,749 |
-| Web v14 source snapshot | 24,412 | 2,041 | 36,712 |
+| Desktop v14 archive source snapshot | 24,412 | 2,002 | 36,749 |
+| Web v14 source snapshot | 24,424 | 2,004 | 36,712 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -557,6 +557,8 @@ Both editions verified the 1,016-entry pack and their full-catalog no-op packs. 
 The next pack adds 20 collection and tooltip entries, including the Thirst orb labels, exposure ranks and the Summon tooltip's `{count}`. The collection uses its original headings as group keys and formats the displayed headings separately. Both editions displayed `QA commons · QA Default` and `QA commons · QA Neutral` in Compendium with the original card groups. A new run on each edition reopened the same localized card with damage 6 after reloading. Both 1,036-entry overlays verified byte for byte. Full-catalog no-op packs emitted zero game files, including all 48 unchanged desktop textures. An isolated renderer probe used the stock Summon and Thirst definitions and verified the displayed limit with values 5 and 8, the original Thirst predicate, and the stock fallbacks for an unknown orb and a replacement description.
 
 The Russian text preparation resolved 158 nested markup occurrences per edition to existing inventory entries. The digging reward renderer uses the same description alias after checking the original caption. Eleven new Mod Hub entries cover author and version labels, remove buttons and disabled statuses. The original mod metadata, identifiers, and handlers supply the dynamic values. Static verification matched every previous catalog entry exactly and parsed the modified reward renderer with its original condition and fallback. [Russian localization checkpoint](docs/ru-localization.md)
+
+The Diggy panel adds nine editable labels and accessibility descriptions. Three new scene entries cover timed, stamina and cleared exits. The markers leave the original conditions, speaker commands and line breaks in place. Browser notices for missing mods, cleared mod data, storage errors and draft recovery map their extracted fragments to existing message IDs. Each edition resolved 37 existing inventory rows and retained every earlier catalog entry in full.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 
