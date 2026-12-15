@@ -138,6 +138,10 @@ test('reviewed mechanic fields retain identifiers while ordinary display values 
   assert.equal(control('vertical', 'layout'), 'honeycomb-card-art-orientation');
   assert.equal(control('Poison', 'name'), undefined);
   assert.equal(control('Vulnerable for 1 turn', 'status'), undefined);
+  assert.equal(dataControlReason({ path: 'scripts/webui/libraries/cleaningDB.js', context: {} }), 'canonical-image-prompt-library');
+  assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 0 } }),
+    'javascript-regular-expression-source');
+  assert.equal(dataControlReason({ path: 'scripts/webui/webui.js', context: { called: 'RegExp', argument: 1 } }), undefined);
 });
 
 test('dual speech keeps speaker, portrait, color and emotion directives and expands its source heart separately', () => {

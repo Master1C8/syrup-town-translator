@@ -537,10 +537,12 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,369 | 2,212 | 39,783 |
-| Web v14 source snapshot | 24,381 | 2,214 | 39,746 |
+| Desktop v14 archive source snapshot | 24,369 | 2,212 | 36,761 |
+| Web v14 source snapshot | 24,381 | 2,214 | 36,724 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
+
+The inventories also protect 3,022 occurrences per edition in the canonical prompt and card-rule vocabularies. The fourteen image-prompt tables supply normalization, filtering and generated prompts through the WebUI. The Duelist fixer supplies canonical English to the rule compiler. The first argument of `RegExp` supplies a pattern. This review leaves the patchable catalog entries and the source fingerprints identical in both editions.
 
 Each edition adds 182 bindings for literal scene-writer labels, reviewed Honeycomb markup builders, and direct Free Duel menu labels. The game displays the translated writer labels after processing the original choice and scene behavior. HTML bindings change only complete visible text or approved attributes. The shared fixture selected 954 text entries and produced 47 verified modified files per edition. The full originals produced zero modified files, including all 44 registered desktop images.
 

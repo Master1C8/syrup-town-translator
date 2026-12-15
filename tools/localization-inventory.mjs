@@ -11,9 +11,17 @@ const honeycombDataKeys = new Map([
   ['operation', 'honeycomb-effect-operation'], ['replacement', 'honeycomb-saved-card-migration-key'],
 ]);
 const honeycombDesignTables = new Set(['archetypeArray', 'cardUpgradeKindArray', 'cardKindArray']);
+const promptLibraries = new Set([
+  'aliasDB.js', 'backgroundDB.js', 'bodyKeywordDB.js', 'brandsDB2.js', 'charactersDB.js', 'charactersDB2.js',
+  'cleaningDB.js', 'clothingKeywordDB.js', 'cullDB.js', 'defaultDB.js', 'modifierKeywordDB.js', 'negativeDB.js',
+  'sceneDB.js', 'singletonKeywordDB.js',
+].map(file => `scripts/webui/libraries/${file}`));
 
 export function dataControlReason(row) {
-  const { field, key, layer } = row.context;
+  const { argument, called, field, key, layer } = row.context;
+  if (promptLibraries.has(row.path)) return 'canonical-image-prompt-library';
+  if (row.path === 'scripts/misc/duelist/engine/js/engine/fixer.js') return 'duelist-english-rule-fixer';
+  if (called === 'RegExp' && argument === 0) return 'javascript-regular-expression-source';
   if (layer === 'honeycomb' && /^scripts\/misc\/honeycomb\/honeycomb-content-[a-z-]+\.js$/u.test(row.path)) {
     if (row.path.endsWith('/honeycomb-content-cards.js') && honeycombDesignTables.has(field) &&
         (key === 'name' || key === 'description')) return 'honeycomb-design-table-metadata';
