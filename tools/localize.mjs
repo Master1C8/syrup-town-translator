@@ -16,6 +16,7 @@ import { authoredCardBindings, authoredKeywordNames, authoredReplacement, author
 import { honeycombEffects, honeycombCards, honeycombDescriptionBindings, descriptionEdits, descriptionRendererEdits } from './honeycomb-display.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
 import { duelistStrings, duelistUiBindings } from './duelist-display.mjs';
+import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -176,6 +177,12 @@ for (const { row, binding } of duelistUiBindings(readSource(duelistStrings))) {
   supported.set(row.id, { row, binding });
   uiSpans.set(`${row.start}:${row.end}`, row.id);
 }
+const duelistReminderBindings = reminderBindings(readSource(duelistStrings));
+for (const { row, binding } of duelistReminderBindings) {
+  if (supported.has(row.id)) throw new Error(`Duplicate Duelist reminder binding: ${row.id}`);
+  supported.set(row.id, { row, binding });
+  uiSpans.set(`${row.start}:${row.end}`, row.id);
+}
 const uncertainRows = loadRows('needs-review.jsonl');
 for (const row of uncertainRows) {
   if (row.path !== duelistStrings) continue;
@@ -185,7 +192,8 @@ for (const row of uncertainRows) {
 const textBindings = new Map(reconciledUncertain);
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
-  const id = spans?.get(`${row.start}:${row.end}`);
+  const span = `${row.start}:${row.end}`;
+  const id = spans?.get(span) ?? (row.path === duelistStrings ? uiSpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
 }
 const unresolved = uncertainRows.length - uncertainRows.filter(row => textBindings.has(row.id)).length;
@@ -253,6 +261,7 @@ const markers = new Map();
 const cardNames = new Map();
 const cardRules = [];
 const triggerRules = [];
+const duelistReminders = [];
 let generatedCardRules = 0;
 let generatedPassives = 0;
 const editsByPath = new Map();
@@ -278,6 +287,12 @@ for (const [id, { row, binding }] of supported) {
   if (binding.mode === 'duelist-trigger-label') {
     const [{ text }] = validateTextParts(row, binding, translated);
     if (translated[0] !== text) triggerRules.push([JSON.stringify([row.context.key, text]), translated[0]]);
+    continue;
+  }
+  if (binding.mode === 'duelist-reminder') {
+    validateTextParts(row, binding, translated);
+    const replacement = reminderReplacement(row, binding, translated);
+    if (replacement) duelistReminders.push(replacement);
     continue;
   }
   if (binding.mode === 'honeycomb-grouped') {
@@ -358,6 +373,12 @@ if (cardRules.length || generatedCardRules || triggerRules.length) {
   addRendererEdits(duelistCardView, cardRuleRendererEdits(readSource(duelistCardView), cardRules, ruleOptions));
 }
 if (generatedCardRules) addRendererEdits(duelistText, generatedRuleRuntimeEdits(effectSource, Boolean(generatedPassives)));
+if (duelistReminders.length || triggerRules.length) {
+  const hooks = reminderRendererEdits(readSource(duelistCardView), readSource(duelistCreatorView),
+    duelistReminders, duelistReminderBindings, triggerRules);
+  addRendererEdits(duelistCardView, hooks.card);
+  addRendererEdits(duelistCreatorView, hooks.creator);
+}
 
 function spliceSource(original, edits) {
   const result = [];
@@ -409,6 +430,7 @@ const receipt = {
   ...(cardRules.length && { cardDisplayRules: cardRules.length }),
   ...(generatedCardRules && { cardDisplayTemplates: generatedCardRules }),
   ...(triggerRules.length && { cardDisplayTriggers: triggerRules.length }),
+  ...(duelistReminders.length && { cardDisplayReminders: duelistReminders.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),

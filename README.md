@@ -119,9 +119,17 @@ Each edition has 149 `duelist-effect:` entries across 123 effect verbs. Translat
 
 The effect formatter evaluates the original operands once and returns the same English sentences. The renderer keeps localized candidates alongside their exact English card parts, including supported sentences joined under one trigger. Compiled parts retain their original effect indexes. A modifier that changes the captured sentence, conflicting candidates, or an operand that would need an extra object conversion can leave the original wording on screen.
 
-The same adapter covers 51 generated passive and aura templates, 84 exact trigger or passive labels, and the attribution tooltip. Granted effects and flags use the generated text attached to their display parts. Their source attribution, original rules, highlighting and effect positions stay intact. Composite or qualified trigger labels, trigger reminders, nested vocabulary and other formatter paths still need coverage.
+The same adapter covers 51 generated passive and aura templates, 84 exact trigger or passive labels, and the attribution tooltip. Granted effects and flags use the generated text attached to their display parts. Their source attribution, original rules, highlighting and effect positions stay intact. Composite or qualified trigger labels, nested vocabulary and other formatter paths still need coverage.
 
 The combined static probe selected 4,211 entries on each edition, including all 200 generated sentence templates. The verifier rebuilt identical overlay bytes, full-catalog no-op packs emitted zero game files, and stale packs or missing operands failed before output. Synthetic fixtures exercised shared trigger lines, compiled effect indexes, operand evaluation and rules granted by another card. In-game acceptance remains unrun.
+
+### Duelist rules reminders
+
+The catalog adds 109 `duelist-reminder:` entries for keyword headings and explanations, trigger explanations and explicit trigger headings, and supertype explanations. Enter one string per editable piece. Paragraph separators, emphasis delimiters and quoted references stay in their original positions.
+
+The card panel and detail window select, merge and filter reminders using the original English keys, match patterns and rules. The renderer looks up display headings and text after that selection. The Mechanics tab uses the localized reminder where the original explanation identifies it unambiguously. Searching and inserting a rule into the card editor still use the original English text.
+
+On both editions, a reminder-only pack produced just the card and creator presentation files. The combined static probe selected 4,320 entries, reproduced the same bytes, and produced zero game files for a full-catalog no-op. A stale pack and a pack with added emphasis markup were rejected before output. In-game layout and progression remain unverified.
 
 ### Honeycomb generated card descriptions
 
@@ -196,8 +204,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 17,988 | 5,829 | 48,567 |
-| Web v14 source snapshot | 18,000 | 5,831 | 48,530 |
+| Desktop v14 archive source snapshot | 18,097 | 5,829 | 48,492 |
+| Web v14 source snapshot | 18,109 | 5,831 | 48,455 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The [renderer audit](docs/renderer-feasibility.md) records missing sample glyph coverage and independent Canvas problems. Fonts, layout and display behavior still need in-game checks at native sizes.
 
