@@ -113,6 +113,52 @@
       "outsideEditableSha256": "9363e882615174fd422a2ea0e3c777550a436af182068055712dfcc6e77ddbdf"
     },
     {
+      "path": "images-webp/honeycomb/ui/hand/shelfFrontRight.webp",
+      "sourceSha256": "cca1bba472cbaf0332673156ab31eca4b206dfc0aa460776daacd85cebea1c5e",
+      "format": "WEBP",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "e8cc5f3ad98006bc534719d7bbc49cc89c95246902f36e2ed95ae6eec87e99e1",
+      "exifSha256": "681942f3b29cb7ed01b051191060062ee2d0cc4bba65f3970e0543800b642209",
+      "iccSha256": null,
+      "consumer": "scripts/misc/honeycomb/honeycomb-scene-combat.js",
+      "sourceText": "End Turn",
+      "editableRegions": [
+        [
+          189,
+          305,
+          253,
+          76
+        ]
+      ],
+      "outsideEditableSha256": "c159b50e4fc4296cac0c4b364a524f7b92f969b30167060f125bb44d2d69f397"
+    },
+    {
+      "path": "images-webp/honeycomb/ui/hand/shelfMobileFrontRight.webp",
+      "sourceSha256": "56c2099fe9c51903006605ede317e8efa2caa78f36e86db85ed130159c8d3b76",
+      "format": "WEBP",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "frames": 1,
+      "alphaSha256": "e1f3a77ecae42c1a75d1d0a67d16d0bc02578206767f3d37b8545574e0eee37a",
+      "exifSha256": "681942f3b29cb7ed01b051191060062ee2d0cc4bba65f3970e0543800b642209",
+      "iccSha256": null,
+      "consumer": "scripts/misc/honeycomb/honeycomb-scene-combat.js",
+      "sourceText": "End Turn",
+      "editableRegions": [
+        [
+          189,
+          305,
+          253,
+          76
+        ]
+      ],
+      "outsideEditableSha256": "d1aeec0469a469d69b80720764ae535b7a8d4b17ab27f2ba70e8325c1c88daba"
+    },
+    {
       "path": "images-webp/misc/animated.webp",
       "sourceSha256": "db7d98fc50a9253cab3f24e5356949ff8480b854a8b7dc8ceefb2113940c387c",
       "format": "WEBP",
@@ -239,6 +285,76 @@
           "label": "original modding interface panels"
         }
       ]
+    },
+    {
+      "path": "images-webp/system/styles/basic.JPG",
+      "sourceSha256": "fb491ca21151eb26e1c8b28fe46506620b184daefbd017ec97a5d633181d5e64",
+      "format": "JPEG",
+      "width": 535,
+      "height": 219,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": "8616d123881ab4a98b9033cf1cc731c5fd9e10954bbf36174af5a45dc96ed2a4",
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Basic Style | Created for Anomaly Vault, also used in Hentai University."
+    },
+    {
+      "path": "images-webp/system/styles/lobotomy.JPG",
+      "sourceSha256": "93900136c5fa7db73d97c857f5ee66a670451d46195c2114d3308c2d30dbea34",
+      "format": "JPEG",
+      "width": 536,
+      "height": 167,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": "0f5ed11733c3fdc11198a24380eaca07a9f088ff9b1499becd13850f45dfa1c2",
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "LOBOTOMY | Not ideal with syrup town's brighter pallete."
+    },
+    {
+      "path": "images-webp/system/styles/persona.JPG",
+      "sourceSha256": "53eed6534542fa1f7e4516b74fa3a62513ef93fa12da5011c9b98e539a38ca52",
+      "format": "JPEG",
+      "width": 531,
+      "height": 176,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": "2e05089595aefc62a2b0310a539b988b53185aee199c28419d5b3542716e6a4e",
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "PERSONA STYLE | Has a rebellious streak!"
+    },
+    {
+      "path": "images-webp/system/styles/royalty.JPG",
+      "sourceSha256": "8453b1b8dc97dcbafe78fd463740275674aee0aa8502be1a7686bd6ffceae1ea",
+      "format": "JPEG",
+      "width": 518,
+      "height": 173,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": "6dc55eec92407c2a6ac9b3bb886a93bafe41469e3bc61454d9a09d0827297865",
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "VAPORWAVE | For royalty."
+    },
+    {
+      "path": "images-webp/system/styles/syrup.JPG",
+      "sourceSha256": "83e430b667bf881b265020a730070ebf6f2fba6a4063b0b346a025a2a7ab67b4",
+      "format": "JPEG",
+      "width": 547,
+      "height": 187,
+      "mode": "RGB",
+      "frames": 1,
+      "alphaSha256": null,
+      "exifSha256": "bc8efc811ec67cb2fc39235197bdf163d4e0b600b15c86213ee13f9964e966b5",
+      "iccSha256": null,
+      "consumer": "scripts/menus/windows.js",
+      "sourceText": "Syrup | The style designed for the game."
     },
     {
       "path": "images-webp/system/ui/button-fleshy.webp",
@@ -468,6 +584,18 @@
       "path": "images-webp/changelog/v13.webp",
       "sourceSha256": "4a5dac4092c394c32507b36d6f6faa3b25fcccba4a82458a0da909dc7db5ee70",
       "reason": "unused-release-artwork"
+    },
+    {
+      "path": "images-webp/honeycomb/ui/hand/shelfFrontRightEmpty.webp",
+      "sourceSha256": "7aeba7ef0c429775dd394d2bebd2cd48a47dd8541191aba8a30806b25fb6be3a",
+      "consumer": "scripts/misc/honeycomb/honeycomb-scene-combat.js",
+      "reason": "interface-art"
+    },
+    {
+      "path": "images-webp/honeycomb/ui/hand/shelfMobileFrontRightEmpty.webp",
+      "sourceSha256": "70ebffa794205991edfa0bd3a942a578d0da257177257cb09cada2f22f6c763d",
+      "consumer": "scripts/misc/honeycomb/honeycomb-scene-combat.js",
+      "reason": "interface-art"
     },
     {
       "path": "images-webp/misc/modding/modGuide-1.webp",

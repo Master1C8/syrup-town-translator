@@ -211,6 +211,8 @@ The stock deck picker and reveal use 31 `free-duel-deck:` entries for authored n
 
 Both editions verified a 40-entry test pack for all stock deck names and authored blurbs, plus a 7,371-entry combined pack with all 22 texture replacements on desktop. A full no-op pack emitted zero changed files. Runtime deck rendering remains unverified.
 
+Calendar episode names use the stock episode records. The calendar screen formats the default day label with a reorderable `{day}` placeholder and locale-formatted number. Explicit episode labels, saved day keys, date gates and requirements retain their original values. Known Duelist UI text sinks also expose the literal labels used by the deck builder, duel menus, episodes, shop and visible notices. Synthetic overlays verified on both v14 editions, and the desktop calendar rendered the localized default day and episode titles.
+
 ### Standalone Duelist deck browser
 
 The browser exposes 78 display messages and reuses the Free Duel and card bindings for 18 prebuilt deck names and five blurbs. The alias is applied to the browser view record shared by the tiles, showcase and card-list window. The underlying prebuilt record remains canonical, including its reference, creator and card list. Player and mod deck names stay as authored. The five dictionary fields used to identify the starter deck or generate persisted names are protected.
@@ -496,7 +498,7 @@ The combined synthetic probe selected 2,397 Honeycomb entries on each edition. T
 
 ### Desktop texture replacements
 
-The media registry binds 24 images to the verified v14 desktop archive, including menu labels, title art, legacy mode buttons, four annotated guide images and four release-note images. It records exact original file hashes, WebP mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Some guide images have named protected rectangles. Where the registry gives editable caption rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the full raster scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
+The media registry binds 31 images to the verified v14 desktop archive. They include menu labels, title art, two End Turn plaques, five JPEG style cards, guide images and release-note artwork. It records the original file hash, format, mode, dimensions, frame count, decoded alpha where present, metadata hashes and known display consumers. Where the registry gives editable rectangles, the builder verifies all decoded pixels outside them. The artwork audit records the scan and the scope of the visual review. [Media registry](docs/media-bindings.json) · [Artwork audit](docs/artwork-review.md)
 
 Desktop packs can add two optional fields, with replacement files stored relative to the pack. Generate a fresh desktop inventory to obtain `assets.mediaBindingsSha256`; file hashes are SHA-256 of the replacement bytes.
 
@@ -511,7 +513,7 @@ Desktop packs can add two optional fields, with replacement files stored relativ
 }
 ```
 
-Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with WebP support. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. For assets with protected pixels, encode losslessly and preserve RGB under transparent pixels. In Pillow use `image.save(path, "WEBP", lossless=True, exact=True)`. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
+Supply these alongside the normal pack fields. Use an empty `entries` array for an image-only pack. Image validation requires Python 3 and Pillow with support for the original format. The builder verifies the bytes inside the declared path, checks decoded geometry, color mode, alpha and metadata, and emits the replacement at the game's original path. For WebP assets with protected pixels, encode losslessly and preserve RGB under transparent pixels. In Pillow use `image.save(path, "WEBP", lossless=True, exact=True)`. JPEG style-card replacements must stay RGB JPEG and retain the original geometry and metadata. Their artwork needs visual review because the asset binding covers the whole image. An exact original replacement emits no file. The matching visual state pairs include New and Continue on different save states and Sound and Hush when audio is toggled. The current web source capture has no verified texture originals.
 
 The desktop static probe combined all 22 image bindings with 7,248 synthetic text entries and passed byte-for-byte overlay verification. A full-catalog pack with all 22 original images produced an empty overlay. For the v14 poster and mod-support letter, a one-channel edit inside a caption rectangle passed and an edit outside failed before output. The poster also rejected changed RGB under transparent pixels despite matching alpha. Earlier probes checked the same caption boundary for both editor guides and validated protected Explorer pixels, a preserved diagram target, format, dimensions, mode, alpha and declared hashes.
 
@@ -521,8 +523,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 22,319 | 3,615 | 46,477 |
-| Web v14 source snapshot | 22,331 | 3,617 | 46,440 |
+| Desktop v14 archive source snapshot | 23,833 | 2,777 | 44,944 |
+| Web v14 source snapshot | 23,845 | 2,779 | 44,907 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

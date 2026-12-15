@@ -74,3 +74,13 @@ npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop
 ```
 
 All 30 sample packs built and verified byte for byte on both editions. The read-back also checked the six payloads, locale declaration, both Canvas case conversions, and file hashes against the receipt. Full-catalog no-op packs emitted zero changed game files, and an image-only pack added only the replacement image. These static checks leave real browser shaping, narrow-screen wrapping, Honeycomb card fitting, progression and visual acceptance open.
+
+### In-game script samples
+
+Three five-entry synthetic packs ran in the desktop v14 game through loopback HTTP. Each localized the opening branch, train narration and a starter Honeycomb card. The tested decks showed the live amount 6 with each localized rules template.
+
+- Arabic mixed-direction narration laid out Arabic right to left and the embedded Latin letters and digits left to right. The actual card ran with plaintext bidi and positioned its number and terminal punctuation to the left of the Arabic text.
+- The first four code points of the Hindi narration shared the same rendered cluster bounds. The Hindi card name and rules fit their actual card boxes.
+- Simplified Chinese narration produced three lines in a 575×690 viewport. The line rectangles fit the paragraph, and the Chinese card rules fit their clipping box at the same size.
+
+These checks measured real DOM text and ranges. Native-pixel glyph inspection, the complete target-language matrix and other game surfaces remain to be verified.

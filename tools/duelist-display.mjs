@@ -1,9 +1,16 @@
 import { parseScript } from './source-syntax.mjs';
-import { fullAncestor } from 'acorn-walk';
+import { full, fullAncestor } from 'acorn-walk';
 
 export const duelistStrings = 'scripts/misc/duelist/engine/js/core/strings.js';
 export const duelistTitle = 'scripts/misc/duelist/engine/js/ui/title.js';
 export const duelistDom = 'scripts/misc/duelist/engine/js/ui/dom.js';
+const uiDirectory = 'scripts/misc/duelist/engine/js/ui/';
+const uiTextArguments = new Map([['button', 0], ['el', 3], ['toast', 0], ['refuse', 0]]);
+const isUi = node => node?.type === 'MemberExpression' && !node.computed &&
+  node.object.name === 'DL' && node.property.name === 'ui';
+
+export const duelistMenuSource = path => path.startsWith(uiDirectory) &&
+  path.endsWith('.js') && !path.endsWith('/perftest.js');
 
 // These groups feed display consumers such as ui/log.js and ui/faces.js.
 // Other groups also feed save migrations, deck creation and rule authoring.
@@ -79,18 +86,33 @@ export function* duelistUiBindings(source) {
 }
 
 export function duelistMenuLiterals(path, source) {
+  const tree = parseScript(source);
   const literals = [];
-  fullAncestor(parseScript(source), (node, _, parents) => {
+  const aliases = new Set();
+  full(tree, node => {
+    if (node.type === 'VariableDeclarator' && node.id.name === 'ui') aliases.add(isUi(node.init));
+    if (node.type === 'AssignmentExpression' && node.left.name === 'ui') aliases.add(isUi(node.right));
+    if (node.params?.some(parameter => parameter.name === 'ui')) aliases.add(false);
+  });
+  function add(label) {
+    if (label?.type === 'ConditionalExpression') {
+      add(label.consequent);
+      add(label.alternate);
+    } else if (label?.type === 'Literal' && typeof label.value === 'string' && /\p{L}/u.test(label.value)) {
+      literals.push({ start: label.start + 1, end: label.end - 1, line: label.loc.start.line, text: label.value });
+    }
+  }
+  const usesUiAlias = path === duelistTitle || path === duelistDom || aliases.has(true) && !aliases.has(false);
+  fullAncestor(tree, (node, _, parents) => {
     if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed) return;
     if (path === duelistDom && !parents.some(parent =>
       parent.type === 'Property' && !parent.computed && parent.key?.name === 'help')) return;
     const { object, property } = node.callee;
-    let label;
-    if (object.name === 'ui' && property.name === 'button') [label] = node.arguments;
-    if (object.name === 'ui' && property.name === 'el') label = node.arguments[3];
-    if (path === duelistTitle && object.name === 'window' && property.name === 'confirm') [label] = node.arguments;
-    if (label?.type !== 'Literal' || typeof label.value !== 'string' || !/\p{L}/u.test(label.value)) return;
-    literals.push({ start: label.start + 1, end: label.end - 1, line: label.loc.start.line, text: label.value });
+    if (isUi(object) || object.name === 'ui' && usesUiAlias) {
+      add(node.arguments[uiTextArguments.get(property.name)]);
+    } else if (path === duelistTitle && object.name === 'window' && property.name === 'confirm') {
+      add(node.arguments[0]);
+    }
   });
   return literals;
 }

@@ -39,8 +39,8 @@ import { honeycombUnitReplacement, honeycombVocabularyBindings, honeycombVocabul
 import { conditionDisplayEdits, conditionPhrases, conditionWordReplacement, conditionWords, honeycombTags } from './honeycomb-conditions.mjs';
 import { compoundConditionBindings, compoundConditionEdits, compoundConditionReplacement } from './honeycomb-compound.mjs';
 import { previewBindings, previewRendererEdits, previewReplacement, previewSources } from './honeycomb-previews.mjs';
-import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdits,
-  duelistStrings, duelistTextSizeSpans, duelistTitle, duelistUiBindings, messageSlots } from './duelist-display.mjs';
+import { duelistDeckSaveSpans, duelistDom, duelistMenuLiterals, duelistMenuSource, duelistPhoneHelp, duelistPhoneHelpEdits,
+  duelistStrings, duelistTextSizeSpans, duelistUiBindings, messageSlots } from './duelist-display.mjs';
 import { duelistCreatorView, reminderBindings, reminderRendererEdits, reminderReplacement } from './duelist-reminders.mjs';
 import { inventoryBindings, inventoryRendererEdits, inventoryReplacement, inventorySources } from './inventory-display.mjs';
 import { characterDisplayBindings, characterDisplayReplacement, characterRendererEdits } from './character-display.mjs';
@@ -56,7 +56,8 @@ import { scriptedChoiceSources, scriptedSceneChoices } from './scripted-scene-ch
 import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } from './mail-and-changelog.mjs';
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
-import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
+import { calendarDays, calendarDeleteEdits, calendarEpisodeNameSpans, calendarFormatEdits, calendarFormatReplacement,
+  calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
 import { deckBrowser, deckBrowserBindings, deckBrowserEdits, freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 import { browserDialogBindings, browserDialogEdits, dialogSources, modDialogSource } from './browser-dialogs.mjs';
@@ -444,9 +445,9 @@ for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { 
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
 supported.set(logOwner.row.id, logOwner);
-for (const path of [duelistTitle, duelistDom]) {
-  const menuRows = new Map([...playerRows, ...uncertainRows].filter(row => row.path === path)
-    .map(row => [`${row.start}:${row.end}`, row]));
+const duelistMenuRows = Map.groupBy([...playerRows, ...uncertainRows].filter(row => duelistMenuSource(row.path)), row => row.path);
+for (const [path, rows] of duelistMenuRows) {
+  const menuRows = new Map(rows.map(row => [`${row.start}:${row.end}`, row]));
   for (const { start, end, text } of duelistMenuLiterals(path, readSource(path))) {
     const row = menuRows.get(`${start}:${end}`);
     if (!row || overlaps(protectedByPath.get(path) ?? [], start - 1, end + 1)) {
@@ -454,6 +455,14 @@ for (const path of [duelistTitle, duelistDom]) {
     }
     supported.set(row.id, { row, binding: { mode: 'js-literal', pieces: [{ text }] } });
   }
+}
+const episodeNames = calendarEpisodeNameSpans(readSource(calendarDays));
+for (const row of playerRows) {
+  if (row.path !== calendarDays || !episodeNames.has(`${row.start}:${row.end}`)) continue;
+  if (overlaps(protectedByPath.get(calendarDays) ?? [], row.start - 1, row.end + 1)) {
+    throw new Error(`Calendar title overlaps protected content: ${row.id}`);
+  }
+  supported.set(row.id, { row, binding: { mode: 'js-literal', pieces: [{ text: row.value ?? row.raw }] } });
 }
 const creditHint = calendarCreditHint(readSource(calendarHost));
 const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&

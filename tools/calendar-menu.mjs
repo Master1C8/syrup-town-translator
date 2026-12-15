@@ -1,10 +1,12 @@
 import { fullAncestor } from 'acorn-walk';
 import { parseScript } from './source-syntax.mjs';
 
-const owners = new Set(['deckReveal', 'freeDuelScreen', 'opponentsScreen', 'showFreeDuel', 'storyDuel', 'showOpponents']);
+export const calendarDays = 'scripts/misc/duelist/nnn2026-days.js';
+const owners = new Set(['deckReveal', 'freeDuelScreen', 'opponentsScreen', 'showFreeDuel', 'storyDuel', 'showOpponents', 'showList']);
 const deleteLabels = new Set(['Delete', 'Tap again to delete']);
 const plurals = ['zero', 'one', 'two', 'few', 'many', 'other'];
 const formats = [
+  { key: 'episodeDay', stock: '"Day " + episode.day', values: '{day: episode.day}', other: 'Day {day}' },
   { key: 'deckWins', stock: 'deck.wins == 1 ? "1 win" : deck.wins + " wins"',
     values: '{count: deck.wins}', count: 'deck.wins', one: '{count} win', other: '{count} wins' },
   { key: 'opponentWins', stock: 'opp.wins == 1 ? "1 Free Duel win" : opp.wins + " Free Duel wins"',
@@ -111,10 +113,24 @@ export function calendarMenuSpans(source) {
     if (node.type === 'Property' && !node.computed) {
       const key = node.key.name ?? node.key.value;
       if (['showFreeDuel', 'storyDuel', 'showOpponents'].includes(owner) && ['title', 'sub'].includes(key)) add(node.value);
-      if (owner === 'freeDuelScreen' && key === 'label') add(node.value);
+      if (['freeDuelScreen', 'showList'].includes(owner) && key === 'label') add(node.value);
     }
     if (node.type === 'AssignmentExpression' && node.left.object?.name === 'del' &&
         node.left.property?.name === 'textContent' && node.right.value === 'Tap again to delete') add(node.right);
+  });
+  return spans;
+}
+
+export function calendarEpisodeNameSpans(source) {
+  const spans = new Set();
+  fullAncestor(parseScript(source), node => {
+    if (node.type !== 'CallExpression' || node.callee.name !== 'nnn2026Day' ||
+        !Number.isInteger(node.arguments[0]?.value) || node.arguments[1]?.type !== 'ObjectExpression') return;
+    const name = node.arguments[1].properties.find(property => !property.computed &&
+      (property.key?.name ?? property.key?.value) === 'name')?.value;
+    if (name?.type === 'Literal' && typeof name.value === 'string' && name.value.trim()) {
+      spans.add(`${name.start + 1}:${name.end - 1}`);
+    }
   });
   return spans;
 }

@@ -239,6 +239,10 @@ test('Duelist menu bindings select text arguments and leave action and style key
   assert.deepEqual(duelistMenuLiterals(duelistTitle, source).map(row => row.text), ['New game', 'Replace save?', 'Click here']);
   const dom = "DL.ui = {help() {ui.button('Close', root, close);}, another() {ui.button('Outside', root, close);}};";
   assert.deepEqual(duelistMenuLiterals(duelistDom, dom).map(row => row.text), ['Close']);
+  const menu = "var ui = DL.ui; ui.button(tall ? 'Back' : 'Close', root, action, 'small'); DL.ui.toast('Saved');";
+  assert.deepEqual(duelistMenuLiterals('duel.js', menu).map(row => row.text), ['Back', 'Close', 'Saved']);
+  const ambiguous = menu + ' function test(ui) { ui.el("div", "key", root, "Private"); }';
+  assert.deepEqual(duelistMenuLiterals('duel.js', ambiguous).map(row => row.text), ['Saved']);
 });
 
 test('phone help localizes touch instructions independently of desktop text', () => {

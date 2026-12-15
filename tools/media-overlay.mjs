@@ -9,6 +9,7 @@ const registryFile = new URL('../docs/media-bindings.json', import.meta.url);
 const inspect = fileURLToPath(new URL('./inspect-texture.py', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fingerprint = /^[0-9a-f]{64}$/;
+const imageExtensions = new Map([['WEBP', /\.webp$/iu], ['JPEG', /\.jpe?g$/iu]]);
 
 function validBounds(bounds, binding) {
   if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isSafeInteger)) return false;
@@ -40,8 +41,10 @@ export function loadMediaBindings(edition, inventory) {
   for (const binding of registry.bindings) {
     const alphaIsValid = binding.mode === 'RGBA' ? fingerprint.test(binding.alphaSha256) :
       binding.mode === 'RGB' && binding.alphaSha256 === null;
+    const extensionMatches = imageExtensions.get(binding.format)?.test(binding.path);
     if (assets.get(binding.path)?.family !== 'image' || bindings.has(binding.path) || !alphaIsValid ||
-        !fingerprint.test(binding.sourceSha256) || binding.format !== 'WEBP' ||
+        !fingerprint.test(binding.sourceSha256) || !extensionMatches ||
+        binding.format === 'JPEG' && binding.mode !== 'RGB' ||
         binding.frames !== 1 || [binding.width, binding.height].some(size => !Number.isSafeInteger(size) || size < 1) || !validRegions(binding) ||
         [binding.exifSha256, binding.iccSha256].some(value => value !== null && !fingerprint.test(value))) {
       throw new Error(`Invalid or duplicate media binding: ${binding.path}`);

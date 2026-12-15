@@ -48,6 +48,14 @@ The full-frame WebP80 review copies have SHA-256 `cb462f7ee063a11bab3ebc329ee61a
 
 The build verified 24 synthetic texture replacements with 8,320 synthetic text entries. Positive fixtures changed one RGB channel inside each new rectangle. Separate fixtures altered a pixel in each version badge and in the plus mark. The builder rejected those three edits, a pack targeting the protected duplicate, and a stale media registry fingerprint before writing output. A pack using every original texture and all original text emitted zero files. These checks cover reinsertion and pixel protection. In-game display of the localized posters remains unverified.
 
+## Combat controls and style cards
+
+The full desktop and upright-phone shelf ends contain the same painted End Turn label. The shared editable rectangle is [189, 305, 253, 76] in each source's 512×512 canvas. Their inactive counterparts have blank plaques and retain their original hashes. The prepared review copy has SHA-256 `fa6b16e011199ab13622248930eeb725b154046fa5d920bdb70ffd2089246619` at 1136×1093.
+
+The five Settings style cards contain titles or descriptions baked into RGB JPEGs. Each binding preserves the original dimensions, format and metadata. The review sheet has SHA-256 `8be1001449bc43e3b99a49f21fa8ee5323f5e76471b64d4182442abdb6376575` at 1280×1161. The local desktop Settings screen loaded all five images, including a test JPEG with changed file bytes and the original appearance.
+
+An End Turn fixture that retained the original EXIF and ICC accepted a one-channel change inside the editable rectangle. The corresponding change outside the rectangle and a PNG substituted for the JPEG were rejected before output. A no-op pack with all 31 original textures emitted zero files.
+
 ## Reproduce the scan
 
 Use the pinned desktop source snapshot and archive, Python with Pillow, a RAR5-capable `tar`, and macOS with Swift and Vision. Use a fresh directory.
