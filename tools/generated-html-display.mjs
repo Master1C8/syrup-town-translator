@@ -6,6 +6,8 @@ import { sceneWriterArgument } from './scene-writer-display.mjs';
 const hole = '\uE000';
 const privateContent = new Set(['script', 'style', 'textarea', 'noscript', 'template', 'code', 'pre', 'kbd', 'samp', 'select']);
 const displayAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'placeholder']);
+const syntaxAttributes = new Set(['id', 'class', 'style', 'src', 'srcset', 'href', 'rel', 'type', 'width', 'height',
+  'target', 'tabindex', 'min', 'max', 'step', 'maxlength', 'hidden', 'disabled', 'checked', 'autoplay', 'loop', 'muted']);
 const honeycombDirectory = 'scripts/misc/honeycomb/';
 const diggySource = 'scripts/gameplay/diggy.js';
 const modListBuilders = new Set(['generateModList', 'generateHoneycombModList', 'generateDuelistModList']);
@@ -183,7 +185,36 @@ function joinVariants(groups) {
   return result;
 }
 
-function displaySpans(parts) {
+function sourceOffset(range, offset) {
+  return range.start + (range.offsets?.[offset - range.from] ?? offset - range.from);
+}
+
+function tagSyntax(markup, location) {
+  const tokens = [];
+  if (location?.endTag) {
+    const { startOffset, endOffset } = location.endTag;
+    if (/^<\/[a-z][\w:-]*\s*>$/iu.test(markup.slice(startOffset, endOffset))) tokens.push([startOffset, endOffset]);
+  }
+  if (!location?.startTag) return tokens;
+  const { startOffset, endOffset } = location.startTag;
+  const head = /^<[a-z][\w:-]*(?=[\s/>])/iu.exec(markup.slice(startOffset, endOffset));
+  if (!head) return tokens;
+  let cursor = startOffset + head[0].length;
+  let from = startOffset;
+  const tag = [];
+  for (const [name, attr] of Object.entries(location.attrs ?? {}).sort((a, b) => a[1].startOffset - b[1].startOffset)) {
+    if (cursor > attr.startOffset || attr.endOffset > endOffset || /\S/u.test(markup.slice(cursor, attr.startOffset))) return tokens;
+    if (!syntaxAttributes.has(name) && !/^on[a-z]+$/u.test(name)) {
+      tag.push([from, attr.startOffset]);
+      from = attr.endOffset;
+    }
+    cursor = attr.endOffset;
+  }
+  if (/^\s*\/?>$/u.test(markup.slice(cursor, endOffset))) tokens.push(...tag, [from, endOffset]);
+  return tokens;
+}
+
+function displaySpans(parts, syntax) {
   let markup = '';
   const ranges = parts.map(part => {
     const from = markup.length;
@@ -198,12 +229,24 @@ function displaySpans(parts) {
     if (!letters.test(text) || text.includes(hole)) return;
     const range = ranges.find(part => part.from <= from && part.to >= to);
     if (range?.start === undefined) return;
-    const sourceOffset = index => range.start + (range.offsets?.[index - range.from] ?? index - range.from);
-    spans.push({ start: sourceOffset(from), end: sourceOffset(to), text, name, quote: range.quote });
+    spans.push({ start: sourceOffset(range, from), end: sourceOffset(range, to), text, name, quote: range.quote });
+  }
+  function keepSyntax(from, to) {
+    for (const range of ranges) {
+      if (range.start === undefined) continue;
+      const begin = Math.max(from, range.from);
+      const end = Math.min(to, range.to);
+      if (begin < end) syntax.push({ start: sourceOffset(range, begin), end: sourceOffset(range, end) });
+    }
   }
   function visit(node, parent) {
-    if (privateContent.has(node.tagName) || node.tagName?.includes(hole)) return;
     const location = node.sourceCodeLocation;
+    if (node.tagName?.includes(hole)) return;
+    if (syntax) {
+      for (const [from, to] of tagSyntax(markup, location)) keepSyntax(from, to);
+      if (node.nodeName === '#text' && location && !/\S/u.test(node.value)) keepSyntax(location.startOffset, location.endOffset);
+    }
+    if (privateContent.has(node.tagName)) return;
     if (node.nodeName === '#text' && location && parent?.sourceCodeLocation?.endTag) {
       const { startOffset, endOffset } = location;
       const raw = markup.slice(startOffset, endOffset);
@@ -268,7 +311,7 @@ function modListBody(path, node, ancestors) {
   if (owner?.type === 'FunctionDeclaration' && modListBuilders.has(owner.id.name)) return node.right;
 }
 
-export function generatedHtmlSpans(path, source) {
+export function generatedHtmlSpans(path, source, syntaxSpans) {
   if (source.includes(hole)) throw new Error(`Generated HTML placeholder collision: ${path}`);
   const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
   const spans = [];
@@ -279,13 +322,17 @@ export function generatedHtmlSpans(path, source) {
       const expression = writer ?? modBody ?? expressionAtSink(node, ancestors, path);
       if (!expression) return;
       const rendered = variants(expression, code, true).map(parts => {
-        if (!writer) return { parts, displayed: displaySpans(modBody ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts) };
+        if (!writer) {
+          const syntax = syntaxSpans && [];
+          const displayed = displaySpans(modBody ? [{ text: '<div>' }, ...parts, { text: '</div>' }] : parts, syntax);
+          return { parts, displayed, syntax };
+        }
         const containsMarkup = parts.some(part => /<[a-z]/iu.test(part.text));
         const displayed = containsMarkup ? displaySpans([{ text: '<div>' }, ...parts, { text: '</div>' }])
           .filter(span => !span.name && !/[<>`|{}\\]|[!?][a-zA-Z]|\b(?:SCENE|[a-z]\w*[FL])\b/u.test(span.text)) : [];
         return { parts, displayed };
       });
-      for (const { displayed } of rendered) {
+      for (const { displayed, syntax } of rendered) {
         for (const span of displayed) {
           const sameMeaning = rendered.every(variant => variant.displayed.some(candidate =>
             candidate.start === span.start && candidate.end === span.end &&
@@ -293,6 +340,13 @@ export function generatedHtmlSpans(path, source) {
             variant.parts.every(part => part.start === undefined || span.start < part.start ||
               span.end > part.start + (part.offsets?.at(-1) ?? part.text.length)));
           if (sameMeaning) spans.push({ ...span, start: start + span.start, end: start + span.end, ...(writer && { writer: true }) });
+        }
+        for (const span of syntax ?? []) {
+          const alwaysSyntax = rendered.every(variant => variant.syntax?.some(candidate =>
+            candidate.start <= span.start && span.end <= candidate.end) ||
+            variant.parts.every(part => part.start === undefined || part.start >= span.end ||
+              part.start + (part.offsets?.at(-1) ?? part.text.length) <= span.start));
+          if (alwaysSyntax) syntaxSpans.push({ start: start + span.start, end: start + span.end });
         }
       }
     });

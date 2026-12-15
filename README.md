@@ -48,7 +48,7 @@ The web capture downloads HTML, JavaScript and linked CSS directly from the deve
 
 Occurrence IDs are reproducible on the pinned game source. They contain relative file path and half-open UTF-16 offsets, so they are scoped to its exact version and bytes. The verifier checks each original slice and compares the complete regenerated exports byte-for-byte. A new source version needs a new export and ID reconciliation.
 
-The current extractor distinguishes the click handler and the label in `writeFunction`, and reserves actual scene codenames. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. A classification change can alter the exported rows while the manifest fingerprint stays the same. Use fresh export directories when retaining earlier test receipts.
+The current extractor distinguishes the click handler and the label in `writeFunction`, reserves actual scene codenames, and recognizes the reviewed reward and Diggy scene data. Regenerate the desktop and web exports and catalogs with the current checkout before building a new overlay. Classification changes can invalidate exports and catalog fingerprints. Use fresh export directories when retaining earlier test receipts.
 
 ## Asset and text boundaries
 
@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 24,420 | 1,997 | 36,747 |
-| Web v14 source snapshot | 24,432 | 1,999 | 36,710 |
+| Desktop v14 archive source snapshot | 25,358 | 1,283 | 36,658 |
+| Web v14 source snapshot | 25,370 | 1,285 | 36,621 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -561,6 +561,8 @@ The Russian text preparation resolved 158 nested markup occurrences per edition 
 The Diggy panel adds nine editable labels and accessibility descriptions. Three new scene entries cover timed, stamina and cleared exits. The markers leave the original conditions, speaker commands and line breaks in place. Browser notices for missing mods, cleared mod data, storage errors and draft recovery map their extracted fragments to existing message IDs. Each edition resolved 37 existing inventory rows and retained every earlier catalog entry in full.
 
 The town day display reads a localized date format and labels for Morning, Evening and Night. Save and Load expose the Load and Delete actions and format the stored scene counts at display time. The Diggy crystal timer accepts a complete message with its original seconds value. Unit fixtures checked unchanged progression keys, unchanged stored save data, and fallback for custom time labels and save metadata. Both editions kept every existing catalog entry and protected source row.
+
+The next source pass verified 330 previously unresolved markup fragments per edition as tag and attribute syntax. It also traced 89 authored strings bound to scene interpreters and recovered 938 dialogue and narration entries across the mayor, carpenter, shopkeeper and Diggy sources. The original game file fingerprints and all existing editable entries match. The `Back to digging` alias has one additional confirmed occurrence. Static marker reinsertion checked every new scene entry against the protected spans and parsed all four emitted scripts on both editions.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 

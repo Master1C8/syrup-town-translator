@@ -254,6 +254,25 @@ test('generated HTML leaves mixed syntax and text shared with executable branche
   assert.deepEqual(generatedHtmlSpans('ui.js', source).map(span => span.text), ['Visible']);
 });
 
+test('generated HTML protects confirmed tag syntax and leaves labels and ambiguous branch text available', () => {
+  const source = [
+    `root.innerHTML = '<p id="' + target + '" style="color: red" data-caption="Potential display">Title</p>';`,
+    `root.innerHTML += '<input type="submit" value="Submit now" title="Start">';`,
+    `root.innerHTML += (flag ? '<span class="' : '<span>') + 'Candidate' + (flag ? '">Open</span>' : '</span>');`,
+  ].join('\n');
+  const syntax = [];
+  const labels = generatedHtmlSpans('ui.js', source, syntax);
+  const knownSyntax = word => {
+    const start = source.indexOf(word);
+    return syntax.some(span => span.start <= start && start + word.length <= span.end);
+  };
+  assert.ok(knownSyntax('<p id="'));
+  assert.ok(knownSyntax('style="color: red"'));
+  assert.ok(knownSyntax('type="submit"'));
+  for (const label of ['Potential display', 'Title', 'Submit now', 'Start', 'Candidate']) assert.equal(knownSyntax(label), false);
+  assert.ok(labels.some(span => span.text === 'Title'));
+});
+
 test('legacy release text leaves quoted cheat phrases and visible version prefixes byte-exact', () => {
   const source = 'switch (section) { case "changelog": box.innerHTML += writeChangelog("v14"); ' +
     'box.innerHTML += `<p>v2 - Old title</p><p>Use "note taker" to unlock entries.</p>`; break; }';

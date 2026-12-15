@@ -92,8 +92,8 @@ const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
 const manifest = JSON.parse(file('manifest.json'));
 const sourceFiles = new Map(manifest.files.map(item => [item.path, item]));
 const pinned = new Map([
-  ['8a87807364a35f2629fef0e21cc96185afacbb726eb660f2a72f866f4e76a2db', 'desktop-v14'],
-  ['4a54d2b67462afe0888ead5459ee12d9ee60b6016b02acfab151ad6905129af1', 'web-v14'],
+  ['c037fd84f6d70ea856c031d7f8865a920f083f3231fe1a3ae33996c68ab058a7', 'desktop-v14'],
+  ['5cd0b01c037c323e2bd7112cfd5125d22b3010411388deb6c345e962257424b1', 'web-v14'],
 ]);
 const manifestHash = sha256(file('manifest.json'));
 const edition = pinned.get(manifestHash);
@@ -271,7 +271,8 @@ for (const { row, binding } of navigation.entries) {
 const scrapbook = readSource(scrapbookSource);
 const scrapbookIndex = scrapbookRecords(scrapbook);
 const cheatControls = cheatGuideControls(readSource(cheatGuide));
-const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide));
+const cheatGuideSyntax = [];
+const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
 const honeycombFilters = cardNameFilters(honeycombNameFilters, readSource(honeycombNameFilters));
 const nameCodes = new Set();
@@ -398,15 +399,17 @@ for (const row of extractedUncertainRows) {
     uncertainRows.push(row);
   }
 }
-protectedRows.sort((a, b) => a.path.localeCompare(b.path, 'en') || a.start - b.start || a.end - b.end);
-const protectedByPath = new Map();
-for (const row of protectedRows) {
-  const ranges = protectedByPath.get(row.path) ?? [];
-  const last = ranges.at(-1);
-  if (last && last.end >= row.start) last.end = Math.max(last.end, row.end);
-  else ranges.push({ start: row.start, end: row.end });
-  protectedByPath.set(row.path, ranges);
+function mergedRanges(spans) {
+  const ranges = [];
+  for (const { start, end } of spans.toSorted((a, b) => a.start - b.start || a.end - b.end)) {
+    const last = ranges.at(-1);
+    if (last && last.end >= start) last.end = Math.max(last.end, end);
+    else ranges.push({ start, end });
+  }
+  return ranges;
 }
+const protectedByPath = new Map([...Map.groupBy(protectedRows, row => row.path)]
+  .map(([path, rows]) => [path, mergedRanges(rows)]));
 const supported = new Map();
 for (const entry of submittedCards.entries) supported.set(entry.row.id, entry);
 for (const entry of grotto.entries) supported.set(entry.row.id, entry);
@@ -736,13 +739,17 @@ for (const { row, binding } of supported.values()) {
 }
 const extractedHtml = new Map(playerRows.filter(row => ['html-text', 'html-display-attribute'].includes(row.reason))
   .map(row => [`${row.path}:${row.start}:${row.end}:${row.reason}`, row]));
+const generatedSyntax = new Map();
 for (const { path, scope } of sourceFiles.values()) {
   if (!['javascript', 'html-and-inline-javascript'].includes(scope)) continue;
   const original = readSource(path);
   if (!/\b(?:innerHTML|insertAdjacentHTML|writeText|writeCenteredText|writeSpecial|writeFunction)\b/.test(original) &&
       !path.startsWith('scripts/misc/honeycomb/')) continue;
   const candidates = new Map();
-  for (let span of path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original)) {
+  const syntax = path === cheatGuide ? cheatGuideSyntax : [];
+  const display = path === cheatGuide ? cheatGuideSpans : generatedHtmlSpans(path, original, syntax);
+  if (syntax.length) generatedSyntax.set(path, mergedRanges(syntax));
+  for (let span of display) {
     if (path === cheatGuide) {
       const guide = cheatControls.find(control => span.start <= control.start && control.end < span.end);
       if (guide && !original.slice(span.start, guide.start).trim() && span.text.trimStart().startsWith(`- ${guide.code} - `)) {
@@ -775,11 +782,30 @@ for (const { path, scope } of sourceFiles.values()) {
     };
     const mode = pieces ? 'html-text-fixed' : writer ? 'scene-writer-fragment' : name ? 'html-attribute' : 'html-text';
     supported.set(row.id, { row, binding: { mode, name, quote, pieces: pieces ?? [{ text }] } });
+    const reserved = reservedHtmlSpans.get(path) ?? [];
+    reserved.push({ start, end });
+    reservedHtmlSpans.set(path, reserved);
   }
 }
-const unresolved = uncertainRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id)).length;
+const provenSyntax = new Set();
+const protectedMarkup = new Map();
+for (const row of [...playerRows, ...uncertainRows]) {
+  if (supported.has(row.id) || textBindings.has(row.id) || !['html-text', 'javascript-display'].includes(row.reason)) continue;
+  if (!generatedSyntax.get(row.path)?.some(span => span.start <= row.start && row.end <= span.end) ||
+      reservedHtmlSpans.get(row.path)?.some(span => span.start < row.end && row.start < span.end)) continue;
+  const protectedRow = { ...row, role: 'preserve-exactly', reason: 'generated-html-syntax' };
+  protectedRows.push(protectedRow);
+  provenSyntax.add(row.id);
+  const ranges = protectedMarkup.get(row.path) ?? [];
+  ranges.push(protectedRow);
+  protectedMarkup.set(row.path, ranges);
+}
+for (const [path, rows] of protectedMarkup) {
+  protectedByPath.set(path, mergedRanges([...(protectedByPath.get(path) ?? []), ...rows]));
+}
+const unresolved = uncertainRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id)).length;
 const excluded = {};
-const excludedRows = playerRows.filter(row => !supported.has(row.id) && !textBindings.has(row.id));
+const excludedRows = playerRows.filter(row => !provenSyntax.has(row.id) && !supported.has(row.id) && !textBindings.has(row.id));
 for (const { reason } of excludedRows) excluded[reason] = (excluded[reason] ?? 0) + 1;
 const excludedCount = excludedRows.length;
 const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
@@ -799,7 +825,8 @@ if (action === 'catalog') {
 if (action === 'inventory') {
   for (const { row, bindingId } of sceneTransitions.occurrences) textBindings.set(row.id, bindingId);
   const transitionRows = sceneTransitions.occurrences.map(({ row }) => row);
-  const text = textInventory([...playerRows, ...transitionRows], uncertainRows, protectedRows, supported, textBindings);
+  const text = textInventory([...playerRows.filter(row => !provenSyntax.has(row.id)), ...transitionRows],
+    uncertainRows.filter(row => !provenSyntax.has(row.id)), protectedRows, supported, textBindings);
   const assets = assetInventory(root, edition, sourceFiles, scrapbookIndex);
   const media = loadMediaBindings(edition, assets);
   assets.mediaBindingsSha256 = media.sha256;
