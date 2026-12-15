@@ -54,7 +54,7 @@ def make_macos_package(frozen, output):
     app = frozen / f"{APP}.app"
     if not app.is_dir():
         raise ValueError(f"Missing frozen macOS launcher at {app}")
-    artifact = output / f"Syrup-Town-v14-Translator-{VERSION}-macOS-{platform.machine()}.pkg"
+    artifact = output / f"Syrup-Town-Translator-{VERSION}-macOS-{platform.machine()}.pkg"
     if artifact.exists():
         raise FileExistsError(artifact)
     with TemporaryDirectory(prefix="syrup-pkg-") as scratch:
@@ -94,7 +94,7 @@ def make_windows_package(frozen, output):
     makensis = shutil.which("makensis")
     if makensis is None:
         raise ValueError("Install NSIS to package the frozen Windows launcher.")
-    artifact = output / f"Syrup-Town-v14-Translator-{VERSION}-Windows-x64-Setup.exe"
+    artifact = output / f"Syrup-Town-Translator-{VERSION}-Windows-x64-Setup.exe"
     if artifact.exists():
         raise FileExistsError(artifact)
     switch = "/" if sys.platform == "win32" else "-"

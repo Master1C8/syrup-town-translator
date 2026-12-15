@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Open the original Syrup Town v14 over loopback with the realtime translator."""
+"""Open Syrup Town over loopback with the realtime translator."""
 
 import argparse
 from functools import partial
+from html import escape
+from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler
 from io import BytesIO
 import json
@@ -24,12 +26,13 @@ from local_service import (  # noqa: E402
 )
 
 GAME = json.loads((ROOT / "game.json").read_text(encoding="utf-8"))
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 BUNDLE_PATH = "/__syrup_translator.js"
 WEB_ORIGIN = "https://noodlejacuzzi.neocities.org/syrup-town/"
 ENTRIES = {"index.html", "mobile.html"}
 MEDIA_ROOTS = {"images-webp", "images-png", "images-mp4", "sound"}
 MEDIA_SUFFIXES = {".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".gif", ".mp4", ".webm", ".ogg", ".wav", ".mp3", ".otf", ".ttf", ".woff", ".woff2"}
+GAME_CODE_SUFFIXES = {".js", ".mjs", ".json"}
 CHARACTER_PROMPT = """
 Use the terminology and the character facts in the glossary when they match the current sense.
 In Russian, preserve the source's address, identity and degree of formality. Use feminine occupations
@@ -38,6 +41,103 @@ unknown player/NPC identity, use the name, second person, present tense or a neu
 Do not infer gender from a name, portrait or occupation. Preserve player-chosen names, all gameplay
 quantities, signs, units, conditions and turn counts. Keep card names distinct from card rules.
 """.strip()
+
+
+class GameEntry(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.html = html.decode("utf-8-sig", errors="replace")
+        self.line_starts = [0, *(match.end() for match in re.finditer("\n", self.html))]
+        self.in_title = False
+        self.title = []
+        self.scripts = []
+        self.head_end = None
+        self.feed(self.html)
+
+    def source_offset(self):
+        line, column = self.getpos()
+        return self.line_starts[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "title":
+            self.in_title = True
+        elif tag == "script":
+            source = dict(attrs).get("src")
+            if source:
+                start = self.source_offset()
+                self.scripts.append((source, attrs, start, start + len(self.get_starttag_text())))
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        elif tag == "head" and self.head_end is None:
+            self.head_end = self.source_offset()
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title.append(data)
+
+    def with_translator(self, prefix):
+        if self.head_end is None:
+            return self.html.encode("utf-8")
+        attachment = f'<script defer src="{BUNDLE_PATH}"></script>\n'
+        edits = [(self.head_end, self.head_end, attachment)]
+        for source, attrs, start, end in self.scripts:
+            if local_script_path(source, prefix) is None:
+                continue
+            # Use a fresh URL across translator upgrades, including profiles with
+            # responses cached before the launcher sent no-store for game code.
+            url = urlsplit(source)
+            query = f"{url.query}&vnrevival={VERSION}" if url.query else f"vnrevival={VERSION}"
+            updated = url._replace(query=query).geturl()
+            tag = "<script" + "".join(
+                f' {key}="{escape(updated if key == "src" else value, quote=True)}"'
+                if value is not None else f" {key}"
+                for key, value in attrs
+            ) + ">"
+            edits.append((start, end, tag))
+        html = self.html
+        for start, end, replacement in sorted(edits, reverse=True):
+            html = html[:start] + replacement + html[end:]
+        return html.encode("utf-8")
+
+
+def local_script_path(source, prefix):
+    url = urlsplit(source)
+    if url.scheme or url.netloc:
+        return None
+    path = unquote(url.path)
+    if path.startswith("/") and not path.startswith(prefix):
+        return None
+    relative = PurePosixPath(path.removeprefix(prefix))
+    if relative.parts[:1] != ("scripts",) or ".." in relative.parts or "\\" in path or "\0" in path:
+        return None
+    return relative
+
+
+def validate_game_folder(game_root, edition):
+    index = game_root / "index.html"
+    if not index.is_file():
+        raise ValueError("Select the extracted Syrup Town folder containing index.html")
+    page = GameEntry(index.read_bytes())
+    if not re.search(r"\bsyrup\s+town\b", "".join(page.title), re.IGNORECASE):
+        raise ValueError("The selected index.html is not a Syrup Town game page")
+    if page.head_end is None:
+        raise ValueError("The Syrup Town page needs a closing head tag for the translator")
+
+    prefix = "/syrup-town/" if edition == "web" else "/"
+    for source, _, _, _ in page.scripts:
+        relative = local_script_path(source, prefix)
+        if relative is None:
+            continue
+        local = (game_root / relative).resolve()
+        if local.is_relative_to(game_root) and local.is_file():
+            break
+    else:
+        raise ValueError("The game entry page must reference a local script in its scripts folder")
+
+    if edition == "desktop" and not any((game_root / name).is_dir() for name in ("images-webp", "images-png")):
+        raise ValueError("Select the full desktop game folder with its original images-webp or images-png folder")
 
 
 def build_bundle(origin, token):
@@ -95,6 +195,7 @@ class SyrupBridge(LocalServiceBridge):
 
 class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
+    game_code_response = False
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".webp": "image/webp"}
 
     def __init__(self, request, address, server, *, directory):
@@ -105,6 +206,8 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
             super().log_message(format, *args)
 
     def end_headers(self):
+        if self.game_code_response:
+            self.send_header("Cache-Control", "no-store")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -185,10 +288,13 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
             self.send_error(404)
             return None
         if relative.as_posix() in ENTRIES and local.is_file():
-            html = local.read_bytes().replace(b"</head>", f'<script defer src="{BUNDLE_PATH}"></script>\n</head>'.encode(), 1)
+            html = GameEntry(local.read_bytes()).with_translator(prefix)
             return self.send_blob(html, "text/html; charset=utf-8")
         if relative.parts[0] == "scripts" or relative.parts[0] in MEDIA_ROOTS:
             if local.is_file():
+                if relative.parts[0] == "scripts" and relative.suffix.lower() in GAME_CODE_SUFFIXES:
+                    self.game_code_response = True
+                    del self.headers["If-Modified-Since"]
                 self.path = "/" + quote(relative.as_posix())
                 return super().send_head()
             if self.server.web and relative.suffix.lower() in MEDIA_SUFFIXES:
@@ -202,13 +308,7 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
 
 def make_server(game_root, edition, port, data_dir, *, bridge_class=SyrupBridge):
     game_root = game_root.resolve()
-    index = game_root / "index.html"
-    script = game_root / "scripts" / "index.js"
-    if not index.is_file() or b"<title>Syrup Town</title>" not in index.read_bytes() \
-            or not script.is_file() or not re.search(rb"\bvar version\s*=\s*14\s*;", script.read_bytes()):
-        raise ValueError("Select the original Syrup Town v14 game folder")
-    if edition == "desktop" and not (game_root / "images-webp/system/ui/title.webp").is_file():
-        raise ValueError("Select the full desktop v14 folder, including its original images-webp directory")
+    validate_game_folder(game_root, edition)
 
     token = secrets.token_hex(32)
     bridge = bridge_class(data_dir, credential_id=GAME["id"])

@@ -1,14 +1,18 @@
-# Syrup Town v14 realtime translator
+# Syrup Town realtime translator
 
 ## Install on macOS or Windows
 
-1. Extract the original **Syrup Town v14 WEBP** desktop archive. Keep `index.html`, `scripts`, `images-webp` and `sound` together in the game folder.
+1. Extract the **Syrup Town** desktop archive. Keep `index.html`, `scripts` and the original media directories together in the game folder.
 2. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer and then open **Syrup Town Translator** from your user's Applications folder. On Windows, run `Windows-x64-Setup.exe` and open **Syrup Town Translator** from the Start menu. Both packages install for the current user and bundle their own Python runtime.
 3. Select the extracted game folder and click **Start translator**, then **Open game in browser**. Keep the launcher open while playing. The translator panel in the game controls language and provider.
 
 The installed launcher remembers the game folder and uses `http://127.0.0.1:37142/`. Use the game's export and load controls to move existing saves from another address or browser profile. Installation does not redistribute the game, edit its files, or include provider credentials.
 
 The installed executable also accepts `--game-folder <path>` to start the translator with that extracted folder. On macOS, use `open -a "$HOME/Applications/Syrup Town Translator.app" --args --game-folder <path>` with the launcher closed.
+
+### After a game update
+
+With translator 0.2.0 or later, select the newly extracted game folder if it moved. If the update replaced files in the same folder, reload the game page. The launcher checks the local Syrup Town HTML page, its scripts and desktop media directories. It serves current game scripts directly from disk and keeps the same browser address for existing saves and settings. A release that changes how the game lays out or renders text can require an adapter update.
 
 ### Build the installers
 

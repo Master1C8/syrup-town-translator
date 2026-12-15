@@ -1,8 +1,8 @@
-# Syrup Town v14 realtime translator
+# Syrup Town realtime translator
 
 Play Noodle Jacuzzi’s English HTML5 game through a loopback browser session with on-screen translation. See the [realtime guide](realtime/README.md) for launch commands, providers and verification. The original game files and generated exports are local inputs and outputs.
 
-The [desktop installers](realtime/README.md#install-on-macos-or-windows) bundle the launcher and translator for macOS on Apple silicon and Windows x64. They use an existing extracted copy of the original v14 WEBP game.
+The [desktop installers](realtime/README.md#install-on-macos-or-windows) bundle the launcher and translator for macOS on Apple silicon and Windows x64. They use an extracted desktop copy of Syrup Town and accept game updates that retain the supported HTML layout.
 
 The developer's [v14 release post](https://subscribestar.art/posts/2819594) links the complete desktop archive, the upgrade archive and the Android APK. The complete WEBP desktop archive is 1,171,792,475 bytes. The [official web build](https://noodlejacuzzi.neocities.org/syrup-town/) identifies itself as v14 in `scripts/index.js`.
 

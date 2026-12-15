@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -8,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from launch import BUNDLE_PATH, make_server  # noqa: E402
+from launch import BUNDLE_PATH, VERSION, make_server, validate_game_folder  # noqa: E402
 
 
 class LoopbackTest(unittest.TestCase):
@@ -18,8 +19,12 @@ class LoopbackTest(unittest.TestCase):
         cls.addClassCleanup(cls.work.cleanup)
         root = Path(cls.work.name) / "game"
         (root / "scripts").mkdir(parents=True)
-        cls.original = b"<html><head><title>Syrup Town</title></head><body>Text</body></html>"
+        cls.original = (
+            b'<html><head><title>Syrup Town</title><script src="scripts/index.js"></script>'
+            b'</head><body>Text</body></html>'
+        )
         cls.entry = root / "index.html"
+        cls.root = root
         cls.entry.write_bytes(cls.original)
         (root / "scripts/index.js").write_bytes(b"var version = 14;")
         cls.server = make_server(root, "web", 0, Path(cls.work.name) / "state")
@@ -36,9 +41,25 @@ class LoopbackTest(unittest.TestCase):
     def test_injection_and_original_bytes(self):
         html = self.request("/syrup-town/")
         self.assertIn(BUNDLE_PATH.encode(), html)
+        self.assertIn(f'scripts/index.js?vnrevival={VERSION}'.encode(), html)
         self.assertEqual(self.entry.read_bytes(), self.original)
         self.assertEqual(self.request("/syrup-town/scripts/index.js?v=14"), b"var version = 14;")
         self.assertIn(b"VNRevivalGameAdapter", self.request(BUNDLE_PATH))
+        self.assertNotIn(b'"supportedVersions"', self.request(BUNDLE_PATH))
+
+    def test_replaced_script_is_served_at_the_same_url(self):
+        path = self.root / "scripts/updated.js"
+        path.write_bytes(b"var version = 14;")
+        url = self.server.origin + "/syrup-town/scripts/updated.js"
+        with urlopen(url, timeout=3) as response:
+            self.assertEqual(response.read(), b"var version = 14;")
+            modified = response.headers["Last-Modified"]
+        old_stat = path.stat()
+        path.write_bytes(b"var version = 15;")
+        os.utime(path, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
+        with urlopen(Request(url, headers={"If-Modified-Since": modified}), timeout=3) as response:
+            self.assertEqual(response.read(), b"var version = 15;")
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
 
     def test_cross_origin_and_missing_token_are_rejected(self):
         for path, body, headers, expected in (
@@ -67,3 +88,30 @@ class LoopbackTest(unittest.TestCase):
             with failure.exception as response:
                 self.assertEqual(response.code, 400)
                 self.assertEqual(json.load(response)["error"], "openai_model_forbidden")
+
+
+class UpdatedGameFolderTest(unittest.TestCase):
+    def test_updated_game_with_a_renamed_script_and_no_version_declaration(self):
+        with TemporaryDirectory() as temporary:
+            game = Path(temporary)
+            (game / "scripts").mkdir()
+            (game / "scripts/next.mjs").write_text('console.log("Syrup Town");')
+            (game / "images-png").mkdir()
+            (game / "index.html").write_text(
+                '<HTML><HEAD><TITLE>Syrup Town v15</TITLE>'
+                '<script type="module" src="./scripts/next.mjs?build=next"></script></HEAD></HTML>'
+            )
+            with make_server(game, "desktop", 0, game / "state") as server:
+                worker = Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    with urlopen(server.origin, timeout=3) as response:
+                        html = response.read()
+                        self.assertIn(BUNDLE_PATH.encode(), html)
+                        self.assertIn(f'./scripts/next.mjs?build=next&amp;vnrevival={VERSION}'.encode(), html)
+                finally:
+                    server.shutdown()
+
+            (game / "scripts/next.mjs").unlink()
+            with self.assertRaisesRegex(ValueError, "local script"):
+                validate_game_folder(game, "desktop")

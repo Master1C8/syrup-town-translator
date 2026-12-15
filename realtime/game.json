@@ -5,7 +5,6 @@
   "siteSlug": "syrup-town",
   "translatorName": "Syrup Town Translator",
   "sourceLanguage": "en",
-  "supportedVersions": ["14"],
   "storageNamespace": "vnrevival.syrup-town",
   "cacheDatabase": "vnrevival-syrup-town-cache"
 }

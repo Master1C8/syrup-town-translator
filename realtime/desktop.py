@@ -1,4 +1,4 @@
-"""Installed desktop launcher for the original Syrup Town v14 distribution."""
+"""Installed desktop launcher for Syrup Town."""
 
 import argparse
 import json
@@ -52,7 +52,7 @@ class DesktopLauncher:
         self.server = None
         self.worker = None
         self.folder = tk.StringVar(value=read_folder(self.settings))
-        self.message = tk.StringVar(value="Choose the extracted Syrup Town v14 folder containing index.html.")
+        self.message = tk.StringVar(value="Choose the extracted Syrup Town folder containing index.html.")
         self.address = tk.StringVar()
         window.title(APP_NAME)
         window.minsize(550, 200)
@@ -62,7 +62,7 @@ class DesktopLauncher:
         body = ttk.Frame(window, padding=18)
         body.grid(sticky="nsew")
         body.columnconfigure(0, weight=1)
-        ttk.Label(body, text="Syrup Town v14 game folder").grid(sticky="w")
+        ttk.Label(body, text="Syrup Town game folder").grid(sticky="w")
         self.folder_entry = ttk.Entry(body, textvariable=self.folder, width=58)
         self.folder_entry.grid(row=1, column=0, sticky="ew", pady=(5, 12))
         self.browse = ttk.Button(body, text="Browse…", command=self.choose_folder)
@@ -88,7 +88,7 @@ class DesktopLauncher:
             self.stop()
             return
         if not self.folder.get().strip():
-            self.message.set("Choose the extracted Syrup Town v14 game folder.")
+            self.message.set("Choose the extracted Syrup Town game folder.")
             return
         server = None
         try:
@@ -136,7 +136,7 @@ class DesktopLauncher:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--game-folder", type=Path, help="Start with an extracted Syrup Town v14 folder")
+    parser.add_argument("--game-folder", type=Path, help="Start with an extracted Syrup Town game folder")
     args = parser.parse_args()
     root = tk.Tk()
     launcher = DesktopLauncher(root)
