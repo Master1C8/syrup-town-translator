@@ -56,3 +56,51 @@ Occurrence IDs are reproducible on the pinned game source. They contain relative
 - The web snapshot is a source capture. Asset binaries and image generation metadata require the desktop package for complete inventory. Baked text in images, card faces and any audio/video text is outside this static string export. The original binary assets and generated metadata stay unchanged.
 - The packaged font files include separate body, title and decorative faces. Static character-map checks can identify missing glyphs in those files. Browser fallback, line layout and shaping need separate renderer tests.
 - Extraction is provisional as a translation input. Review candidates, rendering, pronunciation/grammar bindings, asset text and executable descriptions require further checks. Reinsertion, gameplay and visual testing were not run.
+
+## Build a localization overlay
+
+Use Node.js 22 or later. The localization tool reads the verified v14 source snapshot and extraction above. A single pack contains the authored text for one locale. The build writes a separate directory containing only the changed files and a verification receipt.
+
+```sh
+npm run localize -- catalog 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop extracted/desktop-catalog.json
+npm run localize -- build 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
+npm run localize -- verify 'inputs/desktop-v14/Syrup Town' extracted/v14-desktop path/to/locale-pack.json extracted/locale-overlay
+npm test
+```
+
+For the web snapshot, use `inputs/web-v14` and `extracted/v14-web` consistently. Each catalog includes its edition and fingerprints. Packs for the desktop and web snapshots must reference the matching catalog. The build needs a new output directory and its existing parent. The extraction and source trees are read-only inputs.
+
+A pack uses this structure. Copy the generated catalog's entire `source` object and use exact occurrence IDs from that same catalog.
+
+```json
+{
+  "schemaVersion": 1,
+  "source": {
+    "edition": "desktop-v14",
+    "manifestSha256": "<catalog value>",
+    "catalogSha256": "<catalog value>"
+  },
+  "locale": "fr",
+  "entries": [
+    {
+      "id": "<catalog occurrence ID>",
+      "text": ["<authored text for the first editable piece>"]
+    }
+  ]
+}
+```
+
+Provide one string for each nonblank `text` piece in order. The tool inserts the catalog's `fixed` pieces in place, including original markup and recognized substitutions such as the player name. An omitted occurrence keeps its original English. Exact no-op values emit no replacement file. To use an overlay for an authorized local runtime trial, take a separate full copy of the matching original game and compare the listed `originalSha256` values with its files. Merge only the files listed in `localization-receipt.json` at their original relative paths. The receipt is for verification and can stay with the overlay.
+
+### Static feasibility record
+
+The adapter currently handles native HTML text and approved display attributes, direct DOM text assignments, supported HTML fragments in direct DOM assignments, and selected scene narration, dialogue and choice labels. Scene substitutions are passed to the original parsers as neutral markers and expanded at the end of `replaceCodenames`. Commands, choice destinations and dynamic substitutions remain in their original positions. Each emitted file is reparsed, checked against every recorded protected span it contains, and reversed to the original source bytes. The overlay verifier rebuilds the expected files and compares their exact contents and path set.
+
+| Input | Patchable occurrences | Extracted display occurrences outside the adapter | Unresolved extraction rows |
+| --- | ---: | ---: | ---: |
+| Desktop v14 archive source snapshot | 13,646 | 7,248 | 51,350 |
+| Web v14 source snapshot | 13,658 | 7,250 | 51,313 |
+
+An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. Game runtime and visual acceptance are unrun for every script group. Specific checks still needed are font coverage and fallback, Arabic/Hebrew bidi with mixed inputs, Indic shaping, CJK wrapping, and real menu, scene and choice progression. The bundled fonts and fixed-width display areas need in-game checks at native sizes.
+
+Duelist's executable English rules, unclassified text, dual-use choice keys, unsupported card and inventory fields, and lettering baked into media need their own reviewed bindings before a complete game localization can use this pipeline. A patchable catalog count measures the static adapter surface. It does not establish complete source classification or editorial coverage.

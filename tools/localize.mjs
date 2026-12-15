@@ -1,0 +1,224 @@
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildEdits, classify, scriptBindings, overlaps, rendererEdits, sceneRenderer, validateSyntax } from './localization-adapter.mjs';
+
+const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
+const commands = ['catalog', 'build', 'verify'];
+if (!commands.includes(action) || !gameRoot || !exportRoot || !packPath || extra.length ||
+    (action === 'catalog' ? outputPath : !outputPath)) {
+  throw new Error('Usage: npm run localize -- catalog <source-root> <export> <catalog.json>\n' +
+    '       npm run localize -- build|verify <source-root> <export> <pack.json> <overlay>');
+}
+const root = realpathSync(gameRoot);
+const inventoryRoot = realpathSync(exportRoot);
+function safeDestination(path) {
+  const absolute = resolve(path);
+  const destination = join(realpathSync(dirname(absolute)), relative(dirname(absolute), absolute));
+  for (const input of [root, inventoryRoot]) {
+    const child = relative(input, destination);
+    if (!child || !isAbsolute(child) && child !== '..' && !child.startsWith(`..${sep}`)) {
+      throw new Error(`Output must be outside the source and extraction trees: ${destination}`);
+    }
+  }
+  return destination;
+}
+const destination = safeDestination(outputPath ?? packPath);
+const extractor = fileURLToPath(new URL('./extract.mjs', import.meta.url));
+const sha256 = input => createHash('sha256').update(input).digest('hex');
+const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
+const manifest = JSON.parse(file('manifest.json'));
+const sourceFiles = new Map(manifest.files.map(item => [item.path, item]));
+const pinned = new Map([
+  ['1f4cb4c60becfbce91225e03c885f6cfe1b9b760cb11e8702d782b01dffb323a', 'desktop-v14'],
+  ['86731a845c327c7372a128cc8c2b2c5d3a492359e85f04ceb7b3754bec075158', 'web-v14'],
+]);
+const manifestHash = sha256(file('manifest.json'));
+const edition = pinned.get(manifestHash);
+if (!edition || manifest.unsupported.length) throw new Error('Unsupported Syrup Town v14 source snapshot');
+
+const extraction = spawnSync(process.execPath, [extractor, root, inventoryRoot, '--verify'], { stdio: 'inherit' });
+if (extraction.error) throw extraction.error;
+if (extraction.status !== 0) throw new Error('Extraction verification failed');
+
+function loadRows(name) {
+  return file(name).split('\n').filter(Boolean).map(line => JSON.parse(line));
+}
+const protectedRows = loadRows('preserve-exactly.jsonl');
+const protectedByPath = new Map();
+for (const row of protectedRows) {
+  const ranges = protectedByPath.get(row.path) ?? [];
+  const last = ranges.at(-1);
+  // The extractor lists spans by start. Merge nested/overlapping spans for lookup.
+  if (last && last.end >= row.start) last.end = Math.max(last.end, row.end);
+  else ranges.push({ start: row.start, end: row.end });
+  protectedByPath.set(row.path, ranges);
+}
+const sourceText = new Map();
+function readSource(path) {
+  if (!sourceText.has(path)) {
+    const bytes = readFileSync(join(root, path));
+    if (sha256(bytes) !== sourceFiles.get(path)?.sha256) throw new Error(`Source changed: ${path}`);
+    sourceText.set(path, bytes.toString('utf8'));
+  }
+  return sourceText.get(path);
+}
+
+const supported = new Map();
+const excluded = {};
+const sceneTemplatesByPath = new Map();
+for (const row of loadRows('javascript-literals.jsonl')) {
+  if (row.reason !== 'scene-template') continue;
+  const starts = sceneTemplatesByPath.get(row.path) ?? new Set();
+  starts.add(row.start);
+  sceneTemplatesByPath.set(row.path, starts);
+}
+const scriptBindingsByPath = new Map();
+for (const row of loadRows('player-text.jsonl')) {
+  const original = readSource(row.path);
+  if ((row.reason === 'javascript-display' || row.context.field === 'innerHTML' || sceneTemplatesByPath.has(row.path)) && !scriptBindingsByPath.has(row.path)) {
+    scriptBindingsByPath.set(row.path, scriptBindings(row.path, original, sceneTemplatesByPath.get(row.path) ?? new Set()));
+  }
+  const binding = classify(row, original, scriptBindingsByPath.get(row.path), protectedByPath.get(row.path) ?? []);
+  if (binding && binding.pieces.some(piece => piece.text?.trim())) supported.set(row.id, { row, binding });
+  else excluded[row.reason] = (excluded[row.reason] ?? 0) + 1;
+}
+const source = { edition, manifestSha256: manifestHash, catalogSha256: sha256(JSON.stringify([...supported])) };
+const header = { schemaVersion: 1, source };
+const jsonText = value => JSON.stringify(value, null, 2) + '\n';
+if (action === 'catalog') {
+  const entries = [...supported.values()].map(({ row, binding }) => ({
+    id: row.id, path: row.path, line: row.line, reason: row.reason, context: row.context,
+    pieces: binding.pieces,
+  }));
+  writeFileSync(destination, jsonText({ ...header, excluded, unresolved: manifest.counts.needsReview, entries }), { flag: 'wx' });
+  console.log(`${edition}: ${entries.length} patchable occurrences; ${manifest.counts.playerText - entries.length} excluded; ${manifest.counts.needsReview} unresolved.`);
+  process.exit(0);
+}
+
+const packText = readFileSync(packPath, 'utf8');
+const pack = JSON.parse(packText);
+let locale;
+try {
+  [locale] = Intl.getCanonicalLocales(pack.locale);
+} catch {
+  throw new Error('Invalid pack locale');
+}
+if (pack.schemaVersion !== header.schemaVersion || typeof pack.locale !== 'string' || locale !== pack.locale ||
+    locale === 'en' || !Array.isArray(pack.entries) || !pack.entries.length ||
+    Object.entries(source).some(([key, value]) => pack.source?.[key] !== value)) {
+  throw new Error('Invalid, empty or stale localization pack');
+}
+const targets = new Map();
+for (const entry of pack.entries) {
+  if (!supported.has(entry.id) || targets.has(entry.id) || !Array.isArray(entry.text)) {
+    throw new Error(`Unknown, duplicate or malformed localization target: ${entry.id}`);
+  }
+  targets.set(entry.id, entry.text);
+}
+
+const markers = new Map();
+const editsByPath = new Map();
+for (const [id, { row, binding }] of supported) {
+  if (!targets.has(id)) continue;
+  const edits = buildEdits(row, binding, targets.get(id), markers);
+  if (!edits.length) continue;
+  const changes = editsByPath.get(row.path) ?? [];
+  for (const edit of edits) {
+    if (overlaps(protectedByPath.get(row.path) ?? [], edit.start, edit.end)) {
+      throw new Error(`Protected source overlap: ${row.id}`);
+    }
+    changes.push(edit);
+  }
+  editsByPath.set(row.path, changes);
+}
+if (markers.size) {
+  const changes = editsByPath.get(sceneRenderer) ?? [];
+  for (const edit of rendererEdits(readSource(sceneRenderer), markers)) {
+    if (overlaps(protectedByPath.get(sceneRenderer) ?? [], edit.start, edit.end)) throw new Error('Renderer hook overlaps protected source');
+    changes.push(edit);
+  }
+  editsByPath.set(sceneRenderer, changes);
+}
+
+function spliceSource(original, edits) {
+  const result = [];
+  const reverse = [];
+  let cursor = 0;
+  let delta = 0;
+  for (const { start, end, value } of edits.sort((a, b) => a.start - b.start || a.end - b.end)) {
+    if (start < cursor || end < start || end > original.length) throw new Error('Overlapping or invalid edit');
+    result.push(original.slice(cursor, start), value);
+    reverse.push({ start: start + delta, end: start + delta + value.length, value: original.slice(start, end) });
+    delta += value.length - (end - start);
+    cursor = end;
+  }
+  result.push(original.slice(cursor));
+  return { result: result.join(''), reverse };
+}
+const output = new Map();
+const transforms = new Map();
+for (const [path, edits] of editsByPath) {
+  const original = readSource(path);
+  if (/__VNRL10N_[0-9]+__/.test(original)) throw new Error(`Marker collision: ${path}`);
+  const { result, reverse } = spliceSource(original, edits);
+  if (spliceSource(result, reverse).result !== original) throw new Error(`Source round trip differs: ${path}`);
+  validateSyntax(path, result);
+  output.set(path, result);
+  transforms.set(path, edits.map((edit, index) => ({
+    end: edit.end, delta: reverse[index].end - edit.end,
+  })));
+}
+for (const row of protectedRows) {
+  const transform = transforms.get(row.path);
+  if (!transform) continue;
+  const delta = transform.findLast(edit => edit.end <= row.start)?.delta ?? 0;
+  if (output.get(row.path).slice(row.start + delta, row.end + delta) !== row.raw) {
+    throw new Error(`Protected source changed after reinsertion: ${row.id}`);
+  }
+}
+const receipt = {
+  ...header, locale, packSha256: sha256(packText), selected: targets.size, markers: markers.size,
+  files: [...output].map(([path, contents]) => ({
+    path, originalSha256: sourceFiles.get(path).sha256, sha256: sha256(contents),
+  })),
+};
+output.set('localization-receipt.json', jsonText(receipt));
+
+function* overlayFiles(folder, base = folder) {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) yield* overlayFiles(path, base);
+    else if (entry.isFile()) yield relative(base, path);
+    else throw new Error(`Unexpected link or special overlay entry: ${path}`);
+  }
+}
+if (action === 'verify') {
+  if (!lstatSync(destination).isDirectory()) throw new Error('Expected an overlay directory');
+  const files = [...overlayFiles(destination)];
+  if (files.length !== output.size || files.some(path => !output.has(path) ||
+      !readFileSync(join(destination, path)).equals(Buffer.from(output.get(path))))) {
+    throw new Error('Overlay differs from the reviewed pack or contains unexpected files');
+  }
+} else {
+  // Claim a fresh path before staging so a concurrent build cannot replace it.
+  mkdirSync(destination);
+  let stage;
+  let success = false;
+  try {
+    stage = mkdtempSync(join(dirname(destination), '.syrup-l10n-'));
+    for (const [path, contents] of output) {
+      const target = join(stage, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, contents, { flag: 'wx' });
+    }
+    renameSync(stage, destination);
+    success = true;
+  } finally {
+    if (stage) rmSync(stage, { recursive: true, force: true });
+    if (!success) rmdirSync(destination);
+  }
+}
+console.log(`${action}: ${locale}, ${receipt.selected} selected, ${receipt.files.length} changed files, ${receipt.markers} protected scene substitutions`);

@@ -1,0 +1,171 @@
+import { fullAncestor } from 'acorn-walk';
+import { parseFragment } from 'parse5';
+import { inlineScripts, parseScript } from './source-syntax.mjs';
+
+export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
+const markerPrefix = '__VNRL10N_';
+const sceneText = new Set(['scene-dialogue', 'scene-narration', 'scene-choice']);
+const plainFields = new Set(['textContent', 'innerText']);
+const htmlAttributes = /^(alt|title|aria-label|aria-description|placeholder)\s*=/i;
+const controlLike = /[;|<>\\&`]|\$\{|[!?][a-z]|\b(?:altImg|altImage|emotion\s|expression\s)/i;
+
+const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escapeAttribute = text => escapeHtml(text).replaceAll('"', '&quot;');
+const jsString = text => JSON.stringify(text).replaceAll('<', '\\u003c');
+
+export function scriptBindings(path, source, sceneTemplates) {
+  const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
+  const literals = new Map();
+  const sceneQuasis = [];
+  const htmlLiterals = [];
+  for (const { code, start } of scripts) {
+    fullAncestor(parseScript(code), (node, _, ancestors) => {
+      const isTemplate = node.type === 'TemplateLiteral';
+      if (!isTemplate && (node.type !== 'Literal' || typeof node.value !== 'string')) return;
+      const parent = ancestors.at(-2);
+      const { left } = parent ?? {};
+      const displayProperty = left?.computed ? left.property.value : left?.property?.name;
+      const directAssignment = parent?.type === 'AssignmentExpression' && parent.right === node &&
+        left?.type === 'MemberExpression';
+      if (!isTemplate && directAssignment && parent.operator === '=' && plainFields.has(displayProperty)) {
+        literals.set(start + node.start + 1, start + node.end - 1);
+      }
+      if (isTemplate && sceneTemplates.has(start + node.start)) {
+        for (const quasi of node.quasis) sceneQuasis.push({ start: start + quasi.start, end: start + quasi.end });
+      }
+      if (directAssignment && displayProperty === 'innerHTML' && ['=', '+='].includes(parent.operator)) {
+        const chunks = isTemplate ? node.quasis : [{ start: node.start + 1, end: node.end - 1 }];
+        for (const chunk of chunks) htmlLiterals.push({
+          start: start + chunk.start, end: start + chunk.end, quote: code[node.start],
+        });
+      }
+    });
+  }
+  return { literals, htmlLiterals, sceneQuasis };
+}
+
+function sceneParts(row) {
+  const pieces = [];
+  let offset = 0;
+  for (const token of row.protectedTokens) {
+    if (token.offset < offset || !row.raw.startsWith(token.value, token.offset)) return;
+    pieces.push({ text: row.raw.slice(offset, token.offset) }, { fixed: token.value });
+    offset = token.offset + token.value.length;
+  }
+  pieces.push({ text: row.raw.slice(offset) });
+  if (!pieces.some(piece => piece.text?.trim())) return;
+  if (pieces.some(piece => piece.text && controlLike.test(piece.text))) return;
+  return pieces;
+}
+
+export function classify(row, source, scripts, protectedRows) {
+  if (overlaps(protectedRows, row.start, row.end)) return;
+  if (['html-text', 'html-display-attribute'].includes(row.reason) && !row.raw.includes('~~~')) {
+    const native = /\.html?$/i.test(row.path) && !Object.keys(row.context).length;
+    const literal = scripts?.htmlLiterals.find(span => span.start <= row.start && row.end <= span.end);
+    if (native || literal) {
+      const quote = literal?.quote;
+      if (row.reason === 'html-text') return { mode: 'html-text', quote, pieces: [{ text: row.value ?? row.raw }] };
+      const name = htmlAttributes.exec(row.raw)?.[1];
+      if (name) return { mode: 'html-attribute', quote, name, pieces: [{ text: row.value }] };
+    }
+  }
+  if (row.reason === 'javascript-display' && scripts?.literals.get(row.start) === row.end && !row.protectedTokens.length) {
+    return { mode: 'js-literal', pieces: [{ text: row.value ?? row.raw }] };
+  }
+  if (sceneText.has(row.reason) && /\.js$/i.test(row.path)) {
+    const start = source.lastIndexOf('\n', row.start - 1) + 1;
+    const end = source.indexOf('\n', row.end);
+    const line = source.slice(start, end < 0 ? undefined : end);
+    const prefix = source.slice(start, row.start);
+    // Keep special dispatch, inline speaker directives and interpolation in the source.
+    if (line.includes('${') || /^\s*(?:special|dual|bar)\s/i.test(line) || !prefix.trim()) return;
+    if (row.reason === 'scene-choice' && (!/^\s*(?:button|func)\s/.test(line) || !line.includes(';'))) return;
+    if (!scripts?.sceneQuasis.some(quasi => quasi.start <= row.start && row.end <= quasi.end)) return;
+    const pieces = sceneParts(row);
+    if (pieces) return { mode: 'scene', pieces };
+  }
+}
+
+export function overlaps(ranges, start, end) {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (ranges[mid].end <= start) low = mid + 1;
+    else high = mid;
+  }
+  return ranges[low]?.start < end;
+}
+
+function encodeHtmlFragment(html, quote) {
+  if (!quote) return html;
+  const escaped = JSON.stringify(html).slice(1, -1);
+  if (quote === "'") return escaped.replaceAll("'", "\\'");
+  if (quote === '`') return escaped.replaceAll('`', '\\`').replaceAll('${', '\\${');
+  return escaped;
+}
+
+export function buildEdits(row, binding, translated, markers) {
+  const editable = binding.pieces.filter(piece => piece.text?.trim());
+  if (translated.length !== editable.length ||
+      translated.some(text => typeof text !== 'string' || !text.trim() ||
+        /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(text) || text.includes(markerPrefix) ||
+        !text.isWellFormed())) throw new Error(`Invalid translated text parts for ${row.id}`);
+  if (translated.every((text, index) => text === editable[index].text)) return [];
+
+  const [text] = translated;
+  const { start, end } = row;
+  if (binding.mode === 'html-text') {
+    const before = row.raw.match(/^\s*/u)[0];
+    const after = row.raw.match(/\s*$/u)[0];
+    return [{ start, end, value: before + encodeHtmlFragment(escapeHtml(text.trim()), binding.quote) + after }];
+  }
+  if (binding.mode === 'html-attribute') {
+    return [{ start, end, value: encodeHtmlFragment(`${binding.name}="${escapeAttribute(text)}"`, binding.quote) }];
+  }
+  if (binding.mode === 'js-literal') return [{ start: start - 1, end: end + 1, value: jsString(text) }];
+
+  const edits = [];
+  let offset = start;
+  let index = 0;
+  for (const piece of binding.pieces) {
+    const original = piece.text ?? piece.fixed;
+    if (piece.text?.trim()) {
+      const target = translated[index++];
+      if (target !== original) {
+        const marker = `${markerPrefix}${markers.size + 1}__`;
+        const leading = original.match(/^\s*/u)[0];
+        const trailing = original.match(/\s*$/u)[0];
+        markers.set(marker, escapeHtml(target.trim()));
+        edits.push({ start: offset, end: offset + original.length, value: leading + marker + trailing });
+      }
+    }
+    offset += original.length;
+  }
+  return edits;
+}
+
+export function rendererEdits(source, markers) {
+  const tree = parseScript(source);
+  const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
+  const last = renderer?.body.body.at(-1);
+  if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
+      last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix)) {
+    throw new Error('Unexpected Syrup Town v14 scene renderer');
+  }
+  const dictionary = jsString(Object.fromEntries(markers));
+  return [
+    { start: renderer.start, end: renderer.start, value: `const vnRevivalLines = ${dictionary};\n\n` },
+    { start: last.argument.start, end: last.argument.end,
+      value: 'text.replace(/__VNRL10N_[0-9]+__/g, marker => vnRevivalLines[marker] ?? marker)' },
+  ];
+}
+
+export function validateSyntax(path, source) {
+  if (/\.js$/i.test(path)) parseScript(source);
+  else {
+    parseFragment(source);
+    for (const { code } of inlineScripts(source)) parseScript(code);
+  }
+}

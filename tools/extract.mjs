@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { parse } from 'acorn';
 import { fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
+import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 const [input, output, flag] = process.argv.slice(2);
 if (!input || !output || (flag && flag !== '--verify')) {
@@ -26,18 +26,6 @@ function* files(directory) {
     else if (entry.isFile()) yield relative(root, path);
     else throw new Error(`Unexpected link or special file: ${path}`);
   }
-}
-
-function parseScript(source) {
-  let firstError;
-  for (const sourceType of ['script', 'module']) {
-    try {
-      return parse(source, { ecmaVersion: 'latest', sourceType, locations: true, allowHashBang: true });
-    } catch (error) {
-      firstError ??= error;
-    }
-  }
-  throw firstError;
 }
 
 const indexSource = read('scripts/index.js');
@@ -407,10 +395,7 @@ for (const path of browserInputs) {
       fileRow.scope = 'javascript';
     } else if (/\.html?$/i.test(file)) {
       htmlRows(source, 0, {});
-      for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
-        if (!match[1].trim() || /\bsrc\s*=/.test(match[0].slice(0, match[0].indexOf('>')))) continue;
-        scriptRows(match[1], match.index + match[0].indexOf('>') + 1);
-      }
+      for (const { code, start } of inlineScripts(source)) scriptRows(code, start);
       fileRow.scope = 'html-and-inline-javascript';
     } else if (/\.css$/i.test(file)) {
       for (const match of source.matchAll(/\bcontent\s*:\s*(["'])(.*?)\1/g)) {
