@@ -147,7 +147,11 @@ Both editions verified the 31 new entries and a combined pack with 7,291 text en
 
 ### Free Duel menus and Calendar choices
 
-Twenty-two additional entries cover fixed labels in the deck picker, deck reveal and opponent screens. Deck keys, unlock checks and callback arguments keep their canonical values. When either deletion caption is translated, confirmation uses state scoped to that button. The first tap arms it and the next tap calls the original deletion callback with the same deck key. Stock deck names and blurbs still require their own bindings.
+Twenty-two additional entries cover fixed labels in the deck picker, deck reveal and opponent screens. Deck keys, unlock checks and callback arguments keep their canonical values. When either deletion caption is translated, confirmation uses state scoped to that button. The first tap arms it and the next tap calls the original deletion callback with the same deck key.
+
+The stock deck picker and reveal use 31 `free-duel-deck:` entries for authored names and blurbs. Nine decks inherit their names from the existing card-name entries. Source resolution follows the Calendar entry and the prebuilt overrides in their original order. Display aliases match the exact stock deck and source value, so player decks and mod decks retain their own names and blurbs. Card lists, cover references, creator credits and saved deck names stay canonical. The standalone Duelist deck browser has separate display paths.
+
+Both editions verified a 40-entry test pack for all stock deck names and authored blurbs, plus a 7,371-entry combined pack with all 22 texture replacements on desktop. A full no-op pack emitted zero changed files. Runtime deck rendering remains unverified.
 
 Twenty-six `calendar-format:` entries cover five generated Free Duel display expressions. Win counts and deck availability use the pack locale’s plural rules. Deck availability selects the plural form from the total number of decks. Translated formats use locale-aware number formatting and accept the listed placeholders exactly once in any order. If the locale’s category is absent, the renderer uses the translated `other` form when supplied and otherwise displays the stock text. The opponent name is supplied by the existing lookup. Both editions verified all 26 formats in a combined pack with 7,340 text entries, including all 22 texture bindings on desktop. Duplicate placeholders and stale packs failed before output.
 
@@ -315,8 +319,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 21,116 | 4,103 | 47,136 |
-| Web v14 source snapshot | 21,128 | 4,105 | 47,099 |
+| Desktop v14 archive source snapshot | 21,147 | 4,103 | 47,105 |
+| Web v14 source snapshot | 21,159 | 4,105 | 47,068 |
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The [renderer audit](docs/renderer-feasibility.md) records stock font limitations, macOS fallback behavior for all 30 locales, and how translated Honeycomb card rules measure their rendered text boxes. In-game font selection, Arabic and Hebrew bidi, Indic shaping, CJK wrapping and progression remain unverified at native sizes.
 

@@ -1,0 +1,98 @@
+import { parseScript } from './source-syntax.mjs';
+import { staticText } from './honeycomb-authored.mjs';
+
+const directory = 'scripts/misc/duelist';
+export const calendarSeries = `${directory}/nnn2026.js`;
+const prototypeData = `${directory}/engine/js/data/duelists.js`;
+const prebuiltData = `${directory}/engine/js/data/prebuilt.js`;
+const keyOf = property => property.type === 'Property' && !property.computed
+  ? property.key.name ?? property.key.value : undefined;
+const get = (object, key) => object?.type === 'ObjectExpression'
+  ? object.properties.findLast(property => keyOf(property) === key)?.value : undefined;
+
+function table(readSource, path, field) {
+  const expression = parseScript(readSource(path)).body.map(node => node.expression).find(node =>
+    node?.type === 'AssignmentExpression' && node.left.object?.name === 'DL' && node.left.property?.name === field);
+  if (expression?.right.type !== 'ObjectExpression') throw new Error(`Missing stock deck table: ${field}`);
+  return expression.right;
+}
+
+function cardReference(node) {
+  if (node?.type === 'MemberExpression' && !node.computed && node.property.name === 'name' &&
+      node.object.type === 'MemberExpression' && !node.object.computed &&
+      node.object.object?.object?.name === 'DL' && node.object.object?.property?.name === 'CARDS') {
+    return node.object.property.name;
+  }
+}
+
+export function freeDuelDeckBindings(readSource) {
+  const series = parseScript(readSource(calendarSeries)).body.flatMap(node => node.declarations ?? [])
+    .find(node => node.id.name === 'nnn2026');
+  const deckTable = get(get(series?.init, 'freeDuel'), 'decks');
+  if (deckTable?.type !== 'ArrayExpression') throw new Error('Missing Calendar deck list');
+  const prebuilt = table(readSource, prebuiltData, 'PREBUILT_DECKS');
+  const extra = table(readSource, prebuiltData, 'PREBUILT_EXTRA');
+  const prototype = table(readSource, prototypeData, 'PROTOTYPE_DECKS');
+  const deckKeys = new Set();
+  const entries = [];
+  const inheritedCards = new Map();
+  for (const deck of deckTable.elements) {
+    const key = staticText(get(deck, 'key'))?.value;
+    const reference = staticText(get(deck, 'deck'))?.value;
+    if (!key || deckKeys.has(key)) throw new Error(`Unexpected or duplicate Calendar deck: ${key}`);
+    deckKeys.add(key);
+    const [kind, ref] = reference?.split(':') ?? [];
+    const deckPath = kind === 'proto' ? prototypeData : prebuiltData;
+    const base = kind === 'proto' ? get(prototype, ref) : kind === 'pre' ? get(prebuilt, ref) : undefined;
+    const override = get(extra, reference);
+    if (reference && !base) throw new Error(`Unknown stock deck reference: ${reference}`);
+    for (const field of ['name', 'blurb']) {
+      const own = get(deck, field);
+      const inheritedOverride = get(override, field);
+      const authored = own ?? inheritedOverride ?? get(base, field);
+      const path = own ? calendarSeries : inheritedOverride ? prebuiltData : deckPath;
+      const original = staticText(authored);
+      if (!original?.value.trim()) {
+        if (field === 'blurb' && !authored) continue;
+        const code = cardReference(authored) ?? (!authored && staticText(get(deck, 'card'))?.value);
+        if (field !== 'name' || !code) throw new Error(`Unresolved stock deck field: ${key}.${field}`);
+        inheritedCards.set(key, code);
+        continue;
+      }
+      if (original.spans.length !== 1) throw new Error(`Unexpected stock deck text expression: ${key}.${field}`);
+      const [span] = original.spans;
+      entries.push({
+        row: { ...span, id: `free-duel-deck:${key}:${field}`, path, line: authored.loc.start.line,
+          reason: 'free-duel-stock-deck-display', context: { key, field, reference } },
+        binding: { mode: 'free-duel-deck', key, field, pieces: [{ text: original.value }] },
+      });
+    }
+  }
+  return { entries, inheritedCards };
+}
+
+export function freeDuelDeckEdits(source, labels) {
+  const name = 'duelistHost.freeDuelName = function (deck) {';
+  const at = source.indexOf(name);
+  if (at < 0 || at !== source.lastIndexOf(name)) throw new Error('Unexpected Free Duel name handler');
+  const data = JSON.stringify(labels).replaceAll('<', '\\u003c');
+  const edits = [{ start: at, end: at, value: `const vnrStockDeckLabels = new Map(${data});
+function vnrStockDeckText(deck, field, original) {
+    if (duelistHost.series !== nnn2026 || !nnn2026.freeDuel.decks.includes(deck)) return original;
+    return vnrStockDeckLabels.get(JSON.stringify([deck.key, field, original])) ?? original;
+}
+
+` }];
+  function wrap(anchor, prefix, field) {
+    const offset = source.indexOf(anchor);
+    if (offset < 0 || offset !== source.lastIndexOf(anchor)) throw new Error(`Unexpected Free Duel display: ${field}`);
+    const start = offset + prefix.length;
+    const end = offset + anchor.length - 1;
+    edits.push({ start, end: start, value: `vnrStockDeckText(deck, "${field}", ` },
+      { start: end, end, value: ')' });
+  }
+  wrap('return deck.name || (DL.CARDS[deck.card] || {}).name || (DL.DEMO.decks[deck.key] || {}).name || deck.key;',
+    'return ', 'name');
+  wrap('blurb: deck.blurb || "",', 'blurb: ', 'blurb');
+  return edits;
+}

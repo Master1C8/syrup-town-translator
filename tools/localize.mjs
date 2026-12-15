@@ -29,6 +29,7 @@ import { changelogBindings, changelogEdits, mailboxBindings, mailboxSource } fro
 import { speakerLabelBindings, speakerLabelEdits } from './speaker-labels.mjs';
 import { calendarCreditBindings, calendarCreditHint, calendarHost } from './calendar-credits.mjs';
 import { calendarDeleteEdits, calendarFormatEdits, calendarFormatReplacement, calendarMenuFormats, calendarMenuSpans } from './calendar-menu.mjs';
+import { freeDuelDeckBindings, freeDuelDeckEdits } from './free-duel-decks.mjs';
 import { cardNameFilters, honeycombNameBindings, honeycombNameEdits, honeycombNameFilters, honeycombNameReplacement } from './honeycomb-card-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
@@ -106,6 +107,15 @@ for (const path of sourceFiles.keys()) {
 }
 const uncertainRows = [];
 const protectedRows = loadRows('preserve-exactly.jsonl');
+const freeDuelDecks = freeDuelDeckBindings(readSource);
+const freeDuelDeckSpans = new Map();
+for (const { row } of freeDuelDecks.entries) {
+  const key = `${row.path}:${row.start}:${row.end}`;
+  if (freeDuelDeckSpans.has(key)) throw new Error(`Duplicate Free Duel deck source: ${key}`);
+  freeDuelDeckSpans.set(key, row.id);
+  protectedRows.push({ ...row, id: `${row.id}:canonical`, raw: readSource(row.path).slice(row.start, row.end),
+    role: 'preserve-exactly', reason: 'canonical-free-duel-deck-copy' });
+}
 const freeDuelFormats = calendarMenuFormats(calendarHost, readSource(calendarHost));
 for (const span of freeDuelFormats.spans) {
   protectedRows.push({ ...span, id: `free-duel-format-source:${span.start}`, path: calendarHost,
@@ -237,6 +247,7 @@ for (const { row } of speakerLabels.dialogueRows) {
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
+for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
 const creditHint = calendarCreditHint(readSource(calendarHost));
 const creditHintRow = uncertainRows.find(row => row.path === calendarHost &&
   row.start === creditHint.start && row.end === creditHint.end);
@@ -369,7 +380,8 @@ for (const row of [...playerRows, ...uncertainRows]) {
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ??
-    (row.path === mailboxSource ? mailboxSpans.get(span) : undefined);
+    (row.path === mailboxSource ? mailboxSpans.get(span) : undefined) ??
+    freeDuelDeckSpans.get(`${row.path}:${span}`);
   if (id) textBindings.set(row.id, id);
 }
 const reservedHtmlSpans = new Map();
@@ -505,6 +517,13 @@ if (images.length) {
 const markers = new Map();
 let localizedDeckDeletion = false;
 const localizedDeckFormats = [];
+const localizedDeckCopy = [];
+const deckCards = new Map();
+for (const [key, code] of freeDuelDecks.inheritedCards) {
+  const related = deckCards.get(code) ?? [];
+  related.push(key);
+  deckCards.set(code, related);
+}
 const cardNames = new Map();
 const cardRules = [];
 const triggerRules = [];
@@ -536,9 +555,20 @@ for (const [id, { row, binding }] of supported) {
     if (replacement) localizedDeckFormats.push(replacement);
     continue;
   }
+  if (binding.mode === 'free-duel-deck') {
+    const [original] = validateTextParts(row, binding, translated);
+    if (translated[0] !== original.text) {
+      localizedDeckCopy.push([JSON.stringify([binding.key, binding.field, original.text]), translated[0].trim()]);
+    }
+    continue;
+  }
   if (binding.mode === 'duelist-card-name') {
     const [original] = validateTextParts(row, binding, translated);
-    if (translated[0] !== original.text) cardNames.set(binding.code, translated[0].trim());
+    if (translated[0] !== original.text) {
+      const label = translated[0].trim();
+      cardNames.set(binding.code, label);
+      for (const key of deckCards.get(binding.code) ?? []) localizedDeckCopy.push([JSON.stringify([key, 'name', original.text]), label]);
+    }
     continue;
   }
   if (binding.mode === 'duelist-card-rule') {
@@ -726,6 +756,9 @@ if (localizedDeckDeletion) {
 if (localizedDeckFormats.length) {
   addRendererEdits(calendarHost, calendarFormatEdits(readSource(calendarHost), localizedDeckFormats, locale));
 }
+if (localizedDeckCopy.length) {
+  addRendererEdits(calendarHost, freeDuelDeckEdits(readSource(calendarHost), localizedDeckCopy));
+}
 if (editsByPath.size) {
   for (const [path, edits] of localeRenderingEdits(readSource, locale)) addRendererEdits(path, edits);
 }
@@ -792,6 +825,7 @@ const receipt = {
   ...(changelogLabels.length && { changelogLabels: changelogLabels.length }),
   ...(alternateSpeakerLabels.length && { speakerLabels: alternateSpeakerLabels.length }),
   ...(localizedDeckFormats.length && { freeDuelFormats: localizedDeckFormats.length }),
+  ...(localizedDeckCopy.length && { freeDuelDeckLabels: localizedDeckCopy.length }),
   ...(media && { mediaBindingsSha256: media.sha256, selectedImages: images.length }),
   files: [...output].map(([path, contents]) => ({
     path, originalSha256: mediaFiles?.get(path)?.binding.sourceSha256 ?? sourceFiles.get(path).sha256, sha256: sha256(contents),
