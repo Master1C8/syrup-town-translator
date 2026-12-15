@@ -12,6 +12,7 @@ import { duelistLog, duelistLogEdits, logOwnerBinding, logOwnerReplacement } fro
 import { duelistAnimations, duelistAnimationEdits, duelistChoiceEdits, duelistDuel } from './duelist-live-display.mjs';
 import { animationMessageBindings, animationMessageEdits } from './duelist-animation-messages.mjs';
 import { duelistEventBindings, duelistEventEdits, duelistEventReplacement, duelistRecord } from './duelist-events.mjs';
+import { gatheringLineBindings, gatheringLineEdits, gatheringSource } from './gathering-lines.mjs';
 import { cardRuleBindings, cardRuleRendererEdits, cardRuleReplacement } from './duelist-card-rules.mjs';
 import { duelistText, generatedRuleBindings, generatedRuleEdits, generatedRuleRuntimeEdits, generatedRuleTemplate, triggerRuleBindings } from './duelist-generated-rules.mjs';
 import { canvasRendererEdits, duelistCanvas } from './duelist-canvas.mjs';
@@ -128,6 +129,13 @@ const protectedRows = loadRows('preserve-exactly.jsonl').filter(row => {
   return false;
 });
 const logOwner = logOwnerBinding(readSource(duelistLog));
+const gatheringLines = gatheringLineBindings(readSource(gatheringSource));
+if (gatheringLines.length !== 32) throw new Error('Unexpected number of v14 gathering narration lines');
+const gatheringSpans = new Map();
+for (const { row, binding, protectedName } of gatheringLines) {
+  protectedRows.push(protectedName);
+  for (const { start, end } of binding.staticSpans) gatheringSpans.set(`${start}:${end}`, row.id);
+}
 protectedRows.push({ ...logOwner.row, id: `${logOwner.row.id}:canonical`,
   role: 'preserve-exactly', reason: 'canonical-duelist-log-format' });
 const freeDuelDecks = freeDuelDeckBindings(readSource);
@@ -265,6 +273,7 @@ const scriptBindingsByPath = new Map();
 const namesByPath = new Map();
 const cardCodes = new Set();
 for (const row of playerRows) {
+  if (row.path === gatheringSource && gatheringSpans.has(`${row.start}:${row.end}`)) continue;
   const original = readSource(row.path);
   if (row.path.startsWith(duelistCards) && row.reason === 'javascript-display-data' && row.context.key === 'name') {
     if (!namesByPath.has(row.path)) namesByPath.set(row.path, cardNameBindings(original));
@@ -290,6 +299,7 @@ for (const { row } of speakerLabels.dialogueRows) {
   if (binding) supported.set(row.id, { row, binding });
 }
 for (const { row, binding } of speakerLabels.entries) supported.set(row.id, { row, binding });
+for (const { row, binding } of gatheringLines) supported.set(row.id, { row, binding });
 for (const { row, binding } of calendarCredits.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelFormats.entries) supported.set(row.id, { row, binding });
 for (const { row, binding } of freeDuelDecks.entries) supported.set(row.id, { row, binding });
@@ -441,6 +451,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const id = spans?.get(span) ?? inventorySpans.get(row.path)?.get(span) ??
+    (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
     (row.path === duelistStrings ? uiSpans.get(span) : undefined) ?? character?.row.id ?? scrapbookUi ??
     navigationSpans.get(`${row.path}:${span}`) ??
@@ -579,6 +590,8 @@ if (images.length) {
 }
 
 const markers = new Map();
+const gatheringMarkers = new Map();
+const gatheringEdits = [];
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
 let localizedDeckDeletion = false;
@@ -621,6 +634,11 @@ const honeycombGrouped = { recipe: [], status: [], target: [] };
 for (const [id, { row, binding }] of supported) {
   if (!targets.has(id)) continue;
   const translated = targets.get(id);
+  if (binding.mode === 'gathering-character-narration') {
+    validateTextParts(row, binding, translated);
+    gatheringEdits.push(...gatheringLineEdits(row, binding, translated[0], gatheringMarkers));
+    continue;
+  }
   if (binding.mode === 'duelist-log-owner') {
     validateTextParts(row, binding, translated);
     localizedLogOwner = logOwnerReplacement(row, binding, translated[0]);
@@ -793,7 +811,10 @@ function addRendererEdits(path, edits) {
   const changes = editsByPath.get(path) ?? [];
   editsByPath.set(path, changes.concat(edits));
 }
-if (markers.size) addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers));
+if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
+if (markers.size || gatheringMarkers.size) {
+  addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers));
+}
 const groupedCount = Object.values(honeycombGrouped).reduce((count, entries) => count + entries.length, 0);
 const generatedPreviews = Boolean(honeycombDescriptions || groupedCount);
 const patchCards = generatedPreviews || honeycombAuthored.length > 0;

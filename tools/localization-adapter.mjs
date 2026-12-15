@@ -1,6 +1,7 @@
 import { fullAncestor } from 'acorn-walk';
 import { parseFragment } from 'parse5';
 import { messageSlots } from './duelist-display.mjs';
+import { gatheringMarkerPrefix } from './gathering-lines.mjs';
 import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 export const sceneRenderer = 'scripts/gameplay/scenewriting.js';
@@ -190,19 +191,25 @@ export function buildEdits(row, binding, translated, markers) {
   return edits;
 }
 
-export function rendererEdits(source, markers) {
+export function rendererEdits(source, markers, gatheringMarkers = new Map()) {
   const tree = parseScript(source);
   const renderer = tree.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'replaceCodenames');
   const last = renderer?.body.body.at(-1);
   if (renderer?.params[0]?.name !== 'text' || last?.type !== 'ReturnStatement' ||
-      last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix)) {
+      last.argument?.type !== 'Identifier' || last.argument.name !== 'text' || source.includes(markerPrefix) ||
+      source.includes(gatheringMarkerPrefix)) {
     throw new Error('Unexpected Syrup Town v14 scene renderer');
   }
   const dictionary = jsString(Object.fromEntries(markers));
+  const gatheringDictionary = gatheringMarkers.size ?
+    `\nconst vnRevivalGathering = ${jsString(Object.fromEntries(gatheringMarkers))};` : '';
+  const display = gatheringMarkers.size ?
+    'text.replace(/__VNG_(\\d+)A__([\\s\\S]*?)__VNG_\\1Z__|__VNRL10N_[0-9]+__/g, (marker, id, name) => ' +
+      'id ? vnRevivalGathering[id]?.replace("{character}", () => name) ?? marker : vnRevivalLines[marker] ?? marker)' :
+    'text.replace(/__VNRL10N_[0-9]+__/g, marker => vnRevivalLines[marker] ?? marker)';
   return [
-    { start: renderer.start, end: renderer.start, value: `const vnRevivalLines = ${dictionary};\n\n` },
-    { start: last.argument.start, end: last.argument.end,
-      value: 'text.replace(/__VNRL10N_[0-9]+__/g, marker => vnRevivalLines[marker] ?? marker)' },
+    { start: renderer.start, end: renderer.start, value: `const vnRevivalLines = ${dictionary};${gatheringDictionary}\n\n` },
+    { start: last.argument.start, end: last.argument.end, value: display },
   ];
 }
 
