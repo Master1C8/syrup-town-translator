@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "locale": "ru",
+  "sourceManifests": {
+    "desktop-v14": "a370c5bf0c86cff1950a481731ed17fffff40b916b8421dd77ca832ba9b3e004",
+    "web-v14": "3e4b19b31f5d34a08545c9a611cf4f9c73577b10421b65ba04a9fe1f3b995cda"
+  },
+  "glossary": {
+    "revision": "d325ae74",
+    "localeSha256": "156a91be28e43c9a04646992336d729615f2c196e3c89ec9a796e4deae4046f7"
+  },
+  "cases": [
+    {
+      "id": "generated-game-title",
+      "sourceFamily": "art-and-generated-title",
+      "scope": "Animated heading and matching document title. The artwork and card assets stay outside this text case.",
+      "decision": "Use the approved name Сиропный городок. Put Сиропный above городок in both orientations. The version slot, changelog action and original artwork references keep their stock values.",
+      "checks": [
+        "In both orientations, the text forms two rows in the same order and the version slot invokes the original action.",
+        "An untranslated selection keeps the exact stock title and layout."
+      ],
+      "entries": [
+        { "id": "title-heading", "text": ["Сиропный", "городок"] },
+        { "id": "index.html@40:50:html-text", "text": ["Сиропный городок"] }
+      ]
+    },
+    {
+      "id": "stock-story-display-names",
+      "sourceFamily": "syrup-scene-language",
+      "scope": "The 17 generated aliases for exact stock names and the gallery caption that takes a name. Other speaker labels and dialogue remain separate.",
+      "decision": "Use the glossary names in their display form. Use the approved short form Шарли for stock Sharly, since Madame can already precede sadogatoF in the source. Keep the inserted gallery name in its stored display form, including arbitrary player renames.",
+      "checks": [
+        "A fresh character and a restored character with the exact stock name display the same alias. A source prefix with Madame and sadogatoF can carry the title once.",
+        "A renamed character or a mod identity with the same name keeps the entered spelling. Selecting a gallery caption retains the original scene action."
+      ],
+      "entries": [
+        { "id": "story-name:mayor", "text": ["Анжелика"] },
+        { "id": "story-name:shopkeep", "text": ["Блюбелл"] },
+        { "id": "story-name:carpenter", "text": ["Кайен"] },
+        { "id": "story-name:foxf", "text": ["Гарнет"] },
+        { "id": "story-name:foxm", "text": ["Джаспер"] },
+        { "id": "story-name:wolf", "text": ["Сорбет"] },
+        { "id": "story-name:sadogato", "text": ["Шарли"] },
+        { "id": "story-name:milf", "text": ["Мэри-Лу"] },
+        { "id": "story-name:nun", "text": ["Ханна"] },
+        { "id": "story-name:mesu", "text": ["Марлоу"] },
+        { "id": "story-name:fashionista", "text": ["Райли"] },
+        { "id": "story-name:hyena", "text": ["Хелена"] },
+        { "id": "story-name:doe", "text": ["Нутмег"] },
+        { "id": "story-name:mommy", "text": ["Синнамон"] },
+        { "id": "story-name:deity", "text": ["Дейти"] },
+        { "id": "story-name:trap", "text": ["Торн"] },
+        { "id": "story-name:tink", "text": ["Тинк"] },
+        { "id": "story-gallery-caption", "text": ["Вспомнить сцены с персонажем «{arg1}»"] }
+      ]
+    }
+  ]
+}
