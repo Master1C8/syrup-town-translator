@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { full } from 'acorn-walk';
+import { inlineScripts, parseScript } from './source-syntax.mjs';
 
 const archiveManifestHash = '86838126b4885eb7442c42595702d3d0117ac71e9bbe27910db01ab0e541925c';
 const honeycombDataKeys = new Map([
@@ -21,6 +23,57 @@ const promptCategoryTables = new Set(['v2PartLadder', 'v2SuffixParts', 'v2SortOr
 const duelistTriggerArgs = new Map([['fireAll', 1], ['fireOn', 2], ['fireTraps', 2], ['on', 1], ['would', 2], ['after', 2]]);
 const duelistEventKeys = new Set(['t', 'kind', 'cause', 'converted', 'why']);
 const duelistEasing = /^(?:linear|ease(?:-in|-out|-in-out)?|cubic-bezier\([\d., -]+\))$/u;
+const classMethods = new Set(['add', 'remove', 'toggle', 'contains', 'replace']);
+const consoleMethods = new Set(['debug', 'error', 'group', 'groupCollapsed', 'info', 'log', 'trace', 'warn']);
+const domControlAttributes = new Set(['class', 'style', 'id', 'href', 'src', 'srcset', 'width', 'height', 'role', 'viewBox',
+  'fill', 'stroke', 'stroke-width', 'x', 'y', 'd', 'transform', 'type', 'tabindex', 'target', 'rel']);
+const member = node => node?.type === 'MemberExpression' ? node.property.name ?? node.property.value : undefined;
+
+export function javascriptControlSpans(path, source) {
+  const scripts = /\.html?$/i.test(path) ? inlineScripts(source) : [{ code: source, start: 0 }];
+  const controls = new Map();
+  for (const { code, start } of scripts) {
+    function keep(node, reason) {
+      if (!node) return;
+      if (node.type === 'Literal' && typeof node.value === 'string' || node.type === 'TemplateLiteral') {
+        controls.set(`${start + node.start + 1}:${start + node.end - 1}`, reason);
+      } else if (node.type === 'BinaryExpression' && node.operator === '+') {
+        keep(node.left, reason);
+        keep(node.right, reason);
+      } else if (node.type === 'ConditionalExpression') {
+        keep(node.consequent, reason);
+        keep(node.alternate, reason);
+      }
+    }
+    full(parseScript(code), node => {
+      if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
+        if (member(node.left) === 'className') keep(node.right, 'javascript-dom-class');
+        if (member(node.left.object) === 'style') keep(node.right, 'javascript-css-value');
+      }
+      if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return;
+      const { callee, arguments: args } = node;
+      const name = member(callee);
+      const receiver = member(callee.object);
+      if (callee.object.name === 'console' && consoleMethods.has(name)) {
+        for (const argument of args) keep(argument, 'javascript-console-diagnostic');
+      }
+      if (receiver === 'classList' && classMethods.has(name)) {
+        for (const argument of args) keep(argument, 'javascript-dom-class');
+      }
+      if (receiver === 'style' && (name === 'setProperty' || name === 'removeProperty' || name === 'getPropertyValue')) {
+        for (const argument of args) keep(argument, 'javascript-css-value');
+      }
+      if (name === 'setAttribute' || name === 'removeAttribute') {
+        keep(args[0], 'javascript-dom-attribute-key');
+        if (domControlAttributes.has(args[0]?.value)) keep(args[1], 'javascript-dom-attribute-value');
+      }
+      if (name === 'createElementNS' && callee.object.name === 'document') {
+        for (const argument of args.slice(0, 2)) keep(argument, 'javascript-dom-element-key');
+      }
+    });
+  }
+  return controls;
+}
 
 export function dataControlReason(row) {
   const { argument, called, field, functionName, key, layer, variable } = row.context;

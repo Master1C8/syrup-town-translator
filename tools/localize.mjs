@@ -8,7 +8,7 @@ import { buildEdits, buildPlayerFormEdits, classify, duelistSceneRendererEdits, 
 import { sceneGrammarMarkerPrefix, sceneMarkerPattern } from './scene-markers.mjs';
 import { sceneCodenames } from './scene-codenames.mjs';
 
-import { assetInventory, dataControlReason, textInventory } from './localization-inventory.mjs';
+import { assetInventory, dataControlReason, javascriptControlSpans, textInventory } from './localization-inventory.mjs';
 import { buildMedia, loadMediaBindings } from './media-overlay.mjs';
 import { cardNameBindings, cardNameRendererEdits, duelistCards, duelistCardView } from './duelist-card-names.mjs';
 import { duelistSceneSource, duelistTutorialBindings, duelistTutorialCast, duelistTutorialSource } from './duelist-tutorial-display.mjs';
@@ -345,6 +345,7 @@ for (const { path } of sourceFiles.values()) {
   const controls = new Set();
   duelistDisplaySites.set(path, { controls, labels: duelistMenuLiterals(path, readSource(path), controls) });
 }
+const javascriptControls = new Map();
 function dataOrDomControl(row) {
   if (row.path === honeycombTuning) {
     const control = tuningDisplay.controls.get(`${row.start}:${row.end}`);
@@ -355,7 +356,12 @@ function dataOrDomControl(row) {
     const tabControl = diagnosticTabs.preserved.find(({ start, end }) => start <= row.start && row.end <= end);
     if (tabControl) return tabControl.reason;
   }
-  return dataControlReason(row);
+  const control = dataControlReason(row);
+  if (control || !/\.(?:js|html?)$/i.test(row.path)) return control;
+  if (!javascriptControls.has(row.path)) {
+    javascriptControls.set(row.path, javascriptControlSpans(row.path, readSource(row.path)));
+  }
+  return javascriptControls.get(row.path).get(`${row.start}:${row.end}`);
 }
 const progressionDisplay = progressionDisplayBindings(readSource(progressionContent));
 const progressionMessages = new Map([progressionMessagesScreen, progressionRules, progressionReview, progressionReviewData].map(path =>

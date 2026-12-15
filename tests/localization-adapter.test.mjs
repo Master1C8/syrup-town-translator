@@ -8,7 +8,7 @@ import { duelistDom, duelistMenuLiterals, duelistPhoneHelp, duelistPhoneHelpEdit
   duelistTitle, duelistUiBindings } from '../tools/duelist-display.mjs';
 import { parseScript } from '../tools/source-syntax.mjs';
 import { cheatGuide, generatedHtmlSpans, legacyReleaseHtml } from '../tools/generated-html-display.mjs';
-import { dataControlReason } from '../tools/localization-inventory.mjs';
+import { dataControlReason, javascriptControlSpans } from '../tools/localization-inventory.mjs';
 import { modEditorLabels, modEditorTooltips } from '../tools/mod-editor-display.mjs';
 import { sceneCodenames } from '../tools/scene-codenames.mjs';
 
@@ -323,6 +323,28 @@ test('Duelist refusal labels cover a missing display entry and leave the returne
   const result = runInNewContext(replace(source, edits) + rules + view +
     '\n[hint(existing()), hint(missing()), alternate().reason, hint(dynamic({ reason: "modCode" }))]', { DL: {} });
   assert.deepEqual(Array.from(result), ['Дуэль окончена.', 'Нет незавершённого выбора.', 'noPending', 'modCode']);
+});
+
+test('JavaScript DOM and console controls preserve exact operands outside display captions', () => {
+  const source = `<script>
+    box.style.left = n + 'px';
+    box.classList.toggle('active', visible);
+    box.setAttribute('title', 'Player caption');
+    box.setAttribute('aria-label', 'Accessible label');
+    box.setAttribute('id', 'old-key');
+    const logo = document.createElementNS('svg-url', 'svg');
+    box.style.setProperty('--hint', value ? 'flex' : 'none');
+    console.warn('Filter size ' + count, showNotice('Player notice'));
+    alert('Dialog message');
+  </script>`;
+  const spans = javascriptControlSpans('index.html', source);
+  const values = new Map([...spans].map(([span, role]) => [source.slice(...span.split(':').map(Number)), role]));
+  assert.deepEqual([...values.entries()].sort(), Object.entries({
+    px: 'javascript-css-value', active: 'javascript-dom-class', title: 'javascript-dom-attribute-key',
+    'aria-label': 'javascript-dom-attribute-key', id: 'javascript-dom-attribute-key', 'old-key': 'javascript-dom-attribute-value',
+    'svg-url': 'javascript-dom-element-key', svg: 'javascript-dom-element-key', '--hint': 'javascript-css-value',
+    flex: 'javascript-css-value', none: 'javascript-css-value', 'Filter size ': 'javascript-console-diagnostic',
+  }).sort());
 });
 
 test('mod editor labels exclude saved values, keys, defaults and mixed display formulas', () => {
