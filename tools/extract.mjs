@@ -173,7 +173,11 @@ function sceneRows(start, end, isCalendar, context, comparisonText = source.slic
     const semicolon = text.indexOf(';', rest);
     if (command === '-' && isCalendar) block = text.slice(rest, right);
     else if (credits.has(block)) emit(startOfCommand, right, 'scene-credits');
-    else if (command === 't' || command === 'special') emit(rest, right, 'scene-narration');
+    else if (command === 't' || command === 'special') {
+      // Diggy splits these original headings to obtain the item name before rendering them.
+      if (file !== 'scripts/gameplay/diggy.js' || context.variable !== 'diggingJunkArray' ||
+          !/^(?:Small|Medium|Huge) treasure: /u.test(text.slice(rest, right))) emit(rest, right, 'scene-narration');
+    }
     else if (command === 'button') emit(rest, semicolon < 0 ? right : semicolon, 'scene-choice');
     else if (command === 'func' && semicolon >= 0) {
       const endOfLabel = text.indexOf(';', semicolon + 1);
@@ -327,7 +331,7 @@ function reviewedSceneData(ancestors, node, context) {
   if (parent?.type !== 'Property' || parent.value !== node || owner?.type !== 'ObjectExpression') return false;
   if (context.variable === 'diggySnackLines') return ancestors.at(-4)?.init === owner;
   const array = ancestors.at(-4);
-  return context.key === 'content' && ['digTreasureArray', 'diggyRescueArray'].includes(context.variable) &&
+  return context.key === 'content' && ['digTreasureArray', 'diggyRescueArray', 'diggingJunkArray'].includes(context.variable) &&
     array?.type === 'ArrayExpression' && ancestors.at(-5)?.init === array;
 }
 

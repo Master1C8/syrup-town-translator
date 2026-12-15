@@ -92,8 +92,8 @@ const file = name => readFileSync(join(inventoryRoot, name), 'utf8');
 const manifest = JSON.parse(file('manifest.json'));
 const sourceFiles = new Map(manifest.files.map(item => [item.path, item]));
 const pinned = new Map([
-  ['c037fd84f6d70ea856c031d7f8865a920f083f3231fe1a3ae33996c68ab058a7', 'desktop-v14'],
-  ['5cd0b01c037c323e2bd7112cfd5125d22b3010411388deb6c345e962257424b1', 'web-v14'],
+  ['a370c5bf0c86cff1950a481731ed17fffff40b916b8421dd77ca832ba9b3e004', 'desktop-v14'],
+  ['3e4b19b31f5d34a08545c9a611cf4f9c73577b10421b65ba04a9fe1f3b995cda', 'web-v14'],
 ]);
 const manifestHash = sha256(file('manifest.json'));
 const edition = pinned.get(manifestHash);
@@ -700,8 +700,14 @@ for (const { parent, row } of speakerLabels.dialogueRows) {
 for (const row of [...playerRows, ...uncertainRows]) {
   const spans = row.path === honeycombEffects ? honeycombSpans : honeycombTextSpans.get(row.path) ?? duelistRuleSpans.get(row.path);
   const span = `${row.start}:${row.end}`;
-  const character = characterDisplay.get(row.path)?.entries.find(({ binding }) =>
+  const characterSource = characterDisplay.get(row.path);
+  const character = characterSource?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
+  // A raw HTML fallback row can cross the title, body and commands of the same reviewed logbook record.
+  const logbook = row.reason === 'html-text' && row.context.variable === 'logbookArray' &&
+    characterSource?.logbookSegments.some(({ start, end }) => start <= row.start && row.end <= end)
+    ? characterSource.entries.filter(({ row: owner, binding }) => owner.context.scope === 'logbook' &&
+      binding.staticSpans.some(({ start, end }) => start < row.end && row.start < end)).map(({ row }) => row.id) : [];
   const scrapbookUi = scrapbookMenuSpans.get(`${row.path}:${span}`);
   const browserDialog = browserDialogs.get(row.path)?.entries.find(({ binding }) =>
     binding.staticSpans.some(({ start, end }) => start <= row.start && row.end <= end));
@@ -730,6 +736,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     freeDuelDeckSpans.get(`${row.path}:${span}`) ?? progressionMessage?.row.id ??
     (row.path === duelistSubmittedDecks ? submittedCards.displaySpans.get(span) : undefined);
   if (id) textBindings.set(row.id, id);
+  else if (logbook.length) textBindings.set(row.id, logbook);
 }
 const reservedHtmlSpans = new Map();
 for (const { row, binding } of supported.values()) {
@@ -893,6 +900,7 @@ const gatheringEdits = [];
 const dynamicMarkers = new Map();
 const dynamicEdits = new Map();
 const diggyMessages = [];
+let localizedJunkNames = false;
 const phoneHelpByDesktopId = new Map(phoneHelp.entries.map(entry => [`duelist-ui:${entry.row.context.key}`, entry]));
 const phoneHelpOverrides = new Map();
 let localizedDeckDeletion = false;
@@ -1154,7 +1162,10 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
   if (binding.mode === 'inventory-display') {
     validateTextParts(row, binding, translated);
     const replacement = inventoryReplacement(row, binding, translated);
-    if (replacement) inventoryLabels.push(replacement);
+    if (replacement) {
+      inventoryLabels.push(replacement);
+      if (row.context.table === 'diggingJunkArray' && row.context.field === 'name') localizedJunkNames = true;
+    }
     continue;
   }
   if (binding.mode === 'character-display') {
@@ -1266,7 +1277,8 @@ if (localizedModNotices.length) addRendererEdits(modDialogSource,
   modNoticeEdits(readSource(modDialogSource), localizedModNotices, locale));
 if (gatheringEdits.length) addRendererEdits(gatheringSource, gatheringEdits);
 for (const [path, edits] of dynamicEdits) addRendererEdits(path, edits);
-const diggyReward = diggyMessages.length ? diggyRewardEdits(readSource(diggySource), diggyMessages, locale) : null;
+const diggyReward = diggyMessages.length || localizedJunkNames ?
+  diggyRewardEdits(readSource(diggySource), diggyMessages, locale, localizedJunkNames) : null;
 if (diggyReward) addRendererEdits(diggySource, diggyReward.edits);
 if (markers.size || gatheringMarkers.size || dynamicMarkers.size || diggyReward?.scene) {
   addRendererEdits(sceneRenderer, rendererEdits(readSource(sceneRenderer), markers, gatheringMarkers,

@@ -115,7 +115,7 @@ export function inventoryBindings(path, source, fields, categorySpans = new Set(
         const contentNode = get(entry, 'content');
         const content = staticText(contentNode);
         if (!get(entry, 'desc') || content?.spans.length !== 1) continue;
-        const value = content.value.split('treasure: ')[1]?.split('player')[0].trim();
+        const value = content.value.split('treasure: ')[1]?.split('\n')[0].trim();
         const span = content.spans[0];
         const raw = source.slice(span.start, span.end);
         const offset = raw.indexOf('treasure: ') + 'treasure: '.length;
@@ -233,7 +233,7 @@ export function inventoryRendererEdits(readSource, translations) {
     '\t});\n\t', 1, '');
   const row = 'cards.forEach(card => {';
   const jiggy = 'function diggyJiggyCard(card) {';
-  const showItem = '\n\t\t\tcard = { ...card, name: vnrInventoryText("item", card.index, "name", card.name, true) };';
+  const showItem = '\n\t\t\tcard = { ...card, name: vnrInventoryText("item", card.items[0], "name", card.name, true) };';
   wrap(digging, row, row, '', 1, showItem);
   wrap(digging, jiggy, jiggy, '', 1,
     '\n\tcard = { ...card, name: vnrInventoryText("item", card.index, "name", card.name, true) };');

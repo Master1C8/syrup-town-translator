@@ -7,6 +7,7 @@ const retireLines = [
   ['cleared', 'player sparkle ', "I've dug up everything, my nose for treasure is sure of it! Time to see what I found!"],
 ];
 const plurals = ['zero', 'one', 'two', 'few', 'many', 'other'];
+const junkSizes = ['Small', 'Medium', 'Huge'];
 const formats = [
   { key: 'rescueStamina', stock: 'writeHTML(`special +${gain} stamina!`)', command: 'special',
     values: '{count: gain}', other: '+{count} stamina!' },
@@ -82,6 +83,20 @@ export function diggyRewardBindings(source) {
       role: 'preserve-exactly', reason: 'diggy-retire-scene-command' });
     scenes.push({ start: commandStart, end, bindingId: id });
   }
+  const junkStart = spanOf(source, 'var diggingJunkArray = [').end;
+  const junkEnd = spanOf(source, 'var diggySnackLines = {').start;
+  for (const size of junkSizes) {
+    const prefix = size + ' treasure: ';
+    const start = source.indexOf('t ' + prefix, junkStart) + 2;
+    if (start < junkStart || start >= junkEnd) throw new Error('Missing Diggy treasure heading: ' + size);
+    const end = start + prefix.length;
+    const key = 'junk' + size;
+    const text = prefix + '{item}';
+    const line = source.slice(0, start).split('\n').length;
+    entries.push({ row: { id: 'diggy-reward:' + key + ':other', path: diggySource, start, end, line,
+      reason: 'diggy-reward-message', context: { key, plural: 'other' } },
+    binding: { mode: 'diggy-reward-message', pieces: [{ text }], placeholders: messageSlots(text) } });
+  }
   return { entries, preserved, aliases, scenes };
 }
 
@@ -93,15 +108,19 @@ export function diggyRewardReplacement(row, binding, text) {
   return [`${key}:${plural}`, text.trim()];
 }
 
-export function diggyRewardEdits(source, replacements, locale) {
+export function diggyRewardEdits(source, replacements, locale, showJunkNames = false) {
   const active = new Set(replacements.map(([id]) => id.split(':')[0]));
   const selected = formats.filter(({ key, alternateKey }) => active.has(key) || active.has(alternateKey));
-  const scene = selected.some(({ command }) => command);
+  const junk = showJunkNames || junkSizes.some(size => active.has('junk' + size));
+  const scene = junk || selected.some(({ command }) => command);
   const at = spanOf(source, 'var diggyState = null;').start;
   const dictionary = JSON.stringify(replacements).replaceAll('<', '\\u003c');
   const edits = [{ start: at, end: at, value: `const vnrDiggyRewards = new Map(${dictionary});
 const vnrDiggyPlural = new Intl.PluralRules(${JSON.stringify(locale)});
 const vnrDiggyNumber = new Intl.NumberFormat(${JSON.stringify(locale)}, {maximumFractionDigits: 20});
+function vnrDiggyEscape(text) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 function vnrDiggyReward(key, count, values, fallback, render = text => text) {
   const category = count === null ? 'other' : vnrDiggyPlural.select(count);
   const pattern = vnrDiggyRewards.get(key + ':' + category) ?? vnrDiggyRewards.get(key + ':other');
@@ -111,17 +130,20 @@ function vnrDiggyReward(key, count, values, fallback, render = text => text) {
     const value = args[slot];
     return typeof value === 'number' ? vnrDiggyNumber.format(value) : String(value);
   });
-  return render(text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'));
+  return render(vnrDiggyEscape(text));
 }
 ${scene ? `var vnrDiggySceneText;
-function vnrDiggyScene(command, text) {
+function vnrDiggyMarkedScene(content, text) {
   const previous = vnrDiggySceneText;
   vnrDiggySceneText = text;
   try {
-    return writeHTML(command + ' __VND__');
+    return writeHTML(content);
   } finally {
     vnrDiggySceneText = previous;
   }
+}
+function vnrDiggyScene(command, text) {
+  return vnrDiggyMarkedScene(command + ' __VND__', text);
 }
 ` : ''}${active.has('wardrobeSingle') ? `function vnrDiggyWardrobeName(card) {
   if (typeof vnrInventoryText !== 'function') return card.name;
@@ -138,5 +160,24 @@ function vnrDiggyScene(command, text) {
     edits.push({ start, end: start, value: `vnrDiggyReward(${key}, ${format.plural ?? 'null'}, ${format.values ?? '{}'}, () => (` },
       { start: end, end, value: `)${render ? `, ${render}` : ''})` });
   }
+  if (junk) {
+    const { start, end } = spanOf(source, 'writeHTML(junk.content)');
+    edits.push({ start, end: start, value: 'vnrDiggyJunkScene(junk, () => ' }, { start: end, end, value: ')' });
+    edits.push({ start: at, end: at, value: vnrDiggyJunkScene.toString() + '\n' });
+  }
   return { edits, scene };
+}
+
+function vnrDiggyJunkScene(junk, fallback) {
+  const heading = /^([ \t]*)t (Small|Medium|Huge) treasure:[ \t]+([^\r\n]+)$/m.exec(junk.content);
+  if (!heading) return fallback();
+  const [original, indent, size, title] = heading;
+  const name = title.trim();
+  const index = junk.index.replace('ruins-', '').replace('wilderness-', '');
+  const item = typeof vnrInventoryText === 'function' ? vnrInventoryText('item', index, 'name', name) : name;
+  const caption = vnrDiggyReward('junk' + size, null, { item },
+    () => item === name ? undefined : vnrDiggyEscape(size + ' treasure: ' + item));
+  if (caption === undefined) return fallback();
+  const marked = junk.content.slice(0, heading.index) + indent + 't __VND__' + junk.content.slice(heading.index + original.length);
+  return vnrDiggyMarkedScene(marked, caption);
 }

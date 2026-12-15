@@ -41,9 +41,10 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
   for (const row of [...playerRows, ...uncertainRows, ...protectedRows]) {
     if (ids.has(row.id)) throw new Error(`Duplicate source inventory ID: ${row.id}`);
     ids.add(row.id);
-    const bindingId = supported.has(row.id) ? row.id : textBindings.get(row.id);
-    const status = bindingId ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
-    if (bindingId) {
+    const target = supported.has(row.id) ? row.id : textBindings.get(row.id);
+    const bindingIds = Array.isArray(target) ? target : target ? [target] : [];
+    const status = bindingIds.length ? 'patchable' : row.role === 'preserve-exactly' ? 'protected' : 'needs-review';
+    for (const bindingId of bindingIds) {
       if (recordedBindings.has(bindingId) &&
           !['honeycomb-effect-display', 'honeycomb-description-variant', 'honeycomb-description-list', 'honeycomb-keyword-heading',
             'honeycomb-authored-display', 'honeycomb-card-name', 'honeycomb-preview', 'honeycomb-progression-display',
@@ -58,7 +59,8 @@ export function textInventory(playerRows, uncertainRows, protectedRows, supporte
       recordedBindings.add(bindingId);
     }
     counts[status] = (counts[status] ?? 0) + 1;
-    entries.push({ id: row.id, path: row.path, start: row.start, end: row.end, reason: row.reason, status, bindingId });
+    entries.push({ id: row.id, path: row.path, start: row.start, end: row.end, reason: row.reason, status,
+      ...(bindingIds.length > 1 ? { bindingIds } : { bindingId: bindingIds[0] }) });
   }
   for (const [id, { row }] of supported) {
     if (recordedBindings.has(id)) continue;

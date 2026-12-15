@@ -537,8 +537,8 @@ The adapter currently handles native HTML text and approved display attributes, 
 
 | Input | Patchable catalog entries | Extracted display occurrences outside the adapter | Unresolved extraction rows |
 | --- | ---: | ---: | ---: |
-| Desktop v14 archive source snapshot | 25,358 | 1,283 | 36,658 |
-| Web v14 source snapshot | 25,370 | 1,285 | 36,621 |
+| Desktop v14 archive source snapshot | 25,411 | 1,190 | 36,611 |
+| Web v14 source snapshot | 25,423 | 1,192 | 36,574 |
 
 Both inventories record 5,122 protected occurrences for the reviewed writer handlers, Duelist DOM arguments and controller filters, and Honeycomb identifiers. `writeFunction` uses its first argument as the click handler and displays its second through `replaceCodenames`. The `DL.ui.el` receiver and its aliases put the first two arguments into `createElement` and `className`, with the fourth going to `textContent`. In Honeycomb, the original effect operands drive target and status resolution, card and enemy lookup, tag predicates, layout, and saved-card migration. Labels shown for those values use their renderer bindings.
 
@@ -563,6 +563,8 @@ The Diggy panel adds nine editable labels and accessibility descriptions. Three 
 The town day display reads a localized date format and labels for Morning, Evening and Night. Save and Load expose the Load and Delete actions and format the stored scene counts at display time. The Diggy crystal timer accepts a complete message with its original seconds value. Unit fixtures checked unchanged progression keys, unchanged stored save data, and fallback for custom time labels and save metadata. Both editions kept every existing catalog entry and protected source row.
 
 The next source pass verified 330 previously unresolved markup fragments per edition as tag and attribute syntax. It also traced 89 authored strings bound to scene interpreters and recovered 938 dialogue and narration entries across the mayor, carpenter, shopkeeper and Diggy sources. The original game file fingerprints and all existing editable entries match. The `Back to digging` alias has one additional confirmed occurrence. Static marker reinsertion checked every new scene entry against the protected spans and parsed all four emitted scripts on both editions.
+
+The Logbook extractor links 62 mixed fragments to existing title and body entries. Forty-six link to both fields. Diggy's 47 junk templates add 50 dialogue entries and three size captions. The captions use the same localized names as the haul summary and preserve the original `treasure:` keys. Static reinsertion parsed both affected scripts in each edition and verified the 47 original headings and their surrounding protected data.
 
 An initial desktop static probe exercised native HTML, generated HTML text and attributes, JavaScript text assignment, a scene with original markup, a choice label, and calendar narration. The synthetic strings included Latin with combining marks, Cyrillic, Greek, Arabic, Hebrew, Devanagari, Thai, Han, Kana and Hangul. The probe verified text reinsertion and HTML/JavaScript escaping. A later probe on both editions preserved Day 7's three starter keys, reordered three combat-log format placeholders, rejected a missing placeholder before creating output, and verified byte-identical overlay reconstruction and zero changes for no-op packs. The renderer audit documents macOS font fallback, the measured card text boxes, and in-game samples of Arabic bidi, Devanagari shaping and Chinese wrapping. [Renderer audit](docs/renderer-feasibility.md)
 
