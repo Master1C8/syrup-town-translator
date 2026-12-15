@@ -68,6 +68,7 @@ import { diagnosticBindings, diagnosticMessageEdits, diagnosticRendererEdits, di
 import { roobyBindings, roobyEdits, roobySource } from './rooby-display.mjs';
 import { eggDialogueBindings, eggDialogueSource } from './egg-dialogue.mjs';
 import { titleHeadingBinding, titleHeadingEdits, titleSource } from './title-heading.mjs';
+import { storyNameBindings, storyNameEdits } from './story-names.mjs';
 
 const [action, gameRoot, exportRoot, packPath, outputPath, ...extra] = process.argv.slice(2);
 const commands = ['catalog', 'inventory', 'build', 'verify'];
@@ -282,7 +283,8 @@ const diagnostic = diagnosticBindings(readSource(diagnosticSource));
 const rooby = roobyBindings(readSource(roobySource));
 const eggDialogue = eggDialogueBindings(readSource(eggDialogueSource));
 const titleHeading = titleHeadingBinding(readSource(titleSource));
-protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved, ...titleHeading.preserved);
+const storyNames = storyNameBindings(readSource, characterDisplay.keys());
+protectedRows.push(...diagnostic.preserved, ...rooby.preserved, ...eggDialogue.preserved, ...titleHeading.preserved, ...storyNames.preserved);
 const cheatGuideSyntax = [];
 const cheatGuideSpans = generatedHtmlSpans(cheatGuide, readSource(cheatGuide), cheatGuideSyntax);
 const legacyRelease = legacyReleaseHtml(readSource(cheatGuide), cheatGuideSpans, cheatControls);
@@ -441,6 +443,7 @@ for (const entry of diagnostic.entries) supported.set(entry.row.id, entry);
 for (const entry of rooby.entries) supported.set(entry.row.id, entry);
 for (const entry of eggDialogue.entries) supported.set(entry.row.id, entry);
 for (const entry of editorTooltips.entries) supported.set(entry.row.id, entry);
+for (const entry of storyNames.entries) supported.set(entry.row.id, entry);
 supported.set(titleHeading.row.id, titleHeading);
 const editorLabels = modEditorLabels(readSource(modDialogSource));
 for (const row of uncertainRows) {
@@ -775,6 +778,7 @@ for (const row of [...playerRows, ...uncertainRows]) {
     (row.path === diagnosticSource ? diagnostic.aliases.get(span) : undefined) ??
     (row.path === roobySource ? rooby.aliases.get(span) : undefined) ??
     (row.path === titleSource && titleHeading.aliases.has(span) ? titleHeading.row.id : undefined) ??
+    storyNames.aliases.get(`${row.path}:${span}`) ??
     eggLine?.row.id ?? editorTooltip?.row.id ??
     (row.path === gatheringSource ? gatheringSpans.get(span) : undefined) ?? dynamicSceneId(row) ??
     (row.path === duelistAnimations ? animationSpans.get(span) : undefined) ??
@@ -987,6 +991,7 @@ let duelistOwnTurn;
 const duelistReminders = [];
 const inventoryLabels = [];
 const characterLabels = [];
+const storyNameLabels = [];
 const navigationLabels = [];
 const grottoLabels = [];
 let localizeGrottoRooms = false;
@@ -1237,6 +1242,12 @@ for (const [id, { row, binding }] of [...supported, ...honeycombVariants.parents
     if (replacement) characterLabels.push(replacement);
     continue;
   }
+  if (binding.mode === 'story-name') {
+    validateTextParts(row, binding, translated);
+    const replacement = characterDisplayReplacement(row, binding, translated);
+    if (replacement) storyNameLabels.push(replacement);
+    continue;
+  }
   if (binding.mode === 'town-navigation') {
     validateTextParts(row, binding, translated);
     const replacement = townNavigationReplacement(row, binding, translated);
@@ -1479,6 +1490,9 @@ if (inventoryLabels.length) {
 }
 if (characterLabels.length) {
   for (const [path, edits] of characterRendererEdits(readSource, characterLabels)) addRendererEdits(path, edits);
+}
+if (storyNameLabels.length) {
+  for (const [path, edits] of storyNameEdits(readSource, storyNameLabels)) addRendererEdits(path, edits);
 }
 if (navigationLabels.length) {
   for (const [path, edits] of townNavigationEdits(readSource, navigationLabels)) addRendererEdits(path, edits);
