@@ -28,10 +28,8 @@ from local_service import (  # noqa: E402
 GAME = json.loads((ROOT / "game.json").read_text(encoding="utf-8"))
 VERSION = "0.2.0"
 BUNDLE_PATH = "/__syrup_translator.js"
-WEB_ORIGIN = "https://noodlejacuzzi.neocities.org/syrup-town/"
 ENTRIES = {"index.html", "mobile.html"}
-MEDIA_ROOTS = {"images-webp", "images-png", "images-mp4", "sound"}
-MEDIA_SUFFIXES = {".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".gif", ".mp4", ".webm", ".ogg", ".wav", ".mp3", ".otf", ".ttf", ".woff", ".woff2"}
+CONTENT_ROOTS = {"scripts", "images-webp", "images-png", "images-mp4", "sound"}
 GAME_CODE_SUFFIXES = {".js", ".mjs", ".json"}
 CHARACTER_PROMPT = """
 Use the terminology and the character facts in the glossary when they match the current sense.
@@ -77,13 +75,13 @@ class GameEntry(HTMLParser):
         if self.in_title:
             self.title.append(data)
 
-    def with_translator(self, prefix):
+    def with_translator(self):
         if self.head_end is None:
             return self.html.encode("utf-8")
         attachment = f'<script defer src="{BUNDLE_PATH}"></script>\n'
         edits = [(self.head_end, self.head_end, attachment)]
         for source, attrs, start, end in self.scripts:
-            if local_script_path(source, prefix) is None:
+            if local_script_path(source) is None:
                 continue
             # Use a fresh URL across translator upgrades, including profiles with
             # responses cached before the launcher sent no-store for game code.
@@ -102,20 +100,18 @@ class GameEntry(HTMLParser):
         return html.encode("utf-8")
 
 
-def local_script_path(source, prefix):
+def local_script_path(source):
     url = urlsplit(source)
     if url.scheme or url.netloc:
         return None
     path = unquote(url.path)
-    if path.startswith("/") and not path.startswith(prefix):
-        return None
-    relative = PurePosixPath(path.removeprefix(prefix))
+    relative = PurePosixPath(path.removeprefix("/"))
     if relative.parts[:1] != ("scripts",) or ".." in relative.parts or "\\" in path or "\0" in path:
         return None
     return relative
 
 
-def validate_game_folder(game_root, edition):
+def validate_game_folder(game_root):
     index = game_root / "index.html"
     if not index.is_file():
         raise ValueError("Select the extracted Syrup Town folder containing index.html")
@@ -125,9 +121,8 @@ def validate_game_folder(game_root, edition):
     if page.head_end is None:
         raise ValueError("The Syrup Town page needs a closing head tag for the translator")
 
-    prefix = "/syrup-town/" if edition == "web" else "/"
     for source, _, _, _ in page.scripts:
-        relative = local_script_path(source, prefix)
+        relative = local_script_path(source)
         if relative is None:
             continue
         local = (game_root / relative).resolve()
@@ -136,7 +131,7 @@ def validate_game_folder(game_root, edition):
     else:
         raise ValueError("The game entry page must reference a local script in its scripts folder")
 
-    if edition == "desktop" and not any((game_root / name).is_dir() for name in ("images-webp", "images-png")):
+    if not any((game_root / name).is_dir() for name in ("images-webp", "images-png")):
         raise ValueError("Select the full desktop game folder with its original images-webp or images-png folder")
 
 
@@ -272,14 +267,8 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
                 return None
             return self.send_blob(self.server.bundle, "text/javascript; charset=utf-8")
 
-        prefix = self.server.prefix
-        if path == prefix.rstrip("/"):
-            self.send_response(302)
-            self.send_header("Location", prefix)
-            self.end_headers()
-            return None
-        parts = PurePosixPath(path.removeprefix(prefix)).parts
-        if not path.startswith(prefix) or any(part in {"/", ".."} or "\\" in part or "\0" in part for part in parts):
+        parts = PurePosixPath(path.removeprefix("/")).parts
+        if not path.startswith("/") or any(part in {"/", ".."} or "\\" in part or "\0" in part for part in parts):
             self.send_error(404)
             return None
         relative = PurePosixPath(*parts) if parts else PurePosixPath("index.html")
@@ -288,27 +277,21 @@ class GameHandler(LocalServiceRequestHandler, SimpleHTTPRequestHandler):
             self.send_error(404)
             return None
         if relative.as_posix() in ENTRIES and local.is_file():
-            html = GameEntry(local.read_bytes()).with_translator(prefix)
+            html = GameEntry(local.read_bytes()).with_translator()
             return self.send_blob(html, "text/html; charset=utf-8")
-        if relative.parts[0] == "scripts" or relative.parts[0] in MEDIA_ROOTS:
-            if local.is_file():
-                if relative.parts[0] == "scripts" and relative.suffix.lower() in GAME_CODE_SUFFIXES:
-                    self.game_code_response = True
-                    del self.headers["If-Modified-Since"]
-                self.path = "/" + quote(relative.as_posix())
-                return super().send_head()
-            if self.server.web and relative.suffix.lower() in MEDIA_SUFFIXES:
-                self.send_response(302)
-                self.send_header("Location", WEB_ORIGIN + quote(relative.as_posix()))
-                self.end_headers()
-                return None
+        if relative.parts[0] in CONTENT_ROOTS and local.is_file():
+            if relative.parts[0] == "scripts" and relative.suffix.lower() in GAME_CODE_SUFFIXES:
+                self.game_code_response = True
+                del self.headers["If-Modified-Since"]
+            self.path = "/" + quote(relative.as_posix())
+            return super().send_head()
         self.send_error(404)
         return None
 
 
-def make_server(game_root, edition, port, data_dir, *, bridge_class=SyrupBridge):
+def make_server(game_root, port, data_dir, *, bridge_class=SyrupBridge):
     game_root = game_root.resolve()
-    validate_game_folder(game_root, edition)
+    validate_game_folder(game_root)
 
     token = secrets.token_hex(32)
     bridge = bridge_class(data_dir, credential_id=GAME["id"])
@@ -316,8 +299,6 @@ def make_server(game_root, edition, port, data_dir, *, bridge_class=SyrupBridge)
     server = LocalServiceHTTPServer(("127.0.0.1", port), handler, bridge, token)
     try:
         server.game_root = game_root
-        server.web = edition == "web"
-        server.prefix = "/syrup-town/" if server.web else "/"
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.bundle = build_bundle(server.origin, token)
     except BaseException:
@@ -328,18 +309,14 @@ def make_server(game_root, edition, port, data_dir, *, bridge_class=SyrupBridge)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("edition", choices=("desktop", "web"))
-    parser.add_argument("game_root", nargs="?", type=Path)
-    parser.add_argument("--port", type=int)
+    parser.add_argument("edition", choices=("desktop",))
+    parser.add_argument("game_root", type=Path)
+    parser.add_argument("--port", type=int, default=37140)
     args = parser.parse_args()
-    game_root = args.game_root or ROOT.parent / "inputs/web-v14"
-    if args.edition == "desktop" and args.game_root is None:
-        parser.error("Provide the folder containing the full desktop game's index.html")
-    port = args.port if args.port is not None else {"desktop": 37140, "web": 37141}[args.edition]
     data_dir = Path.home() / ".local" / "state" / "syrup-town-translator"
     try:
-        with make_server(game_root, args.edition, port, data_dir) as server:
-            print(server.origin + server.prefix, flush=True)
+        with make_server(args.game_root, args.port, data_dir) as server:
+            print(server.origin + "/", flush=True)
             server.serve_forever(poll_interval=0.25)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

@@ -92,9 +92,9 @@ class DesktopLauncher:
                     self.open_game()
                     return
                 # Check the new selection before disconnecting the running game.
-                validate_game_folder(folder, "desktop")
+                validate_game_folder(folder)
                 self.stop()
-            server = make_server(folder, "desktop", PORT, self.data_dir / "translator")
+            server = make_server(folder, PORT, self.data_dir / "translator")
             if str(folder) != read_folder(self.settings):
                 remember_folder(self.settings, folder)
         except (ValueError, OSError) as error:
@@ -117,7 +117,7 @@ class DesktopLauncher:
         if self.server is None:
             self.choose_folder()
             return
-        address = self.server.origin + self.server.prefix
+        address = self.server.origin + "/"
         try:
             opened = webbrowser.open(address)
         except (webbrowser.Error, OSError):

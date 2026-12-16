@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -19,6 +20,8 @@ class LoopbackTest(unittest.TestCase):
         cls.addClassCleanup(cls.work.cleanup)
         root = Path(cls.work.name) / "game"
         (root / "scripts").mkdir(parents=True)
+        (root / "images-webp").mkdir()
+        (root / "images-webp/test.webp").write_bytes(b"original media bytes")
         cls.original = (
             b'<html><head><title>Syrup Town</title><script src="scripts/index.js"></script>'
             b'</head><body>Text</body></html>'
@@ -27,7 +30,7 @@ class LoopbackTest(unittest.TestCase):
         cls.root = root
         cls.entry.write_bytes(cls.original)
         (root / "scripts/index.js").write_bytes(b"var version = 14;")
-        cls.server = make_server(root, "web", 0, Path(cls.work.name) / "state")
+        cls.server = make_server(root, 0, Path(cls.work.name) / "state")
         cls.addClassCleanup(cls.server.server_close)
         Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.addClassCleanup(cls.server.shutdown)
@@ -39,18 +42,36 @@ class LoopbackTest(unittest.TestCase):
             return response.read()
 
     def test_injection_and_original_bytes(self):
-        html = self.request("/syrup-town/")
+        html = self.request("/")
         self.assertIn(BUNDLE_PATH.encode(), html)
         self.assertIn(f'scripts/index.js?vnrevival={VERSION}'.encode(), html)
         self.assertEqual(self.entry.read_bytes(), self.original)
-        self.assertEqual(self.request("/syrup-town/scripts/index.js?v=14"), b"var version = 14;")
+        self.assertEqual(self.request("/scripts/index.js?v=14"), b"var version = 14;")
         self.assertIn(b"VNRevivalGameAdapter", self.request(BUNDLE_PATH))
         self.assertNotIn(b'"supportedVersions"', self.request(BUNDLE_PATH))
+
+    def test_original_media_and_absent_web_routes(self):
+        self.assertEqual(self.request("/images-webp/test.webp"), b"original media bytes")
+        for path in ("/syrup-town/", "/images-webp/missing.webp"):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as failure:
+                self.request(path)
+            with failure.exception as response:
+                self.assertEqual(response.code, 404)
+                self.assertIsNone(response.headers.get("Location"))
+
+    def test_cli_rejects_web_mode_with_a_valid_game_folder(self):
+        launcher = Path(__file__).resolve().parents[1] / "launch.py"
+        result = subprocess.run(
+            [sys.executable, "-B", str(launcher), "web", str(self.root), "--port", "0"],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice: 'web'", result.stderr)
 
     def test_replaced_script_is_served_at_the_same_url(self):
         path = self.root / "scripts/updated.js"
         path.write_bytes(b"var version = 14;")
-        url = self.server.origin + "/syrup-town/scripts/updated.js"
+        url = self.server.origin + "/scripts/updated.js"
         with urlopen(url, timeout=3) as response:
             self.assertEqual(response.read(), b"var version = 14;")
             modified = response.headers["Last-Modified"]
@@ -101,7 +122,7 @@ class UpdatedGameFolderTest(unittest.TestCase):
                 '<HTML><HEAD><TITLE>Syrup Town v15</TITLE>'
                 '<script type="module" src="./scripts/next.mjs?build=next"></script></HEAD></HTML>'
             )
-            with make_server(game, "desktop", 0, game / "state") as server:
+            with make_server(game, 0, game / "state") as server:
                 worker = Thread(target=server.serve_forever, daemon=True)
                 worker.start()
                 try:
@@ -114,4 +135,4 @@ class UpdatedGameFolderTest(unittest.TestCase):
 
             (game / "scripts/next.mjs").unlink()
             with self.assertRaisesRegex(ValueError, "local script"):
-                validate_game_folder(game, "desktop")
+                validate_game_folder(game)

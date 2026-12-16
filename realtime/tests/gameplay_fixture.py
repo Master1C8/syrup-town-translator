@@ -47,11 +47,11 @@ class FixtureBridge(SyrupBridge):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("edition", choices=("desktop", "web"))
+    parser.add_argument("edition", choices=("desktop",))
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="syrup-realtime-test-") as data_dir:
-        with make_server(args.root, args.edition, 0, Path(data_dir), bridge_class=FixtureBridge) as server:
+        with make_server(args.root, 0, Path(data_dir), bridge_class=FixtureBridge) as server:
             settings = json.dumps({
                 "language": "en", "provider": "openai-compatible", "openAICompatiblePreset": "custom",
                 "openAICompatibleBaseURL": server.origin + "/fixture", "openAICompatibleModel": MODEL,
@@ -60,7 +60,7 @@ def main():
                 "if (!localStorage.getItem('vnrevival.syrup-town.settings.v2')) "
                 f"localStorage.setItem('vnrevival.syrup-town.settings.v2', {json.dumps(settings)});\n"
             ).encode() + server.bundle
-            print(server.origin + server.prefix, flush=True)
+            print(server.origin + "/", flush=True)
             server.serve_forever(poll_interval=0.25)
 
 
