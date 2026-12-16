@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import struct
@@ -71,18 +72,25 @@ def make_macos_package(frozen, output):
         payload = folder / "payload"
         payload.mkdir()
         run("ditto", app, payload / app.name)
+        components = folder / "Components.plist"
+        components.write_bytes(plistlib.dumps([{
+            "RootRelativeBundlePath": app.name,
+            "BundleIsRelocatable": False,
+        }]))
         component = folder / "launcher.pkg"
-        run("pkgbuild", "--root", payload, "--identifier", IDENTIFIER, "--version", VERSION,
+        run("pkgbuild", "--root", payload, "--component-plist", components,
+            "--identifier", IDENTIFIER, "--version", VERSION,
             "--install-location", "/Applications", "--scripts", ROOT / "macos-scripts", component)
         distribution = folder / "Distribution.xml"
         distribution.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
     <title>{APP}</title>
-    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
     <options customize="never" require-scripts="false" hostArchitectures="{platform.machine()}"/>
     <choices-outline><line choice="launcher"/></choices-outline>
     <choice id="launcher" title="{APP}" visible="false"><pkg-ref id="{IDENTIFIER}"/></choice>
     <pkg-ref id="{IDENTIFIER}" version="{VERSION}">launcher.pkg</pkg-ref>
+    <pkg-ref id="{IDENTIFIER}"><must-close><app id="{IDENTIFIER}"/></must-close></pkg-ref>
 </installer-gui-script>
 ''', encoding="utf-8")
         run("productbuild", "--distribution", distribution, "--package-path", folder, artifact)

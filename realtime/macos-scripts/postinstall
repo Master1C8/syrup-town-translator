@@ -1,11 +1,13 @@
 #!/bin/sh
 
-# The package installs in the current user's home. Launch only in that user's GUI session.
-uid=$(/usr/bin/id -u) || exit 0
-console_uid=$(/usr/bin/stat -f %u /dev/console) || exit 0
-[ "$uid" != 0 ] && [ "$uid" = "$console_uid" ] || exit 0
 [ -z "${COMMAND_LINE_INSTALL:-}" ] || exit 0
 
-app="${2%/}/Syrup Town Translator.app"
+app="/Applications/Syrup Town Translator.app"
+[ "${2%/}" = "/Applications" ] && [ "$3" = "/" ] || exit 0
 [ -d "$app" ] || exit 0
-/bin/launchctl asuser "$uid" /usr/bin/open "$app" || :
+
+# LaunchServices needs the console user's GUI session and unprivileged credentials.
+console_uid=$(/usr/bin/stat -f %u /dev/console) || exit 0
+[ "$console_uid" -gt 0 ] || exit 0
+/bin/launchctl print "gui/$console_uid" >/dev/null 2>&1 || exit 0
+/bin/launchctl asuser "$console_uid" /usr/bin/sudo -n -H -u "#$console_uid" -- /usr/bin/open "$app" || :
