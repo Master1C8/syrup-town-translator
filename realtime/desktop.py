@@ -16,7 +16,7 @@ from launch import make_server, validate_game_folder
 
 PORT = 37142
 APP_NAME = "Syrup Town Translator"
-KEEP_OPEN = "Keep this window open while playing."
+KEEP_OPEN = "Keep the launcher running while playing."
 
 
 def user_data_dir():
@@ -125,6 +125,7 @@ class DesktopLauncher:
         if opened:
             self.address_entry.grid_remove()
             self.message.set(KEEP_OPEN)
+            self.window.iconify()
         else:
             self.address.set(address)
             self.address_entry.grid()
