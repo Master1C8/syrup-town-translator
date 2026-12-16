@@ -1,0 +1,11 @@
+#!/bin/sh
+
+# The package installs in the current user's home. Launch only in that user's GUI session.
+uid=$(/usr/bin/id -u) || exit 0
+console_uid=$(/usr/bin/stat -f %u /dev/console) || exit 0
+[ "$uid" != 0 ] && [ "$uid" = "$console_uid" ] || exit 0
+[ -z "${COMMAND_LINE_INSTALL:-}" ] || exit 0
+
+app="${2%/}/Syrup Town Translator.app"
+[ -d "$app" ] || exit 0
+/bin/launchctl asuser "$uid" /usr/bin/open "$app" || :

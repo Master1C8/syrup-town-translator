@@ -3,8 +3,8 @@
 ## Install on macOS or Windows
 
 1. Extract the **Syrup Town** desktop archive. Keep `index.html`, `scripts` and the original media directories together in the game folder.
-2. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer and then open **Syrup Town Translator** from your user's Applications folder. On Windows, run `Windows-x64-Setup.exe` and open **Syrup Town Translator** from the Start menu. Both packages install for the current user and bundle their own Python runtime.
-3. Click **Choose game folder…** and select the extracted game folder. The launcher opens the game in your browser. On later launches it opens the remembered folder automatically. Keep the launcher open while playing. Use **Open game** to reopen the page or **Change folder…** to switch to a different copy. The translator panel in the game controls language and provider.
+2. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer. It opens **Syrup Town Translator** after installation. On Windows, run `Windows-x64-Setup.exe` and open **Syrup Town Translator** from the Start menu. Both packages install for the current user and bundle their own Python runtime.
+3. The launcher opens the remembered game folder automatically. If you are setting up the translator for the first time, click **Choose game folder…** and select the extracted folder. Keep the launcher open while playing. Use **Open game** to reopen the page or **Change folder…** to switch to a different copy. The translator panel in the game controls language and provider.
 
 The installed launcher remembers the game folder and uses `http://127.0.0.1:37142/`. Use the game's export and load controls to move existing saves from another address or browser profile. Installation does not redistribute the game, edit its files, or include provider credentials.
 

@@ -68,7 +68,7 @@ def make_macos_package(frozen, output):
         run("ditto", app, payload / app.name)
         component = folder / "launcher.pkg"
         run("pkgbuild", "--root", payload, "--identifier", IDENTIFIER, "--version", VERSION,
-            "--install-location", "/Applications", component)
+            "--install-location", "/Applications", "--scripts", ROOT / "macos-scripts", component)
         distribution = folder / "Distribution.xml"
         distribution.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
