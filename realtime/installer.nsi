@@ -4,6 +4,7 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !define APP "Syrup Town Translator"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VnRevivalSyrupTownTranslator"
+!define MUI_ICON "${APP_ICON}"
 
 Name "${APP}"
 OutFile "${PACKAGE_PATH}"

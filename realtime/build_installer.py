@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 APP = "Syrup Town Translator"
 IDENTIFIER = "fun.vnrevival.syrup-town-translator"
+GAME_ICON = ROOT / "assets" / "syrup-town.ico"
 
 
 def run(*args):
@@ -44,10 +45,14 @@ def freeze(output):
         data.extend((file, "upstream") for file in sorted(upstream.glob("*.js")))
         data.append((upstream / "LICENSE", "upstream"))
         data.extend((file, "generated") for file in sorted(temporary.glob("*.js")))
+        icon = GAME_ICON
+        if sys.platform == "darwin":
+            icon = temporary / "syrup-town.icns"
+            run("sips", "-s", "format", "icns", GAME_ICON, "--out", icon)
         args = [
             "--noconfirm", "--windowed", "--onedir", "--noupx", "--name", APP,
             "--distpath", str(output), "--workpath", str(temporary / "work"), "--specpath", scratch,
-            "--paths", str(upstream), "--osx-bundle-identifier", IDENTIFIER,
+            "--paths", str(upstream), "--osx-bundle-identifier", IDENTIFIER, "--icon", str(icon),
         ]
         for file, destination in data:
             args.extend(("--add-data", f"{file}:{destination}"))
@@ -103,7 +108,7 @@ def make_windows_package(frozen, output):
         raise FileExistsError(artifact)
     switch = "/" if sys.platform == "win32" else "-"
     run(makensis, f"{switch}DAPP_DIR={app}", f"{switch}DPACKAGE_PATH={artifact}",
-        f"{switch}DVERSION={VERSION}", ROOT / "installer.nsi")
+        f"{switch}DVERSION={VERSION}", f"{switch}DAPP_ICON={GAME_ICON}", ROOT / "installer.nsi")
     return artifact
 
 

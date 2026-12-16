@@ -18,6 +18,8 @@ With translator 0.2.0 or later, select the newly extracted game folder if it mov
 
 Use Python 3.12 with `pyinstaller==6.14.2`, and build the frozen launcher on its target operating system. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. Keep the complete PyInstaller output for packaging.
 
+The launcher's icon comes from the original `images-webp/system/ui/icon.ico` in the desktop v14 archive. The Windows builds use the ICO directly. The macOS build converts it to ICNS with the system `sips` tool.
+
 - On macOS, run `python3 -B realtime/build_installer.py macos dist --frozen <mac-frozen-directory>` with the built-in `pkgbuild` and `productbuild` tools.
 - For Windows, run `python -B realtime/build_installer.py windows dist --frozen <windows-frozen-directory>` with `makensis` from NSIS on `PATH`. The package can be compiled from the frozen Windows files on either operating system.
 
