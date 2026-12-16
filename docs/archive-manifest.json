@@ -43,5 +43,18 @@
     "windowsNativeFreezeAndNsisPackageVerified": true
   },
   "recoveryGuide": "docs/RECOVERY.md",
-  "publishedPage": "https://vnrevival.fun/share/syrup-town"
+  "publishedPage": "https://vnrevival.fun/share/syrup-town",
+  "publishedGalleryCensorship": {
+    "page": "https://vnrevival.fun/ru/games/syrup-town",
+    "verifiedAt": "2026-12-16T07:05:18.446Z",
+    "screenshots": 240,
+    "opaqueMasks": 480,
+    "orderedSlotsSha256": "a959710725a8f5fe79f190068a2853cee96aa25c0b684d5afd4ed6d74e790af2",
+    "priorRedactionReceiptSha256": "7f3335175cdf0b81f166572d6de49c86ede18e8a1cd802a758a50466969557ac"
+  },
+  "discordAnnouncement": {
+    "url": "https://discord.com/channels/1538194085477875745/1562179916521406524/1582623275580915774",
+    "censoredPosterSha256": "47a5e38688abcb328ba5708d02c604dbe0b1c03954f37a879272ad06f715d1a4",
+    "attachmentId": "1582655157659771000"
+  }
 }
