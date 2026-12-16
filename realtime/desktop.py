@@ -11,11 +11,12 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 import webbrowser
 
-from launch import make_server
+from launch import make_server, validate_game_folder
 
 
 PORT = 37142
 APP_NAME = "Syrup Town Translator"
+KEEP_OPEN = "Keep this window open while playing."
 
 
 def user_data_dir():
@@ -51,50 +52,51 @@ class DesktopLauncher:
         self.settings = self.data_dir / "game-folder.json"
         self.server = None
         self.worker = None
-        self.folder = tk.StringVar(value=read_folder(self.settings))
         self.message = tk.StringVar(value="Choose the extracted Syrup Town folder containing index.html.")
         self.address = tk.StringVar()
         window.title(APP_NAME)
-        window.minsize(550, 200)
+        window.minsize(390, 100)
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.columnconfigure(0, weight=1)
 
         body = ttk.Frame(window, padding=18)
         body.grid(sticky="nsew")
         body.columnconfigure(0, weight=1)
-        ttk.Label(body, text="Syrup Town game folder").grid(sticky="w")
-        self.folder_entry = ttk.Entry(body, textvariable=self.folder, width=58)
-        self.folder_entry.grid(row=1, column=0, sticky="ew", pady=(5, 12))
-        self.browse = ttk.Button(body, text="Browse…", command=self.choose_folder)
-        self.browse.grid(row=1, column=1, padx=(8, 0), pady=(5, 12))
 
         controls = ttk.Frame(body)
-        controls.grid(sticky="w", columnspan=2)
-        self.start_button = ttk.Button(controls, text="Start translator", command=self.toggle)
-        self.start_button.pack(side="left")
-        self.open_button = ttk.Button(controls, text="Open game in browser", command=self.open_game, state="disabled")
-        self.open_button.pack(side="left", padx=8)
-        ttk.Entry(body, textvariable=self.address, state="readonly").grid(sticky="ew", columnspan=2, pady=(12, 5))
-        ttk.Label(body, textvariable=self.message, wraplength=500).grid(sticky="w", columnspan=2)
-        self.folder_entry.focus_set()
+        controls.grid(sticky="w")
+        self.open_button = ttk.Button(controls, text="Choose game folder…", command=self.open_game)
+        self.open_button.grid(row=0, column=0)
+        self.change_button = ttk.Button(controls, text="Change folder…", command=self.choose_folder)
+        self.change_button.grid(row=0, column=1, padx=(8, 0))
+        self.change_button.grid_remove()
+        ttk.Label(body, textvariable=self.message, wraplength=350).grid(sticky="w", pady=(10, 0))
+        self.address_entry = ttk.Entry(body, textvariable=self.address, state="readonly")
+        self.address_entry.grid(sticky="ew", pady=(5, 0))
+        self.address_entry.grid_remove()
+        self.open_button.focus_set()
 
     def choose_folder(self):
-        folder = filedialog.askdirectory(parent=self.window, mustexist=True)
+        options = {"initialdir": str(self.server.game_root.parent)} if self.server else {}
+        folder = filedialog.askdirectory(parent=self.window, title="Choose Syrup Town game folder",
+                                         mustexist=True, **options)
         if folder:
-            self.folder.set(folder)
+            self.start(Path(folder), open_browser=True)
 
-    def toggle(self):
-        if self.server is not None:
-            self.stop()
-            return
-        if not self.folder.get().strip():
-            self.message.set("Choose the extracted Syrup Town game folder.")
-            return
+    def start(self, folder, *, open_browser):
         server = None
         try:
-            folder = Path(self.folder.get()).expanduser().resolve()
+            folder = folder.expanduser().resolve()
+            if self.server is not None:
+                if folder == self.server.game_root:
+                    self.open_game()
+                    return
+                # Check the new selection before disconnecting the running game.
+                validate_game_folder(folder, "desktop")
+                self.stop()
             server = make_server(folder, "desktop", PORT, self.data_dir / "translator")
-            remember_folder(self.settings, folder)
+            if str(folder) != read_folder(self.settings):
+                remember_folder(self.settings, folder)
         except (ValueError, OSError) as error:
             if server is not None:
                 server.server_close()
@@ -104,16 +106,29 @@ class DesktopLauncher:
         self.server = server
         self.worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
         self.worker.start()
-        self.folder_entry.configure(state="readonly")
-        self.browse.configure(state="disabled")
-        self.start_button.configure(text="Stop translator")
-        self.open_button.configure(state="normal")
-        self.address.set(server.origin + server.prefix)
-        self.message.set("Keep this window open while playing.")
+        self.open_button.configure(text="Open game")
+        self.change_button.grid()
+        if open_browser:
+            self.open_game()
+        else:
+            self.message.set(KEEP_OPEN)
 
     def open_game(self):
-        if not webbrowser.open(self.address.get()):
-            self.message.set("Copy the address above and open it in your browser.")
+        if self.server is None:
+            self.choose_folder()
+            return
+        address = self.server.origin + self.server.prefix
+        try:
+            opened = webbrowser.open(address)
+        except (webbrowser.Error, OSError):
+            opened = False
+        if opened:
+            self.address_entry.grid_remove()
+            self.message.set(KEEP_OPEN)
+        else:
+            self.address.set(address)
+            self.address_entry.grid()
+            self.message.set(f"Open this address in your browser. {KEEP_OPEN}")
 
     def stop(self):
         if self.server is None:
@@ -122,12 +137,9 @@ class DesktopLauncher:
         self.server.server_close()
         self.worker.join()
         self.server = self.worker = None
-        self.folder_entry.configure(state="normal")
-        self.browse.configure(state="normal")
-        self.start_button.configure(text="Start translator")
-        self.open_button.configure(state="disabled")
-        self.address.set("")
-        self.message.set("Translator stopped.")
+        self.open_button.configure(text="Choose game folder…")
+        self.change_button.grid_remove()
+        self.address_entry.grid_remove()
 
     def close(self):
         self.stop()
@@ -141,8 +153,9 @@ def main():
     root = tk.Tk()
     launcher = DesktopLauncher(root)
     if args.game_folder is not None:
-        launcher.folder.set(str(args.game_folder))
-        root.after_idle(launcher.toggle)
+        root.after_idle(lambda: launcher.start(args.game_folder, open_browser=False))
+    elif saved_folder := read_folder(launcher.settings):
+        root.after_idle(lambda: launcher.start(Path(saved_folder), open_browser=True))
     root.mainloop()
 
 
