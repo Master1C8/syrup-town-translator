@@ -18,7 +18,9 @@ async function fileAt(url) {
 
 async function verifyArchive(file, path) {
   if ((await stat(path)).size !== file.size) throw new Error('The game download is incomplete.');
-  await pipeline(createReadStream(path), verify(file.key));
+  const archive = createReadStream(path);
+  archive.on('data', () => timeout.refresh());
+  await pipeline(archive, verify(file.key));
 }
 
 const timeout = setTimeout(() => {

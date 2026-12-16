@@ -126,8 +126,11 @@ class DesktopLauncher:
         if self.transfer:
             path, total = self.transfer
             try:
-                self.progress["value"] = min(100, 100 * path.stat().st_size / total)
-            except FileNotFoundError:
+                size = path.stat().st_size
+                self.progress["value"] = min(100, 100 * size / total)
+                if size == total:
+                    self.message.set("Verifying the game download…")
+            except OSError:
                 self.progress["value"] = 0
         self.window.after(150, self.poll_update)
 
