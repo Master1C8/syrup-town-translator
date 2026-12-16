@@ -103,6 +103,7 @@ class DesktopLauncher:
             if server is not None:
                 server.server_close()
             self.message.set(str(error))
+            self.window.deiconify()
             return
 
         self.server = server
@@ -132,6 +133,7 @@ class DesktopLauncher:
             self.address.set(address)
             self.address_entry.grid()
             self.message.set(f"Open this address in your browser. {KEEP_OPEN}")
+            self.window.deiconify()
 
     def stop(self):
         if self.server is None:
@@ -158,6 +160,8 @@ def main():
     if args.game_folder is not None:
         root.after_idle(lambda: launcher.start(args.game_folder, open_browser=False))
     elif saved_folder := read_folder(launcher.settings):
+        if sys.platform == "win32":
+            root.iconify()
         root.after_idle(lambda: launcher.start(Path(saved_folder), open_browser=True))
     root.mainloop()
 
