@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "gameSlug": "syrup-town",
+  "releaseVersion": "0.3.0",
+  "repository": "https://github.com/Master1C8/syrup-town-translator",
+  "releaseBuildCommit": "c484e7f4dcddff34a42344cb6fc19fdec74df775",
+  "githubRelease": {
+    "id": 484383495,
+    "url": "https://github.com/Master1C8/syrup-town-translator/releases/tag/untagged-2ef802a2b1a536641321",
+    "draft": true,
+    "assets": {
+      "macos": {
+        "name": "Syrup-Town-Translator-0.3.0-macOS-arm64.zip",
+        "assetId": 889139623,
+        "sha256": "78996d3a9808ff231418d67d73612f51a3ba7c3cdd83bc67e5a3234363eb231c",
+        "bytes": 48793037
+      },
+      "windows": {
+        "name": "Syrup-Town-Translator-0.3.0-Windows-x64-Setup.zip",
+        "assetId": 889139620,
+        "sha256": "035cd59174adf629399e858b85f944e888d22e9380d031470da35bc51a7e003f",
+        "bytes": 44975892
+      }
+    }
+  },
+  "rebuildInputs": {
+    "python": "3.12.15",
+    "pyInstallerDependencies": "realtime/requirements-build.txt",
+    "npmDependencies": "package-lock.json",
+    "bundledNode": "22.23.3",
+    "nsis": "3.13"
+  },
+  "referenceDesktopGame": {
+    "version": "v14",
+    "releasePost": "https://subscribestar.art/posts/2819594",
+    "archiveSha256": "1dff491f14cd13dde9807927e169302c1f46f518e3a3fe6b5944316f4b2e2bc8",
+    "archiveBytes": 1171792475
+  },
+  "verification": {
+    "sourceRestoredFromGitHub": true,
+    "acceptedZipAssetsRestoredAndHashed": true,
+    "macosNativeFreezePackageAndSignatureVerified": true,
+    "windowsNativeFreezeAndNsisPackageVerified": true
+  },
+  "recoveryGuide": "docs/RECOVERY.md",
+  "publishedPage": "https://vnrevival.fun/share/syrup-town"
+}

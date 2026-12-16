@@ -16,7 +16,7 @@ Close and relaunch Syrup Town Translator to check for a new desktop release. The
 
 ### Build the installers
 
-Run `npm ci` from the checkout to install the locked downloader dependencies. Use Python 3.12 with `pyinstaller==6.14.2` to freeze on the target operating system. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. This downloads and checks the bundled Node.js runtime. Keep the complete PyInstaller output for packaging.
+Run `npm ci` from the checkout to install the locked downloader dependencies. Use Python 3.12 and install `realtime/requirements-build.txt` in a fresh virtual environment. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. This downloads and checks the bundled Node.js runtime. Keep the complete PyInstaller output for packaging. See the [recovery guide](../docs/RECOVERY.md) for the exact archived installers and toolchain.
 
 The launcher's icon comes from the original `images-webp/system/ui/icon.ico` in the desktop v14 archive. The Windows builds use the ICO directly. The macOS build converts it to ICNS with the system `sips` tool.
 
