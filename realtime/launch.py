@@ -19,6 +19,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 UPSTREAM = ROOT / "upstream"
+GAME_ICON = ROOT / "assets" / "syrup-town.ico"
 sys.path.insert(0, str(UPSTREAM))
 from local_service import (  # noqa: E402
     BridgeError, LocalServiceBridge, LocalServiceHTTPServer, LocalServiceRequestHandler,

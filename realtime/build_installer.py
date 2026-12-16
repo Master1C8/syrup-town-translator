@@ -13,14 +13,13 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from launch import VERSION
+from launch import GAME_ICON, VERSION
 
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 APP = "Syrup Town Translator"
 IDENTIFIER = "fun.vnrevival.syrup-town-translator"
-GAME_ICON = ROOT / "assets" / "syrup-town.ico"
 
 
 def run(*args):
@@ -50,6 +49,8 @@ def freeze(output):
         if sys.platform == "darwin":
             icon = temporary / "syrup-town.icns"
             run("sips", "-s", "format", "icns", GAME_ICON, "--out", icon)
+        else:
+            data.append((GAME_ICON, "assets"))
         args = [
             "--noconfirm", "--windowed", "--onedir", "--noupx", "--name", APP,
             "--distpath", str(output), "--workpath", str(temporary / "work"), "--specpath", scratch,

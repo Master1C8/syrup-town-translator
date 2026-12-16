@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 import webbrowser
 
-from launch import make_server, validate_game_folder
+from launch import GAME_ICON, make_server, validate_game_folder
 
 
 PORT = 37142
@@ -55,6 +55,8 @@ class DesktopLauncher:
         self.message = tk.StringVar(value="Choose the extracted Syrup Town folder containing index.html.")
         self.address = tk.StringVar()
         window.title(APP_NAME)
+        if sys.platform == "win32":
+            window.iconbitmap(default=str(GAME_ICON))
         window.minsize(390, 100)
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.columnconfigure(0, weight=1)
