@@ -1,18 +1,22 @@
 """Freeze the desktop launcher on the target OS and package it for distribution."""
 
 import argparse
+import json
 from pathlib import Path
 import platform
+import re
 import shutil
 import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from launch import VERSION
 
 
 ROOT = Path(__file__).resolve().parent
+PROJECT = ROOT.parent
 APP = "Syrup Town Translator"
 IDENTIFIER = "fun.vnrevival.syrup-town-translator"
 
@@ -77,7 +81,7 @@ def make_macos_package(frozen, output):
 </installer-gui-script>
 ''', encoding="utf-8")
         run("productbuild", "--distribution", distribution, "--package-path", folder, artifact)
-    print(artifact)
+    return artifact
 
 
 def make_windows_package(frozen, output):
@@ -100,7 +104,32 @@ def make_windows_package(frozen, output):
     switch = "/" if sys.platform == "win32" else "-"
     run(makensis, f"{switch}DAPP_DIR={app}", f"{switch}DPACKAGE_PATH={artifact}",
         f"{switch}DVERSION={VERSION}", ROOT / "installer.nsi")
-    print(artifact)
+    return artifact
+
+
+def site_release_manifest(platform_name, build_commit):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=PROJECT, text=True).strip()
+
+    head = git("rev-parse", "HEAD")
+    if build_commit != head or git("status", "--porcelain", "--untracked-files=all"):
+        raise ValueError("Package the frozen build from its matching clean source commit.")
+    remote = git("remote", "get-url", "origin")
+    match = re.fullmatch(r"(?:https://github\.com/|git@github\.com:)(Master1C8/[A-Za-z0-9_.-]+?)(?:\.git)?/?", remote)
+    if match is None:
+        raise ValueError("The site ZIP requires the verified Master1C8 GitHub origin.")
+    return {
+        "schemaVersion": 1, "gameSlug": "syrup-town", "platform": platform_name, "version": VERSION,
+        "repositoryUrl": f"https://github.com/{match[1]}", "sourceCommit": build_commit, "sourceTreeClean": True,
+    }
+
+
+def make_site_zip(installer, manifest):
+    archive = installer.with_suffix(".zip")
+    with ZipFile(archive, "x", compression=ZIP_DEFLATED) as release:
+        release.write(installer, installer.name)
+        release.writestr("vnrevival-release.json", json.dumps(manifest, indent=2) + "\n")
+    return archive
 
 
 def main():
@@ -108,17 +137,21 @@ def main():
     parser.add_argument("action", choices=("freeze", "macos", "windows"))
     parser.add_argument("output", type=Path)
     parser.add_argument("--frozen", type=Path)
+    parser.add_argument("--site-commit", help="Build a VN Revival ZIP using the verified frozen build's source commit")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if args.action == "freeze":
+        if args.site_commit is not None:
+            parser.error("Pass --site-commit when packaging the frozen build.")
         freeze(output)
-    elif args.frozen is None:
+        return
+    if args.frozen is None:
         parser.error("Provide the target platform's frozen directory with --frozen.")
-    elif args.action == "macos":
-        make_macos_package(args.frozen.resolve(), output)
-    else:
-        make_windows_package(args.frozen.resolve(), output)
+    manifest = site_release_manifest(args.action, args.site_commit) if args.site_commit else None
+    package = make_macos_package if args.action == "macos" else make_windows_package
+    installer = package(args.frozen.resolve(), output)
+    print(make_site_zip(installer, manifest) if manifest else installer)
 
 
 if __name__ == "__main__":

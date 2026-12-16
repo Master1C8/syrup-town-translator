@@ -21,6 +21,8 @@ Use Python 3.12 with `pyinstaller==6.14.2`, and build the frozen launcher on its
 - On macOS, run `python3 -B realtime/build_installer.py macos dist --frozen <mac-frozen-directory>` with the built-in `pkgbuild` and `productbuild` tools.
 - For Windows, run `python -B realtime/build_installer.py windows dist --frozen <windows-frozen-directory>` with `makensis` from NSIS on `PATH`. The package can be compiled from the frozen Windows files on either operating system.
 
+For a VN Revival release, freeze both apps from the same clean committed source. Verify that the exact build commit is available in the public GitHub repository configured as `origin`. Add `--site-commit <full-build-commit>` to each packaging command to wrap the installer with the root `vnrevival-release.json` manifest. Verify the final ZIP and extracted installer before uploading.
+
 ## Run from source
 
 Run these commands from the project checkout with Python 3.9 or later. Open the printed address in a browser. Press Ctrl+C in the launcher terminal to close that local session.
