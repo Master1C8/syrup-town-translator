@@ -2,21 +2,21 @@
 
 ## Install on macOS or Windows
 
-1. Extract the **Syrup Town** desktop archive. Keep `index.html`, `scripts` and the original media directories together in the game folder.
-2. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer and authorize installation in the shared **Applications** folder. The installer opens **Syrup Town Translator** in your session once installation finishes. On Windows, run `Windows-x64-Setup.exe`, leave **Open Syrup Town** selected, and click **Finish**. Both packages bundle their own Python runtime.
-3. The launcher opens the remembered game folder automatically. On Windows, that automatic launch starts the window minimized. If you are setting up the translator for the first time, click **Choose game folder…** and select the extracted folder. The launcher stays running in the background after the browser opens. Restore its window from the Dock or taskbar to reopen the game or change its folder. The translator panel in the game controls language and provider.
+1. On an Apple silicon Mac, open the `macOS-arm64.pkg` installer and authorize installation in the shared **Applications** folder. The installer opens **Syrup Town Translator** once installation finishes. On Windows, run `Windows-x64-Setup.exe`, leave **Open Syrup Town** selected, and click **Finish**.
+2. The launcher checks [Noodle Jacuzzi's public Syrup Town release posts](https://subscribestar.adult/noodle-jacuzzi?tag=SyrupTown) and downloads the complete desktop WEBP archive from the MEGA link in the author's feed. The game is stored in the launcher's per-user data directory. If a previous launcher remembered a complete copy of the current release, it can start that copy directly.
+3. When the game is ready, it opens in your browser and the launcher minimizes. The translator panel in the game controls the language and provider.
 
-The installed launcher remembers the game folder and uses `http://127.0.0.1:37142/`. Use the game's export and load controls to move existing saves from another address or browser profile. Installation does not redistribute the game, edit its files, or include provider credentials.
+The installed launcher uses `http://127.0.0.1:37142/` for every release. Saves and settings for that address remain in the same browser profile. Use the game's export and load controls to move saves from another address or profile.
 
 The installed executable also accepts `--game-folder <path>` to start the translator with that extracted folder for scripted launches. Use **Open game** to open the page from the launcher in this mode. On macOS, use `open -a "/Applications/Syrup Town Translator.app" --args --game-folder <path>` with the launcher closed.
 
 ### After a game update
 
-With translator 0.2.0 or later, select the newly extracted game folder if it moved. If the update replaced files in the same folder, reload the game page. The launcher checks the local Syrup Town HTML page, its scripts and desktop media directories. It serves current game scripts directly from disk and keeps the same browser address for existing saves and settings. A release that changes how the game lays out or renders text can require an adapter update.
+Close and relaunch Syrup Town Translator to check for a new desktop release. The launcher verifies the download and the unpacked game before switching versions. Interrupted downloads resume at the next attempt. If the author’s feed or archive is unavailable, the launcher opens the latest valid local copy. A web-only release becomes available through the launcher when the author publishes its full desktop archive. A release that changes how the game lays out or renders text can require an adapter update.
 
 ### Build the installers
 
-Use Python 3.12 with `pyinstaller==6.14.2`, and build the frozen launcher on its target operating system. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. Keep the complete PyInstaller output for packaging.
+Run `npm ci` from the checkout to install the locked downloader dependencies. Use Python 3.12 with `pyinstaller==6.14.2` to freeze on the target operating system. Use an arm64 interpreter on macOS and an x64 interpreter on Windows. Run `python -B realtime/build_installer.py freeze <frozen-directory>` from the project root on each system. This downloads and checks the bundled Node.js runtime. Keep the complete PyInstaller output for packaging.
 
 The launcher's icon comes from the original `images-webp/system/ui/icon.ico` in the desktop v14 archive. The Windows builds use the ICO directly. The macOS build converts it to ICNS with the system `sips` tool.
 

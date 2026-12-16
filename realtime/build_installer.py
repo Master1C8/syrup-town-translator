@@ -1,6 +1,7 @@
 """Freeze the desktop launcher on the target OS and package it for distribution."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import platform
@@ -10,7 +11,9 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from launch import GAME_ICON, VERSION
@@ -20,10 +23,57 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 APP = "Syrup Town Translator"
 IDENTIFIER = "fun.vnrevival.syrup-town-translator"
+NODE_VERSION = "22.23.3"
+NODE_DOWNLOADS = {
+    "darwin": ("darwin-arm64", "tar.gz", "23b25245dcfb9af7262f8ff142e9e2e0af025368117329e7a7458a51e5922f53"),
+    "win32": ("win-x64", "zip", "2b0ff57b049cda1bbcea2240eec20467018713c1efe1f7360c2681859b90ed71"),
+}
 
 
 def run(*args):
     subprocess.run([str(part) for part in args], check=True)
+
+
+def bundle_downloader(temporary):
+    target, extension, checksum = NODE_DOWNLOADS[sys.platform]
+    stem = f"node-v{NODE_VERSION}-{target}"
+    url = f"https://nodejs.org/dist/v{NODE_VERSION}/{stem}.{extension}"
+    archive = temporary / f"node.{extension}"
+    with urlopen(url, timeout=30) as response, archive.open("wb") as file:
+        shutil.copyfileobj(response, file)
+    with archive.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != checksum:
+            raise ValueError("The bundled Node.js runtime failed its expected SHA-256.")
+
+    binary = temporary / ("node.exe" if sys.platform == "win32" else "node")
+    license_file = temporary / "NODE-LICENSE"
+    if sys.platform == "win32":
+        with ZipFile(archive) as files:
+            for member, destination in (("node.exe", binary), ("LICENSE", license_file)):
+                with files.open(f"{stem}/{member}") as source, destination.open("wb") as file:
+                    shutil.copyfileobj(source, file)
+    else:
+        with tarfile.open(archive, "r:gz") as files:
+            for member, destination in (("bin/node", binary), ("LICENSE", license_file)):
+                with files.extractfile(f"{stem}/{member}") as source, destination.open("wb") as file:
+                    shutil.copyfileobj(source, file)
+        binary.chmod(0o755)
+
+    packages = json.loads((PROJECT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    pending = {"megajs"}
+    data = [(ROOT / "desktop-download.mjs", "downloader"), (license_file, "downloader")]
+    bundled = set()
+    while pending:
+        name = pending.pop()
+        bundled.add(name)
+        relative = f"node_modules/{name}"
+        module = PROJECT / relative
+        attributes = json.loads((module / "package.json").read_text(encoding="utf-8"))
+        if attributes["version"] != packages[relative]["version"]:
+            raise ValueError(f"Use npm ci to install the locked {name} dependency before freezing.")
+        data.append((module, f"downloader/{relative}"))
+        pending.update(set(packages[relative].get("dependencies", {})) - bundled)
+    return binary, sorted(data)
 
 
 def freeze(output):
@@ -45,6 +95,8 @@ def freeze(output):
         data.extend((file, "upstream") for file in sorted(upstream.glob("*.js")))
         data.append((upstream / "LICENSE", "upstream"))
         data.extend((file, "generated") for file in sorted(temporary.glob("*.js")))
+        node, downloader = bundle_downloader(temporary)
+        data.extend(downloader)
         icon = GAME_ICON
         if sys.platform == "darwin":
             icon = temporary / "syrup-town.icns"
@@ -55,6 +107,7 @@ def freeze(output):
             "--noconfirm", "--windowed", "--onedir", "--noupx", "--name", APP,
             "--distpath", str(output), "--workpath", str(temporary / "work"), "--specpath", scratch,
             "--paths", str(upstream), "--osx-bundle-identifier", IDENTIFIER, "--icon", str(icon),
+            "--add-binary", f"{node}:downloader",
         ]
         for file, destination in data:
             args.extend(("--add-data", f"{file}:{destination}"))
