@@ -76,7 +76,13 @@ def bundle_downloader(temporary):
     return binary, sorted(data)
 
 
+def check_discord(upstream):
+    run(sys.executable, ROOT / "check_discord.py", upstream / "panel-view.js",
+        upstream / "translator-runtime.js", ROOT / "upstream/local_service.py")
+
+
 def freeze(output):
+    check_discord(ROOT / "upstream")
     from PyInstaller.__main__ import run as pyinstaller
 
     if sys.platform not in {"darwin", "win32"}:
@@ -118,6 +124,7 @@ def make_macos_package(frozen, output):
     app = frozen / f"{APP}.app"
     if not app.is_dir():
         raise ValueError(f"Missing frozen macOS launcher at {app}")
+    check_discord(app / "Contents/Resources/upstream")
     artifact = output / f"Syrup-Town-Translator-{VERSION}-macOS-{platform.machine()}.pkg"
     if artifact.exists():
         raise FileExistsError(artifact)
@@ -162,6 +169,7 @@ def make_windows_package(frozen, output):
         binary.seek(offset)
         if binary.read(6) != b"PE\0\0\x64\x86":
             raise ValueError("The frozen Windows launcher must be built with x64 Python.")
+    check_discord(app / "_internal/upstream")
     makensis = shutil.which("makensis")
     if makensis is None:
         raise ValueError("Install NSIS to package the frozen Windows launcher.")
