@@ -27,7 +27,7 @@ from local_service import (  # noqa: E402
 )
 
 GAME = json.loads((ROOT / "game.json").read_text(encoding="utf-8"))
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 BUNDLE_PATH = "/__syrup_translator.js"
 ENTRIES = {"index.html", "mobile.html"}
 CONTENT_ROOTS = {"scripts", "images-webp", "images-png", "images-mp4", "sound"}
